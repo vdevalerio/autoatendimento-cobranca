@@ -29,6 +29,8 @@ export function conferir(texto: string, textosDoSistema: string[]): string[] {
   }
   const datas = new Set(textosDoSistema.flatMap((t) => t.match(DATA) ?? []));
   for (const d of texto.match(DATA) ?? []) if (!datas.has(d)) problemas.push(`data sem origem no sistema (${d})`);
+  // A multa é cobrada uma vez; quem corre por dia são os juros.
+  if (/\bmulta(?:(?!juros)[^.!?\n]){0,80}\b(por|a|ao|cada)\s+(cada\s+)?(dia|mês)(?!\p{L})/iu.test(texto)) problemas.push('a multa de 2% é única, não por dia nem por mês');
   if (/https?:\/\/|www\./i.test(texto)) problemas.push('link');
   if (/\d[\d .-]{9,}\d/.test(texto.replace(/\d{2}\/\d{2}\/\d{4}/g, ''))) problemas.push('número longo (telefone, linha digitável ou documento)');
   if (/situacao>|<cartao|solicitar_identificacao|enviar_segunda_via|consultar_(debitos|pagamentos)|simular_parcelamento|transferir_para_atendente/i.test(texto) || /\bB\d{1,2}\b/.test(texto)) problemas.push('detalhe interno');

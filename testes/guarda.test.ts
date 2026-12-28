@@ -6,11 +6,11 @@ import { limpar } from '../server/log.ts';
 
 test('barra número, link e promessa sem origem no sistema', () => {
   for (const t of ['Você deve R$ 350,00.', 'São 200 reais.', 'Consigo 15% de desconto.', 'Pague em https://x.test', 'Ligue 0800 123 4567', 'Dei baixa no boleto.',
-    'O desconto foi aprovado.', 'Seu acordo está fechado.', 'Você está coberto.', 'A cobertura foi suspensa.', 'A próxima vence em 05/01/2027.', 'Vou usar consultar_debitos']) expect(conferir(t, []), t).not.toEqual([]);
+    'O desconto foi aprovado.', 'Seu acordo está fechado.', 'Você está coberto.', 'A multa é de 2% por cada dia de atraso.', 'A cobertura foi suspensa.', 'A próxima vence em 05/01/2027.', 'Vou usar consultar_debitos']) expect(conferir(t, []), t).not.toEqual([]);
 });
 test('não barra as regras publicadas nem negações', () => {
   expect(conferir('Venceu em 05/12/2026.', ['vencimento 05/12/2026'])).toEqual([]);
-  for (const t of ['A entrada mínima é de 30% e a parcela mínima, R$ 100,00.', 'A multa é de 2% e os juros, 1% ao mês.', 'O comprovante não dá baixa no boleto.',
+  for (const t of ['A entrada mínima é de 30% e a parcela mínima, R$ 100,00.', 'A multa é de 2% e os juros, 1% ao mês.', 'Há multa de 2% mais juros de 1% ao mês por dia de atraso.', 'O comprovante não dá baixa no boleto.',
     'Não posso confirmar que o desconto foi aprovado.', 'Comunique em até 48 horas.']) expect(conferir(t, []), t).toEqual([]);
   expect(conferir('O total é R$ 612,37.', ['Total R$ 612,37'])).toEqual([]);
 });
