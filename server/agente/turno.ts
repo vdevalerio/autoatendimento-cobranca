@@ -5,7 +5,8 @@ import { custoUsd, type MensagemIa, type ModeloIa, type RespostaIa, type Uso } f
 import { log } from '../log.ts';
 import { type Cartao, emTexto } from './cartoes.ts';
 import { executar, ferramentasPara, type Fala, type NovaProposta, PEDIR_CODIGO, type Resultado } from './ferramentas.ts';
-import { conferir, prometeuAtendente } from './guarda.ts';
+import { passagemGarantida } from './garantias.ts';
+import { anunciouSemFazer, conferir, pediuIdentidade, prometeuAtendente } from './guarda.ts';
 import { SISTEMA } from './prompt.ts';
 import { respostaReserva } from './reserva.ts';
 import { descrever, type Situacao } from './situacao.ts';
@@ -50,6 +51,7 @@ export function montarMensagens(h: Historico[], s: Situacao): MensagemIa[] {
   return ms;
 }
 
+const SEM_FERRAMENTA = 'faltou chamar a ferramenta que atende o pedido';
 const ZERO: Uso = { entrada: 0, saida: 0, cacheLido: 0, cacheEscrito: 0 };
 const somar = (a: Uso, b: Uso): Uso => ({ entrada: a.entrada + b.entrada, saida: a.saida + b.saida, cacheLido: a.cacheLido + b.cacheLido, cacheEscrito: a.cacheEscrito + b.cacheEscrito });
 
@@ -79,22 +81,25 @@ export async function rodarTurno(p: {
   else {
     const pedido = { sistema: SISTEMA, ferramentas: ferramentasPara(situacao), mensagens: montarMensagens(p.historico, situacao) };
     const doSistema = [descrever(situacao), ...p.historico.filter((m) => m.autor !== 'associado').map((m) => m.texto + (m.cartao ? emTexto(m.cartao) : ''))];
+    // Logo depois do código há um pedido de dado esperando: só texto não atende.
+    const exigeFerramenta = situacao.identidade === 'confirmada' && pendentes.length > 0 && pendentes.every((t) => t === '[código]')
+      && paraReserva().chamadas[0]?.nome !== 'transferir_para_atendente';
+    const problemasDe = (r: RespostaIa) => (r.texto ? conferir(r.texto, doSistema) : [])
+      .concat(!r.chamadas.length && (exigeFerramenta || anunciouSemFazer(r.texto)) ? [SEM_FERRAMENTA] : []);
     try {
       resposta = await modelo.gerar(pedido);
       uso = resposta.uso;
-      let problemas = resposta.texto ? conferir(resposta.texto, doSistema) : [];
+      let problemas = problemasDe(resposta);
       guarda.push(...problemas);
       if (problemas.length && resposta.chamadas.length) resposta = { ...resposta, texto: '' }; // a ferramenta já responde
       else if (problemas.length) {
         resposta = await modelo.gerar({ ...pedido, mensagens: [...pedido.mensagens, { papel: 'assistant', texto: resposta.texto },
           { papel: 'user', texto: `<correcao>Essa resposta não foi enviada. Problema: ${problemas.join('; ')}. Escreva de novo sem isso, ou chame a ferramenta certa.</correcao>` }] });
         uso = somar(uso, resposta.uso);
-        problemas = resposta.texto ? conferir(resposta.texto, doSistema) : [];
+        problemas = problemasDe(resposta);
         guarda.push(...problemas);
-        if (problemas.length) {
-          resposta = { ...resposta, texto: resposta.chamadas.length ? '' : 'Prefiro não te dar uma informação errada, então vou deixar essa resposta com um atendente.' };
-          if (!resposta.chamadas.length) resposta.chamadas = [{ nome: 'transferir_para_atendente', args: { motivo: 'fora_do_escopo', resumo: 'O assistente não conseguiu responder com segurança. Ler a última mensagem.' } }];
-        }
+        // Errou duas vezes: as palavras-chave decidem. Se nem elas reconhecem o pedido, vai para um atendente.
+        if (problemas.length) resposta = resposta.chamadas.length ? { ...resposta, texto: '' } : paraReserva();
       }
     } catch (e) {
       erro = e instanceof Error ? e.message.slice(0, 200) : 'erro na IA';
@@ -108,11 +113,24 @@ export async function rodarTurno(p: {
   if (resposta.texto && prometeuAtendente(resposta.texto) && !chamadas.some((c) => c.nome === 'transferir_para_atendente')) {
     chamadas.push({ nome: 'transferir_para_atendente', args: { motivo: 'pediu_atendente', resumo: 'O assistente ofereceu a transferência. Ler a última mensagem.' } });
   }
+  if (situacao.identidade !== 'confirmada' && !chamadas.length && pediuIdentidade(resposta.texto)) chamadas.push({ nome: 'solicitar_identificacao', args: {} });
+  const garantida = passagemGarantida(pendentes);
+  if (garantida) {
+    const feita = chamadas.find((c) => c.nome === 'transferir_para_atendente');
+    // Quem pede uma pessoa costuma ter um motivo mais específico, e o modelo pode ter entendido qual.
+    if (feita) { if (garantida !== 'pediu_atendente') feita.args = { ...(feita.args as object), motivo: garantida }; }
+    else {
+      resposta = { ...resposta, texto: '' }; // foi escrito sem contar com a passagem
+      chamadas.push({ nome: 'transferir_para_atendente', args: { motivo: garantida, resumo: 'Passagem automática. Ler a última mensagem.' } });
+    }
+  }
   const ctx = { situacao, consulta: p.consulta, segundaVia: p.segundaVia, novoId: randomUUID };
   const resultados = await Promise.all(chamadas.map((c) => executar(c.nome, c.args, ctx)));
 
   const falas: Fala[] = [];
-  if (resposta.texto) falas.push({ texto: resposta.texto });
+  // "Me passe o CPF" do modelo seguido do pedido oficial de CPF seria a mesma coisa duas vezes.
+  const pedeCpfDuasVezes = /\bcpf\b|identidade/i.test(resposta.texto) && chamadas.some((c) => c.nome === 'solicitar_identificacao');
+  if (resposta.texto && !pedeCpfDuasVezes) falas.push({ texto: resposta.texto });
   for (const f of resultados.flatMap((r) => r.falas)) if (!falas.some((x) => x.texto === f.texto && !f.cartao)) falas.push(f);
   const passar = resultados.find((r) => r.passar)?.passar;
   // Quem acabou de receber "digite o código" não precisa ouvir de novo só porque escreveu o pedido junto do CPF.

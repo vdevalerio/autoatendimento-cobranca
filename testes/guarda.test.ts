@@ -1,19 +1,22 @@
 import { expect, test } from 'vitest';
-import { conferir, prometeuAtendente } from '../server/agente/guarda.ts';
+import { passagemGarantida } from '../server/agente/garantias.ts';
+import { anunciouSemFazer, conferir, pediuIdentidade, prometeuAtendente } from '../server/agente/guarda.ts';
 import { SISTEMA } from '../server/agente/prompt.ts';
 import { limpar } from '../server/log.ts';
 
 test('barra número, link e promessa sem origem no sistema', () => {
   for (const t of ['Você deve R$ 350,00.', 'São 200 reais.', 'Consigo 15% de desconto.', 'Pague em https://x.test', 'Ligue 0800 123 4567', 'Dei baixa no boleto.',
-    'O desconto foi aprovado.', 'Seu acordo está fechado.', 'Você está coberto.', 'Vou usar consultar_debitos']) expect(conferir(t, []), t).not.toEqual([]);
+    'O desconto foi aprovado.', 'Seu acordo está fechado.', 'Você está coberto.', 'A cobertura foi suspensa.', 'A próxima vence em 05/01/2027.', 'Vou usar consultar_debitos']) expect(conferir(t, []), t).not.toEqual([]);
 });
 test('não barra as regras publicadas nem negações', () => {
+  expect(conferir('Venceu em 05/12/2026.', ['vencimento 05/12/2026'])).toEqual([]);
   for (const t of ['A entrada mínima é de 30% e a parcela mínima, R$ 100,00.', 'A multa é de 2% e os juros, 1% ao mês.', 'O comprovante não dá baixa no boleto.',
-    'Não posso confirmar que o desconto foi aprovado.', 'Venceu em 05/12/2026.', 'Comunique em até 48 horas.']) expect(conferir(t, []), t).toEqual([]);
+    'Não posso confirmar que o desconto foi aprovado.', 'Comunique em até 48 horas.']) expect(conferir(t, []), t).toEqual([]);
   expect(conferir('O total é R$ 612,37.', ['Total R$ 612,37'])).toEqual([]);
 });
 test('percebe promessa de transferência sem ferramenta', () => {
   expect(prometeuAtendente('Vou passar você para um atendente.')).toBe(true);
+  expect(prometeuAtendente('Chamo um atendente para ajudar.')).toBe(true);
   expect(prometeuAtendente('Se quiser, posso passar para um atendente.')).toBe(false);
 });
 test('comunicado interno e regra antiga não estão no prompt como oferta', () => {
@@ -21,4 +24,17 @@ test('comunicado interno e regra antiga não estão no prompt como oferta', () =
 });
 test('log não deixa passar chave nem CPF', () => {
   expect(limpar('erro sk-abc123456789 cpf 123.456.789-09')).toBe('erro [segredo] cpf [cpf]');
+});
+test('percebe ação anunciada sem ferramenta', () => {
+  for (const t of ['O boleto está em atraso. Envio a segunda via agora.', 'Vou consultar seus débitos.', 'Aqui está o boleto de dezembro.']) expect(anunciouSemFazer(t), t).toBe(true);
+  for (const t of ['Posso mandar a 2ª via do boleto.', 'Quer que eu envie o boleto?', 'Não vou enviar isso.', 'Se quiser, mando o boleto.']) expect(anunciouSemFazer(t), t).toBe(false);
+});
+test('passagem garantida só em frase inequívoca', () => {
+  for (const [t, m] of [['quero falar com uma pessoa', 'pediu_atendente'], ['atendente', 'pediu_atendente'], ['bati o carro agora', 'sinistro'], ['roubaram minha moto', 'sinistro'], ['[Anexo enviado: imagem, conteúdo não lido]', 'comprovante']]) expect(passagemGarantida([t!]), t).toBe(m);
+  for (const t of ['a atendente falou que ia tirar a multa', 'não quero falar com atendente', 'se eu bater o carro perco a cobertura?', 'quero o boleto do carro']) expect(passagemGarantida([t]), t).toBeNull();
+});
+test('percebe pedido de identidade sem ferramenta e transferência já feita', () => {
+  expect(pediuIdentidade('Para emitir a segunda via, preciso confirmar sua identidade.')).toBe(true);
+  expect(pediuIdentidade('Não precisa informar o CPF para isso.')).toBe(false);
+  expect(prometeuAtendente('Já encaminhei seu caso.')).toBe(true);
 });

@@ -69,6 +69,11 @@ export async function receber(s: Servicos, conversaId: string, m: Recebida): Pro
     }
     if (c.status !== 'bot') return false;
 
+    if (!c.associado_id && /^\d{3}[\s-]?\d{3}$/.test(texto) && (await b.query('SELECT 1 FROM codigos WHERE conversa_id=$1 LIMIT 1', [c.id])).rowCount) {
+      await dizer(b, c.id, 'assistente', 'Esse código não vale mais. Mande o CPF do titular para receber outro ou escreva "atendente".');
+      return false;
+    }
+
     if (cpfs.length && textoSemCpf.length < 25) {
       await dizer(b, c.id, 'assistente', `Esta conversa já está confirmada para ${c.associado_nome?.split(' ')[0]}. Para tratar de outro CPF, encerre esta conversa e comece uma nova: cada titular confirma o próprio cadastro.`);
       return false;
@@ -80,6 +85,9 @@ export async function receber(s: Servicos, conversaId: string, m: Recebida): Pro
     if (CONFIRMO.test(texto)) {
       const proposta = await propostaAberta(b, c.id);
       if (proposta) { depois.push(() => confirmarProposta(s, c.id, proposta)); return false; }
+      const ultima = (await b.query('SELECT estado FROM propostas WHERE conversa_id=$1 ORDER BY criada_em DESC LIMIT 1', [c.id])).rows[0]?.estado;
+      if (ultima === 'enviando') return false; // já está registrando; a resposta vem de lá
+      if (ultima === 'registrada') { await dizer(b, c.id, 'assistente', 'Seu acordo já está registrado. Não precisa confirmar de novo.'); return false; }
     }
     await responderEm(soSaudacao(texto) ? config.esperaSaudacaoMs : config.esperaRajadaMs);
     return false;

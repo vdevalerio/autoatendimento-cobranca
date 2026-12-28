@@ -12,7 +12,7 @@ export function respostaReserva(mensagens: string[], s: Situacao): RespostaIa {
   const chamar = (nome: string, args: unknown = {}): RespostaIa => ({ texto: '', chamadas: [{ nome, args }], uso: { entrada: 0, saida: 0, cacheLido: 0, cacheEscrito: 0 } });
   const passar = (motivo: string) => chamar('transferir_para_atendente', { motivo, resumo: 'Atendimento no modo reserva (IA indisponível). Ler a conversa.' });
 
-  if (/bater|batid|colis|acident|roub|furt|sinistro/.test(t)) return passar('sinistro');
+  if (/\bbati\b|bateram|batid|colis|acident|roub|furt|sinistro/.test(t)) return passar('sinistro');
   if (/comprovante|\[anexo/.test(t)) return passar('comprovante');
   if (/desconto|isencao|perdao/.test(t)) return passar('desconto');
   if (/cancel|procon|advogad/.test(t)) return passar('cancelamento');
@@ -20,9 +20,10 @@ export function respostaReserva(mensagens: string[], s: Situacao): RespostaIa {
   const pedido = /parcel|acordo|\d ?x\b/.test(t) ? 'simular_parcelamento'
     : /\bpaguei|pago\b|pagamento/.test(t) ? 'consultar_pagamentos'
     : /quanto|devo|devendo|divida|debito/.test(t) ? 'consultar_debitos'
-    : /boleto|segunda via|2a via|fatura|mensalidade/.test(t) ? 'enviar_segunda_via' : null;
+    : /bole?to|segunda via|\b2a? via|fatura|mensalidade/.test(t) ? 'enviar_segunda_via' : null;
   if (!pedido) return passar('fora_do_escopo');
   if (s.identidade !== 'confirmada') return chamar('solicitar_identificacao');
   const vezes = /(\d+) ?(x\b|vezes)/.exec(t)?.[1];
+  if (pedido === 'enviar_segunda_via' && /\btod[oa]s\b/.test(t)) return chamar(pedido, { boletos: s.boletos?.map((b) => b.ref) ?? [] });
   return chamar(pedido, pedido === 'simular_parcelamento' && vezes ? { vezes: Number(vezes) } : {});
 }

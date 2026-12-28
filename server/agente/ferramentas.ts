@@ -152,6 +152,11 @@ async function consultarPagamentos(ctx: Contexto, s: Extract<Situacao, { identid
   return { falas: [{ texto, cartao: { tipo: 'pagamentos', itens: ps.map((p) => ({ data: p.pagoEm, valor: p.valor })), emAberto: boletos.map(nomeDe) } }] };
 }
 
+/** Orientação que não pode depender de o modelo lembrar. */
+const AO_TRANSFERIR: Partial<Record<Motivo, string>> = {
+  sinistro: 'Sinto muito pelo ocorrido. Comunique o ocorrido agora pelo 0800 da associação, que atende 24 horas. O prazo é de 48 horas, e o número está nos canais oficiais. Quem analisa a cobertura é a equipe de eventos.',
+  comprovante: 'O comprovante não dá baixa no boleto: quem confirma o pagamento é o banco, em até 2 dias úteis. O boleto sai sozinho quando isso acontece.',
+};
 const Transferir = z.object({ motivo: z.enum(MOTIVOS).catch('pediu_atendente'), resumo: z.string().max(600).catch('') });
 const SegundaViaArgs = z.object({ boletos: z.array(z.string()).catch([]) });
 const SimularArgs = z.object({ vezes: z.number().int().positive().optional().catch(undefined), entrada_reais: z.number().positive().optional().catch(undefined) });
@@ -159,7 +164,11 @@ const SimularArgs = z.object({ vezes: z.number().int().positive().optional().cat
 export async function executar(nome: string, args: unknown, ctx: Contexto): Promise<Resultado> {
   const s = ctx.situacao;
   const entrada = args && typeof args === 'object' ? args : {};
-  if (nome === 'transferir_para_atendente') return { falas: [], passar: Transferir.parse(entrada) };
+  if (nome === 'transferir_para_atendente') {
+    const passar = Transferir.parse(entrada);
+    const aviso = AO_TRANSFERIR[passar.motivo];
+    return { falas: aviso ? [{ texto: aviso }] : [], passar };
+  }
   // Barreira que não depende do modelo: qualquer outra ferramenta sem identidade vira pedido de identificação.
   if (s.identidade !== 'confirmada') return { falas: [{ texto: s.identidade === 'nenhuma' ? PEDIR_CPF : PEDIR_CODIGO }] };
   if (!s.boletos) return FORA_DO_AR;

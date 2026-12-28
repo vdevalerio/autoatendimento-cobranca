@@ -1,7 +1,6 @@
 import type { Boleto } from '../erp/cliente.ts';
 import type { ConsultaErp } from '../erp/consulta.ts';
 import { competenciaBr, dataBr, diasEntre, hojeBrasilia } from '../dominio/datas.ts';
-import { formatar } from '../dominio/dinheiro.ts';
 
 export interface BoletoVisto extends Boleto { ref: string; veiculo: string; diasAtraso: number }
 
@@ -26,7 +25,8 @@ export async function carregarSituacao(consulta: ConsultaErp, c: {
   return { identidade: 'confirmada', hoje, associadoId: c.associadoId, nome: (c.nome ?? '').split(' ')[0]!, boletos, propostaAberta: c.propostaAberta, acordoAtivo: c.acordoAtivo };
 }
 
-/** Vai no fim da conversa, fora do prompt fixo, para não quebrar o cache de prompt. Só o mínimo: primeiro nome e boletos. */
+/** Vai no fim da conversa, fora do prompt fixo, para não quebrar o cache de prompt. Só o mínimo:
+ * primeiro nome e quais boletos existem. Valor fica de fora: o modelo que vê um valor responde com ele, sem juros. */
 export function descrever(s: Situacao): string {
   const l = [`Data de hoje: ${dataBr(s.hoje)}`];
   if (s.identidade !== 'confirmada') {
@@ -40,7 +40,7 @@ export function descrever(s: Situacao): string {
       l.push('Boletos em aberto:');
       for (const b of s.boletos) {
         l.push(`- ${b.ref}: ${competenciaBr(b.competencia)}, ${b.veiculo}, vencimento ${dataBr(b.vencimento)}, ` +
-          `${formatar(b.valorOriginal)} sem encargos, ${b.diasAtraso > 0 ? `${b.diasAtraso} dias de atraso` : 'em dia'}`);
+          `${b.diasAtraso > 0 ? `${b.diasAtraso} dias de atraso` : 'em dia'}`);
       }
     }
     if (s.acordoAtivo) l.push('Já existe um acordo em andamento registrado por este chat.');

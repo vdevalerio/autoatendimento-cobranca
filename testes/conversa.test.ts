@@ -141,7 +141,7 @@ test('texto inventado pelo modelo é barrado e vai para humano', async () => {
   a.ia.roteiro = () => ({ texto: 'Seu desconto de 50% foi aprovado, fica R$ 12,00.' });
   const c = await novo();
   await c.mandar('me dá um desconto aí');
-  await c.esperar(/Prefiro não te dar uma informação errada/);
+  await c.esperar(/Passei sua conversa/);
   expect((await c.ver()).status).toBe('fila');
   expect(JSON.stringify(await c.falas())).not.toContain('12,00');
 });
