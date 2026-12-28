@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 import { passagemGarantida } from '../server/agente/garantias.ts';
-import { anunciouSemFazer, conferir, pediuIdentidade, prometeuAtendente } from '../server/agente/guarda.ts';
+import { anunciouSemFazer, conferir, pediuIdentidade, prometeuAtendente, propostaSoNoTexto } from '../server/agente/guarda.ts';
 import { SISTEMA } from '../server/agente/prompt.ts';
 import { limpar } from '../server/log.ts';
 
@@ -17,6 +17,8 @@ test('não barra as regras publicadas nem negações', () => {
 test('percebe promessa de transferência sem ferramenta', () => {
   expect(prometeuAtendente('Vou passar você para um atendente.')).toBe(true);
   expect(prometeuAtendente('Chamo um atendente para ajudar.')).toBe(true);
+  expect(prometeuAtendente('Chamei um atendente para o seu caso.')).toBe(true);
+  expect(propostaSoNoTexto('Quer confirmar esse acordo?')).toBe(true);
   expect(prometeuAtendente('Se quiser, posso passar para um atendente.')).toBe(false);
 });
 test('comunicado interno e regra antiga não estão no prompt como oferta', () => {

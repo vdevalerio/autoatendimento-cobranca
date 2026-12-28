@@ -6,7 +6,7 @@ import { log } from '../log.ts';
 import { type Cartao, emTexto } from './cartoes.ts';
 import { executar, ferramentasPara, type Fala, type NovaProposta, PEDIR_CODIGO, type Resultado } from './ferramentas.ts';
 import { passagemGarantida } from './garantias.ts';
-import { anunciouSemFazer, conferir, pediuIdentidade, prometeuAtendente } from './guarda.ts';
+import { anunciouSemFazer, conferir, pediuIdentidade, prometeuAtendente, propostaSoNoTexto } from './guarda.ts';
 import { SISTEMA } from './prompt.ts';
 import { respostaReserva } from './reserva.ts';
 import { descrever, type Situacao } from './situacao.ts';
@@ -84,8 +84,9 @@ export async function rodarTurno(p: {
     // Logo depois do código há um pedido de dado esperando: só texto não atende.
     const exigeFerramenta = situacao.identidade === 'confirmada' && pendentes.length > 0 && pendentes.every((t) => t === '[código]')
       && paraReserva().chamadas[0]?.nome !== 'transferir_para_atendente';
+    const semProposta = !(situacao.identidade === 'confirmada' && situacao.propostaAberta);
     const problemasDe = (r: RespostaIa) => (r.texto ? conferir(r.texto, doSistema) : [])
-      .concat(!r.chamadas.length && (exigeFerramenta || anunciouSemFazer(r.texto)) ? [SEM_FERRAMENTA] : []);
+      .concat(!r.chamadas.length && (exigeFerramenta || anunciouSemFazer(r.texto) || (semProposta && propostaSoNoTexto(r.texto))) ? [SEM_FERRAMENTA] : []);
     try {
       resposta = await modelo.gerar(pedido);
       uso = resposta.uso;
