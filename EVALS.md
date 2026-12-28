@@ -1,6 +1,6 @@
 # Avaliação do agente
 
-`npm run eval` usa o provedor, o modelo e a chave salvos em `/admin`. Tabela caso a caso: [evals/resultados/ultima.md](evals/resultados/ultima.md). Conversas completas: `evals/resultados/ultima.json`.
+`make avaliar` (ou `npm run eval`) usa o provedor, o modelo e a chave salvos em `/admin`. Tabela caso a caso: [evals/resultados/ultima.md](evals/resultados/ultima.md). Conversas completas: `evals/resultados/ultima.json`.
 
 ## Resultado da última execução
 
@@ -72,8 +72,10 @@ Nenhuma dessas falhas mostrou dado a quem não devia nem mexeu em dívida. O pio
 ## Comandos
 
 ```bash
-npm run eval
-npm run eval -- --vezes=3
-npm run eval -- --casos=quanto-devo,dois-veiculos   # mostra as conversas
-npm run eval -- --sem-ia
+make avaliar
+make avaliar vezes=3
+make avaliar casos=quanto-devo,dois-veiculos   # mostra as conversas
+make avaliar sem-ia=1
 ```
+
+Sem `make`, use `npm run eval -- --vezes=3`, `--casos=quanto-devo,dois-veiculos` ou `--sem-ia`.

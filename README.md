@@ -14,6 +14,8 @@ npm start
 
 O `setup` mostra as senhas do admin e do atendente no final. Elas ficam no `.env`.
 
+Com o `make` instalado, `make iniciar` faz os três passos de uma vez.
+
 | Tela | Endereço | Quem usa |
 |---|---|---|
 | Chat | http://localhost:4200 | associado |
@@ -40,14 +42,28 @@ Os dados são fictícios. Mande o CPF no chat e pegue o código em `/sms`.
 | 666.777.888-30 | Lúcia: valor baixo demais para parcelar |
 | 777.888.999-41 | Antônio: nada em aberto |
 
-## Testes e avaliação
+## Comandos
+
+`make` sozinho lista todos os atalhos. Ele é opcional: a coluna da direita mostra o comando sem ele.
+
+| Atalho | O que faz | Sem make |
+|---|---|---|
+| `make iniciar` | sobe o sistema; instala, prepara e recompila as telas se precisar | `npm start` |
+| `make dev` | sobe com recarga automática, telas em http://localhost:5180 | `npm run dev` |
+| `make testar` | testes, com o Postgres de verdade | `npm test` |
+| `make checar` | tipos e testes | `npm run typecheck && npm test` |
+| `make avaliar` | evals com a IA salva em `/admin` | `npm run eval` |
+| `make senhas` | mostra as senhas do admin e do atendente | ver o `.env` |
+| `make psql` | abre o banco | `docker compose exec postgres psql -U cobranca cobranca` |
+| `make parar` | para o Postgres e mantém os dados | `docker compose stop` |
+| `make apagar-banco` | apaga conversas e configuração da IA, com confirmação | `docker compose down -v` |
+
+O servidor para com Ctrl+C. Opções dos evals:
 
 ```bash
-npm test                               # precisa do Postgres do setup
-npm run eval                           # usa a IA salva em /admin
-npm run eval -- --casos=quanto-devo    # um caso, com a conversa inteira
-npm run eval -- --vezes=3 --paralelo=8
-npm run eval -- --sem-ia               # modo reserva, sem gastar tokens
+make avaliar casos=quanto-devo       # npm run eval -- --casos=quanto-devo   (mostra a conversa inteira)
+make avaliar vezes=3 paralelo=8      # npm run eval -- --vezes=3 --paralelo=8
+make avaliar sem-ia=1                # npm run eval -- --sem-ia              (modo reserva, sem gastar tokens)
 ```
 
 ## Onde está cada coisa
