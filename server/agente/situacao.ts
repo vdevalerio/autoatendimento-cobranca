@@ -31,7 +31,7 @@ export function descrever(s: Situacao): string {
   const l = [`Data de hoje: ${dataBr(s.hoje)}`];
   if (s.identidade !== 'confirmada') {
     l.push(s.identidade === 'nenhuma' ? 'Identidade: NÃO confirmada.'
-      : 'Identidade: NÃO confirmada. O sistema já avisou sobre o código por SMS e está esperando a pessoa digitar.');
+      : 'Identidade: NÃO confirmada. O sistema já avisou sobre o código e está esperando a pessoa digitar.');
   } else {
     l.push(`Identidade: confirmada. Associado(a): ${s.nome}.`);
     if (!s.boletos) l.push('Boletos: sistema da associação fora do ar agora.');

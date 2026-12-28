@@ -1,0 +1,63 @@
+import { useEffect, useRef, useState } from 'react';
+import { api, ErroApi, hora, legivel } from './api.ts';
+import { type CodigoDemo, PESSOAS } from './demo.ts';
+import { Icone } from './pecas.tsx';
+
+interface CanalDemo { id: string; nome: string; ativo: boolean; exemplo: string }
+interface Fala { id: string; de: 'pessoa' | 'atendimento'; texto: string; em: string }
+
+/** Faz o papel do celular do associado: conversa por um canal sem credencial e mostra os códigos. */
+export function Simulador() {
+  const [canais, setCanais] = useState<CanalDemo[] | null>(null);
+  const [fora, setFora] = useState(false);
+  const [id, setId] = useState('');
+  const [contato, setContato] = useState('');
+  const [falas, setFalas] = useState<Fala[]>([]);
+  const [codigos, setCodigos] = useState<CodigoDemo[]>([]);
+  const [texto, setTexto] = useState('');
+  const [erro, setErro] = useState('');
+  const caixa = useRef<HTMLElement>(null);
+  const canal = canais?.find((c) => c.id === id) ?? canais?.[0];
+
+  useEffect(() => {
+    document.title = 'Simulador de mensagens';
+    api<CanalDemo[]>('/api/demo/canais').then((l) => { setCanais(l); setContato(l[0]?.exemplo ?? ''); }, (e) => { if (e instanceof ErroApi && e.status === 404) setFora(true); else setErro((e as Error).message); });
+  }, []);
+  const [canalId, ativo] = [canal?.id, canal?.ativo];
+  useEffect(() => {
+    if (!canalId) return;
+    let vale = true;
+    const ler = () => {
+      api<CodigoDemo[]>('/api/demo/codigos').then((l) => { if (vale) setCodigos(l); }, () => {});
+      if (!ativo && contato.trim()) api<Fala[]>(`/api/demo/canais/${canalId}?contato=${encodeURIComponent(contato.trim())}`).then((l) => { if (vale) setFalas(l); }, () => {});
+    };
+    setFalas([]); ler();
+    const t = setInterval(ler, 1200);
+    return () => { vale = false; clearInterval(t); };
+  }, [canalId, ativo, contato]);
+  useEffect(() => { caixa.current?.scrollTo({ top: caixa.current.scrollHeight }); }, [falas.length]);
+
+  if (fora) return <main className="vazio-tela"><h1>O modo de demonstração está desligado</h1></main>;
+  if (!canal) return <main className="vazio-tela"><p role="status">{erro || 'Abrindo…'}</p></main>;
+  const enviar = async () => {
+    setErro('');
+    try { await api(`/api/demo/canais/${canal.id}`, { corpo: { id: crypto.randomUUID(), contato: contato.trim(), texto } }); setTexto(''); } catch (e) { setErro((e as Error).message); }
+  };
+  return (
+    <main className="pagina solta">
+      <header className="cabecalho"><div><h1>Simulador de mensagens</h1><p>Faz o papel do celular do associado. Só existe com MODO_DEMO=true.</p></div></header>
+      <section className="bloco"><h2>Conversar por {canal.nome}</h2>
+        {canais!.length > 1 && <label className="campo">Canal<select value={canal.id} onChange={(e) => { setId(e.target.value); setContato(canais!.find((c) => c.id === e.target.value)!.exemplo); }}>{canais!.map((c) => <option key={c.id} value={c.id}>{c.nome}</option>)}</select></label>}
+        {canal.ativo ? <p className="faixa">{canal.nome} está ligado de verdade. Mande a mensagem pelo próprio serviço.</p> : <>
+          <label className="campo">Número de quem escreve <span className="menor">Troque para ser outra pessoa.</span><input value={contato} maxLength={120} onChange={(e) => setContato(e.target.value)} /></label>
+          <section className="aparelho" ref={caixa} tabIndex={0} role="log" aria-live="polite" aria-label={`Conversa por ${canal.nome}`}>{falas.length ? falas.map((f) => <article key={f.id} className={f.de === 'pessoa' ? 'minha' : ''}><p>{legivel(f.texto)}</p><span className="menor">{hora(f.em)}</span></article>) : <p className="menor centro">Escreva "oi" para começar.</p>}</section>
+          <form className="envio" onSubmit={(e) => { e.preventDefault(); if (texto.trim()) void enviar(); }}><input value={texto} maxLength={2000} aria-label="Mensagem" placeholder="Mensagem" onChange={(e) => setTexto(e.target.value)} /><button className="icone enviar" aria-label="Enviar" disabled={!texto.trim() || contato.trim().length < 3}><Icone nome="ir" /></button></form>
+        </>}
+        {erro && <p className="erro" role="alert">{erro}</p>}
+      </section>
+      <section className="bloco"><h2>Códigos de identidade</h2><p className="menor">Vão para o contato do cadastro, não para quem está escrevendo.</p>
+        <div className="aparelho" aria-live="polite">{codigos.length ? codigos.map((s) => <article key={s.id}><span className="menor">Para {s.destino}, {hora(s.em)}</span><p>{s.texto}</p></article>) : <p className="menor centro">Nenhum código ainda. Informe um CPF em qualquer conversa.</p>}</div></section>
+      <section className="bloco"><h2>CPFs fictícios</h2><table><tbody>{PESSOAS.map(([n, c, o]) => <tr key={c}><th scope="row">{n}</th><td className="cpf">{c}</td><td>{o}</td></tr>)}</tbody></table></section>
+    </main>
+  );
+}

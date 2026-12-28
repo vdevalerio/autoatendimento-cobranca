@@ -2,7 +2,7 @@ import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { cpfValido, soDigitos } from '../../server/dominio/cpf.ts';
 import { api, ErroApi } from './api.ts';
 import type { Estado } from './chat.tsx';
-import { PESSOAS, type SmsDemo } from './demo.ts';
+import { PESSOAS, type CodigoDemo } from './demo.ts';
 import { Cena, type Humor } from './mascote.tsx';
 import { Link, ir } from './navegar.tsx';
 import type { Eu } from './painel/casca.tsx';
@@ -18,7 +18,7 @@ function EntrarAssociado({ demo, reagir }: { demo: boolean; reagir: Reagir }) {
   const [codigo, setCodigo] = useState('');
   const [erro, setErro] = useState('');
   const [ocupado, setOcupado] = useState(false);
-  const [sms, setSms] = useState<SmsDemo | null>(null);
+  const [recebido, setRecebido] = useState<CodigoDemo | null>(null);
   const visto = useRef(0);
 
   /** A tela só mostra: CPF e código passam pela mesma porta e pelas mesmas regras do chat. */
@@ -36,7 +36,7 @@ function EntrarAssociado({ demo, reagir }: { demo: boolean; reagir: Reagir }) {
     if (passo !== 'codigo') return;
     const passar = async () => {
       try { const { e, resposta } = await ler(); if (!e.esperandoCodigo && !e.identificado) { setPasso('cpf'); falhou(resposta || 'O código venceu. Informe o CPF para receber outro.'); } } catch { /* tenta de novo no próximo ciclo */ }
-      if (demo) await api<SmsDemo[]>('/api/demo/sms').then((l) => setSms(l[0] ?? null), () => {});
+      if (demo) await api<CodigoDemo[]>('/api/demo/codigos').then((l) => setRecebido(l[0] ?? null), () => {});
     };
     const t = setInterval(passar, 1500);
     return () => clearInterval(t);
@@ -56,7 +56,7 @@ function EntrarAssociado({ demo, reagir }: { demo: boolean; reagir: Reagir }) {
     const r = await mandar(cpf);
     if (!r) return;
     if (r.e.identificado) return ir('/chat');
-    if (r.e.esperandoCodigo) { setCodigo(''); setSms(null); setPasso('codigo'); reagir('normal', false, 'O código chega no celular do cadastro.'); } else falhou(r.resposta);
+    if (r.e.esperandoCodigo) { setCodigo(''); setRecebido(null); setPasso('codigo'); reagir('normal', false, 'O código chega no celular do cadastro.'); } else falhou(r.resposta);
   };
   const enviarCodigo = async (c = codigo) => {
     if (ocupado || !/^\d{6}$/.test(c)) return;
@@ -84,14 +84,14 @@ function EntrarAssociado({ demo, reagir }: { demo: boolean; reagir: Reagir }) {
   );
   if (passo === 'codigo') return (
     <form className="formulario" onSubmit={(e) => { e.preventDefault(); void enviarCodigo(); }}>
-      <div><h1>Digite o código</h1><p>Se o CPF estiver no cadastro, o celular registrado recebe 6 números por SMS. O código vale por 5 minutos.</p></div>
-      <label className="campo">Código do SMS
+      <div><h1>Digite o código</h1><p>Se o CPF estiver no cadastro, o contato registrado recebe 6 números. O código vale por 5 minutos.</p></div>
+      <label className="campo">Código de 6 números
         <input className="codigo" inputMode="numeric" autoComplete="one-time-code" autoFocus maxLength={6} value={codigo} aria-invalid={!!erro} onChange={(e) => { const c = soDigitos(e.target.value).slice(0, 6); setCodigo(c); if (c.length === 6) void enviarCodigo(c); }} />
       </label>
       {erro && <p className="erro" role="alert">{erro}</p>}
       <button className="botao cheio" disabled={ocupado || codigo.length < 6}>{ocupado ? 'Conferindo…' : 'Entrar'}</button>
       <button type="button" className="discreto" onClick={() => { setErro(''); setPasso('cpf'); }}>Corrigir o CPF ou pedir outro código</button>
-      {demo && <div className="demo" role="status"><strong><Icone nome="celular" />Celular de teste</strong>{sms ? <><p>{sms.texto}</p><button type="button" className="botao pequeno fantasma" onClick={() => { const c = /\d{6}/.exec(sms.texto)?.[0] ?? ''; setCodigo(c); void enviarCodigo(c); }}>Usar este código</button></> : <p>Esperando o SMS chegar…</p>}</div>}
+      {demo && <div className="demo" role="status"><strong><Icone nome="celular" />Celular de teste</strong>{recebido ? <><p>{recebido.texto}</p><button type="button" className="botao pequeno fantasma" onClick={() => { const c = /\d{6}/.exec(recebido.texto)?.[0] ?? ''; setCodigo(c); void enviarCodigo(c); }}>Usar este código</button></> : <p>Esperando o código chegar…</p>}</div>}
     </form>
   );
   return (

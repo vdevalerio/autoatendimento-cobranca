@@ -35,13 +35,13 @@ test('um perfil criado no painel já define o que a pessoa abre e onde ela cai',
 
 test('mudar o perfil ou desativar a pessoa vale na sessão que já está aberta', async () => {
   const admin = await entrar(a.app, EMAIL_ADMIN, config.senhaAdmin);
-  const p = await pessoa(admin, 'Plantão', ['conversas.atender'], 'atendimento');
+  const p = await pessoa(admin, 'Plantão', ['conversas.atender'], 'chamados');
   a.ia.roteiro = () => ({ chamadas: [{ nome: 'transferir_para_atendente', args: { motivo: 'desconto', resumo: 'x' } }] });
   const c = await new Cliente(a.app, a.banco).abrir();
   await c.mandar('quero falar com gente');
   await c.esperar(/Passei sua conversa/);
   expect((await p.pedir('POST', `/api/painel/conversas/${c.id}/assumir`)).statusCode).toBe(200);
-  expect((await admin('PUT', `/api/perfis/${p.perfilId}`, perfil('Plantão', ['conversas.ver'], 'atendimento'))).statusCode).toBe(200);
+  expect((await admin('PUT', `/api/perfis/${p.perfilId}`, perfil('Plantão', ['conversas.ver'], 'chamados'))).statusCode).toBe(200);
   expect((await p.pedir('POST', `/api/painel/conversas/${c.id}/mensagens`, { texto: 'oi' })).statusCode).toBe(403);
   // quem estava sendo atendido volta para a fila em vez de ficar falando sozinho
   await ate(async () => (await c.ver()).status === 'fila');
@@ -69,11 +69,11 @@ test('o administrador não se tranca para fora, e perfil em uso não some', asyn
   const { perfis } = (await admin('GET', '/api/perfis')).json();
   const adm = perfis.find((p: { protegido: boolean }) => p.protegido), at = perfis.find((p: { nome: string }) => p.nome === 'Atendente');
   const eu = (await admin('GET', '/api/eu')).json();
-  expect((await admin('PUT', `/api/perfis/${adm.id}`, perfil('Administrador', ['conversas.ver'], 'atendimento'))).statusCode).toBe(409);
+  expect((await admin('PUT', `/api/perfis/${adm.id}`, perfil('Administrador', ['conversas.ver'], 'chamados'))).statusCode).toBe(409);
   expect((await admin('PUT', `/api/usuarios/${eu.id}`, { nome: eu.nome, email: eu.email, perfilId: at.id, ativo: true })).statusCode).toBe(400);
   expect((await admin('PUT', `/api/usuarios/${eu.id}`, { nome: eu.nome, email: eu.email, perfilId: adm.id, ativo: false })).statusCode).toBe(400);
   expect((await admin('DELETE', `/api/perfis/${at.id}`)).statusCode).toBe(409);
-  expect((await admin('POST', '/api/perfis', perfil('atendente', ['conversas.ver'], 'atendimento'))).statusCode).toBe(409);
+  expect((await admin('POST', '/api/perfis', perfil('atendente', ['conversas.ver'], 'chamados'))).statusCode).toBe(409);
   expect((await admin('POST', '/api/perfis', perfil('Torto', ['conversas.ver'], 'ia'))).statusCode).toBe(400);
 });
 
@@ -104,7 +104,7 @@ test('senha errada e e-mail inexistente respondem igual, e tentativas demais sã
 
 test('desativar a pessoa no meio do login ou de assumir uma conversa vale para os dois', async () => {
   const admin = await entrar(a.app, EMAIL_ADMIN, config.senhaAdmin);
-  const p = await pessoa(admin, 'Corrida', ['conversas.atender'], 'atendimento');
+  const p = await pessoa(admin, 'Corrida', ['conversas.atender'], 'chamados');
   const c = await new Cliente(a.app, a.banco).abrir();
   await a.banco.query(`UPDATE conversas SET status='fila', passada_em=now() WHERE id=$1`, [c.id]);
   // a transação de quem administra ainda está aberta quando os dois pedidos chegam
@@ -124,7 +124,7 @@ test('desativar a pessoa no meio do login ou de assumir uma conversa vale para o
 
 test('trocar a própria senha não desfaz uma redefinição feita ao mesmo tempo', async () => {
   const admin = await entrar(a.app, EMAIL_ADMIN, config.senhaAdmin);
-  const p = await pessoa(admin, 'Troca', ['conversas.ver'], 'atendimento');
+  const p = await pessoa(admin, 'Troca', ['conversas.ver'], 'chamados');
   const t = await a.banco.connect();
   try {
     await t.query('BEGIN');

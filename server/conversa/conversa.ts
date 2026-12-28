@@ -1,15 +1,16 @@
 import { randomBytes, randomUUID } from 'node:crypto';
 import { transacao, type Banco, type Executor } from '../banco.ts';
-import type { Cartao } from '../agente/cartoes.ts';
+import { type Cartao, paraCanal } from '../agente/cartoes.ts';
 import type { ConsultaErp } from '../erp/consulta.ts';
 import type { ModeloIa } from '../ia/tipos.ts';
+import { canalPorId, dividir } from '../canais/registro.ts';
 import { hmac, iguais } from '../segredos.ts';
 
 export interface Servicos { banco: Banco; consulta: ConsultaErp; modelo: () => Promise<ModeloIa | null> }
 
 export type Status = 'bot' | 'fila' | 'humano' | 'encerrada';
 export interface Conversa {
-  id: string; status: Status; associado_id: string | null; associado_nome: string | null; veiculos: { placa: string; modelo: string }[];
+  id: string; canal: string; contato: string | null; contato_nome: string | null; status: Status; associado_id: string | null; associado_nome: string | null; veiculos: { placa: string; modelo: string }[];
   motivo: string | null; resumo: string | null; passada_em: Date | null; atendente: string | null; atendente_id: string | null; criada_em: Date; atividade_em: Date;
   processar_em: Date | null; trava: string | null; descartes: number; encerrada_por: string | null;
 }
@@ -18,17 +19,18 @@ export type Autor = 'associado' | 'assistente' | 'atendente' | 'sistema';
 /** Erro que o cliente pode ver. */
 export class ErroPedido extends Error { constructor(readonly codigo: number, msg: string) { super(msg); } }
 
-export async function criarConversa(b: Executor, canal = 'web'): Promise<{ id: string; token: string }> {
+/** Conversa do site: quem tem o token é o dono. As dos serviços de mensageria nascem em canais/entrada.ts. */
+export async function criarConversa(b: Executor): Promise<{ id: string; token: string }> {
   const id = randomUUID();
   const token = randomBytes(24).toString('base64url');
-  await b.query('INSERT INTO conversas (id, token_hash, canal) VALUES ($1,$2,$3)', [id, hmac('conversa', token), canal]);
+  await b.query('INSERT INTO conversas (id, token_hash, canal) VALUES ($1,$2,$3)', [id, hmac('conversa', token), 'web']);
   return { id, token };
 }
 
 export async function tokenConfere(b: Executor, id: string, token: string): Promise<boolean> {
   if (!/^[0-9a-f-]{36}$/.test(id)) return false;
   const r = (await b.query('SELECT token_hash FROM conversas WHERE id=$1', [id])).rows[0];
-  return !!r && iguais(r.token_hash, hmac('conversa', token));
+  return !!r?.token_hash && iguais(r.token_hash, hmac('conversa', token));
 }
 
 export async function lerConversa(b: Executor, id: string, travar = false): Promise<Conversa> {
@@ -37,8 +39,18 @@ export async function lerConversa(b: Executor, id: string, travar = false): Prom
   return r as Conversa;
 }
 
+/**
+ * Toda mensagem para a pessoa passa por aqui. Quem está no site ou no painel lê do banco; quem está num serviço
+ * de mensageria recebe pela caixa de saída, gravada na mesma transação.
+ */
 export async function dizer(b: Executor, conversaId: string, autor: Autor, texto: string, cartao?: Cartao): Promise<void> {
-  await b.query('INSERT INTO mensagens (conversa_id, autor, texto, cartao) VALUES ($1,$2,$3,$4)', [conversaId, autor, texto, cartao ? JSON.stringify(cartao) : null]);
+  const r = (await b.query(`WITH m AS (INSERT INTO mensagens (conversa_id, autor, texto, cartao) VALUES ($1,$2,$3,$4) RETURNING id)
+    SELECT m.id, c.canal, c.contato FROM m, conversas c WHERE c.id=$1`, [conversaId, autor, texto, cartao ? JSON.stringify(cartao) : null])).rows[0];
+  const canal = r?.contato && canalPorId(r.canal);
+  if (!canal) return;
+  for (const parte of dividir([texto, cartao && paraCanal(cartao)].filter(Boolean).join('\n\n'), canal.maxTexto)) {
+    await b.query('INSERT INTO entregas (conversa_id, mensagem_id, canal, destino, texto) VALUES ($1,$2,$3,$4,$5)', [conversaId, r.id, r.canal, r.contato, parte]);
+  }
 }
 
 /**

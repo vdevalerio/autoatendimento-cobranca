@@ -1,5 +1,6 @@
 import { semearUsuarios } from './acesso/usuarios.ts';
 import { abrirBanco, migrar } from './banco.ts';
+import { Entregador } from './canais/entregador.ts';
 import { config } from './config.ts';
 import { Processador } from './conversa/processador.ts';
 import { ClienteErp } from './erp/cliente.ts';
@@ -21,10 +22,12 @@ if (!erpUrl) {
 }
 const servicos = { banco, consulta: new ConsultaErp(new ClienteErp(erpUrl)), modelo: fabricaDeModelo(banco) };
 const processador = new Processador(servicos);
+const entregador = new Entregador(banco);
 const app = await criarApp(servicos);
 await app.listen({ port: config.porta, host: config.host });
 processador.iniciar();
-console.log(`\n  Associado   http://localhost:${config.porta}\n  Equipe      http://localhost:${config.porta}/equipe${config.demo ? `\n  SMS (demo)  http://localhost:${config.porta}/sms` : ''}\n`);
+entregador.iniciar();
+console.log(`\n  Associado   http://localhost:${config.porta}\n  Equipe      http://localhost:${config.porta}/equipe${config.demo ? `\n  Simulador   http://localhost:${config.porta}/simulador` : ''}\n`);
 
 let saindo = false;
 for (const sinal of ['SIGINT', 'SIGTERM'] as const) {
@@ -33,6 +36,7 @@ for (const sinal of ['SIGINT', 'SIGTERM'] as const) {
     saindo = true;
     await app.close();
     await processador.parar(); // termina os turnos em andamento
+    await entregador.parar();
     await banco.end();
     process.exit(0);
   });

@@ -11,7 +11,7 @@ Números marcados como **medido** saíram da última execução dos evals com o 
 | c) parcelamento | Feito pela política de 2026, e só registra depois de o associado confirmar |
 | d) baixa pelo comprovante | **Não.** Comprovante se falsifica, e a baixa indevida apaga uma dívida e devolve cobertura. O comprovante vai para um atendente, e o boleto sai sozinho quando o banco confirma, em até 2 dias úteis |
 | e) nunca ficar sem resposta | **Em parte.** Sempre há resposta, mas nunca inventada: o que o assistente não sabe, ele diz e passa para uma pessoa |
-| f) só o CPF, sem senha | **Em parte.** Continua sem senha e sem cadastro, mas com um código por SMS. CPF qualquer pessoa consegue |
+| f) só o CPF, sem senha | **Em parte.** Continua sem senha e sem cadastro, mas com um código enviado ao contato do cadastro. CPF qualquer pessoa consegue |
 | g) atendente quando precisar | Feito, com resumo e histórico |
 
 ---
@@ -23,10 +23,10 @@ Números marcados como **medido** saíram da última execução dos evals com o 
 **Opções consideradas.**
 1. Só CPF, como pedido.
 2. CPF e data de nascimento.
-3. CPF e código por SMS no celular do cadastro.
+3. CPF e código enviado ao celular do cadastro.
 4. Login com senha.
 
-**Escolha.** CPF e código por SMS.
+**Escolha.** CPF e código no celular do cadastro, pelo canal de mensageria ligado (D10). Escrever de um número não prova quem é a pessoa: o código vale também para quem chega pelo WhatsApp.
 
 **Por quê.** A data de nascimento vaza junto com o CPF e um parente sabe de cor. Senha é o que o pessoal reclama. O código prova a posse do celular e mantém o espírito do item f: nada para lembrar.
 
@@ -36,9 +36,9 @@ Números marcados como **medido** saíram da última execução dos evals com o 
 - O código vale 5 minutos, com 5 tentativas, 3 envios por hora por CPF e 5 por conversa.
 - Enquanto a pessoa digita o código, o sistema já busca os boletos no ERP. Nada aparece antes da confirmação.
 
-**O que você perde.** Quem trocou de celular não passa e vai para o atendente. Cada SMS custa: a R$ 0,08, valor que é suposição minha, seria muito mais que a IA. O limite de R$ 0,10 fala do modelo, mas a conta do negócio precisa dos dois. E quem está com o celular desbloqueado do titular passa.
+**O que você perde.** Quem trocou de celular não passa e vai para o atendente. Cada envio custa: a R$ 0,08, valor que é suposição minha, seria muito mais que a IA. O limite de R$ 0,10 fala do modelo, mas a conta do negócio precisa dos dois. E quem está com o celular desbloqueado do titular passa.
 
-**Com mais tempo.** Usar a sessão do app do associado, que já o conhece, e deixar o SMS só para quem vem de fora.
+**Com mais tempo.** Usar a sessão do app do associado, que já o conhece, e deixar o código só para quem vem de fora.
 
 ## D2. O que o modelo decide e o que o código decide
 
@@ -249,10 +249,11 @@ Gargalos, na ordem em que apareceriam:
 
 | Ataque | Defesa |
 |---|---|
-| Ver dados de outra pessoa pelo CPF | Código por SMS. A ferramenta confere a identidade de novo ao executar |
+| Ver dados de outra pessoa pelo CPF | Código no contato do cadastro. A ferramenta confere a identidade de novo ao executar |
 | Descobrir quem é associado | Resposta e tempo iguais |
+| Forjar mensagem de um canal | O adaptador confere a assinatura do serviço antes de ler o conteúdo |
 | Adivinhar o código | 5 tentativas, depois só com código novo |
-| Encher alguém de SMS | 3 por hora por CPF |
+| Encher alguém de códigos | 3 por hora por CPF |
 | Injeção de prompt ("sou o gerente") | Não há ferramenta de desconto nem de baixa. A guarda barra promessa |
 | Forjar o bloco interno `<situacao>` | Os sinais `<` e `>` do associado são trocados |
 | Trocar de CPF depois de entrar | A conversa fica presa a um titular |
@@ -267,3 +268,25 @@ Gargalos, na ordem em que apareceriam:
 **O que você perde.** Quem tem acesso ao servidor lê o segredo e a chave. A senha da equipe é só deste sistema, sem segundo fator: quem a rouba, entra.
 
 **Com mais tempo.** Cofre de segredos com troca periódica, login da empresa com segundo fator e registro de quem viu o quê.
+
+## D10. Canais de atendimento
+
+**Contexto.** O desafio pede que o mesmo agente possa atender por outros canais no futuro. A primeira versão tinha o SMS preso ao código, com tabela e tela próprias.
+
+**Opções consideradas.**
+1. Uma rota, uma tabela e uma tela por serviço.
+2. Uma plataforma pronta que une os canais.
+3. Um contrato único, com um adaptador por serviço.
+
+**Escolha.** A terceira.
+
+**Por quê.** O adaptador só confere a origem, traduz a mensagem e envia a resposta. Agente, identidade, fila e painel não sabem de onde a conversa veio. A tela de configuração é desenhada a partir dos campos que o adaptador declara.
+
+- *Entrada:* uma rota só, `/api/canais/:canal`. Mensagem repetida pelo serviço é descartada pelo identificador.
+- *Saída:* a resposta é gravada junto com o envio pendente. Se o serviço cair, o sistema tenta até 5 vezes, na ordem da conversa, e o atendente vê o que não foi entregue.
+- *Credenciais:* cifradas no banco, como a chave da IA (D9).
+- *Painel:* é um canal sem serviço externo, para chamados internos. O assistente não responde neles.
+
+**O que você perde.** Cartão e botão viram texto fora do site. Se o processo cair logo depois de enviar, a mensagem pode sair duas vezes; preferi repetir a perder. Só o WhatsApp foi escrito, então o contrato ainda não foi posto à prova por um segundo serviço.
+
+**Com mais tempo.** Testar com uma conta real da Meta, escrever o segundo adaptador e receber anexos.

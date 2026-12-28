@@ -38,7 +38,7 @@ const TRANSFERIR: Ferramenta = {
   }, ['motivo', 'resumo']),
 };
 const SEM_IDENTIDADE: Ferramenta[] = [
-  { nome: 'solicitar_identificacao', descricao: 'Pede o CPF para confirmar a identidade por SMS. Necessária antes de qualquer dado de boleto, dívida ou pagamento.', parametros: objeto({}) },
+  { nome: 'solicitar_identificacao', descricao: 'Pede o CPF para confirmar a identidade. Necessária antes de qualquer dado de boleto, dívida ou pagamento.', parametros: objeto({}) },
   TRANSFERIR,
 ];
 const COM_IDENTIDADE: Ferramenta[] = [
@@ -57,8 +57,8 @@ const COM_IDENTIDADE: Ferramenta[] = [
 export const ferramentasPara = (s: Situacao): Ferramenta[] => (s.identidade === 'confirmada' ? COM_IDENTIDADE : SEM_IDENTIDADE);
 
 const FORA_DO_AR: Resultado = { falhou: true, falas: [{ texto: 'O sistema da associação não está respondendo agora, então não consigo consultar seus boletos. Tente de novo em alguns minutos ou, se preferir, escreva "atendente" que eu passo para uma pessoa.' }] };
-export const PEDIR_CPF = 'Para sua segurança, preciso confirmar que é você. Me diga o CPF do titular: vou mandar um código por SMS para o celular do cadastro. Não precisa de senha.';
-export const PEDIR_CODIGO = 'Para continuar, digite aqui o código de 6 números enviado por SMS ao celular do cadastro. Se não chegou, mande o CPF de novo que eu reenvio.';
+export const PEDIR_CPF = 'Para sua segurança, preciso confirmar que é você. Me diga o CPF do titular: vou mandar um código para o celular do cadastro. Não precisa de senha.';
+export const PEDIR_CODIGO = 'Para continuar, digite aqui o código de 6 números enviado ao celular do cadastro. Se não chegou, mande o CPF de novo que eu reenvio.';
 
 const nomeDe = (b: BoletoVisto) => `${competenciaBr(b.competencia)} (${b.veiculo})`;
 

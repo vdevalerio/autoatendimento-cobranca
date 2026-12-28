@@ -4,24 +4,45 @@ import type { Plano } from '../../../server/dominio/parcelamento.ts';
 import { api, data, hora, legivel, mes, reais } from '../api.ts';
 import { CartaoVisual, type EstadoProposta } from '../cartoes.tsx';
 import { Rosto } from '../mascote.tsx';
-import { Avatar, Icone, usarFimAVista } from '../pecas.tsx';
+import { Avatar, Icone, Modal, usarFimAVista } from '../pecas.tsx';
 import type { PropsTela } from './casca.tsx';
 
-interface Item { id: string; status: 'fila' | 'humano'; nome: string | null; motivo: string; atendente: string | null; atendenteId: string | null; passadaEm: string; ultima: string | null; ultimoAutor: string }
+interface Item { id: string; canal: string; canalNome: string; status: 'fila' | 'humano'; nome: string | null; motivo: string; atendente: string | null; atendenteId: string | null; passadaEm: string; ultima: string | null; ultimoAutor: string }
 interface Detalhe {
-  id: string; status: string; nome: string | null; identificado: boolean; veiculos: { placa: string; modelo: string }[]; motivo: string; resumo: string; passadaEm: string; atendente: string | null; atendenteId: string | null;
-  mensagens: { id: string; autor: string; texto: string; cartao: Cartao | null; anexoId: string | null; em: string }[];
+  id: string; canal: string; canalNome: string; contato: string | null; status: string; nome: string | null; identificado: boolean; veiculos: { placa: string; modelo: string }[]; motivo: string; resumo: string; passadaEm: string; atendente: string | null; atendenteId: string | null;
+  mensagens: { id: string; autor: string; texto: string; cartao: Cartao | null; anexoId: string | null; em: string; entrega: 'falhou' | 'pendente' | null; erro: string | null }[];
   propostas: { id: string; estado: EstadoProposta['estado']; plano: Plano; acordoId: string | null }[]; ferramentas: string[]; notaInterna: string | null;
 }
 interface Debito { competencia: string; veiculo: string; vencimento: string; diasAtraso: number; original: number; total: number | null }
 
 export const MOTIVO: Record<string, string> = { pediu_atendente: 'Pediu atendente', comprovante: 'Enviou comprovante', sinistro: 'Sinistro', desconto: 'Pediu desconto', cancelamento: 'Quer cancelar',
-  reclamacao: 'Reclamação', contestacao: 'Contesta cobrança', fora_do_escopo: 'Fora do escopo', falha_tecnica: 'Falha técnica', acordo_incerto: 'Acordo em dúvida' };
+  reclamacao: 'Reclamação', contestacao: 'Contesta cobrança', fora_do_escopo: 'Fora do escopo', falha_tecnica: 'Falha técnica', acordo_incerto: 'Acordo em dúvida', aberto_pela_equipe: 'Aberto pela equipe' };
 const FERRAMENTA: Record<string, string> = { solicitar_identificacao: 'pediu identificação', consultar_debitos: 'mostrou débitos', enviar_segunda_via: 'gerou 2ª via', simular_parcelamento: 'simulou parcelamento',
   consultar_pagamentos: 'mostrou pagamentos', transferir_para_atendente: 'transferiu' };
 const URGENTE = ['sinistro', 'acordo_incerto'];
 const demorou = (d: string) => Date.now() - +new Date(d) > 10 * 60_000;
 const minutos = (d: string) => { const m = Math.floor((Date.now() - +new Date(d)) / 60_000); return m < 1 ? 'agora' : m < 60 ? `${m} min` : `${Math.floor(m / 60)} h ${m % 60} min`; };
+
+function NovoChamado({ aoAbrir, aoFechar, aoErro }: { aoAbrir: (id: string) => void; aoFechar: () => void; aoErro: PropsTela['aoErro'] }) {
+  const [erro, setErro] = useState('');
+  const [ocupado, setOcupado] = useState(false);
+  return (
+    <Modal titulo="Novo chamado" aoFechar={aoFechar}>
+      <form className="formulario" onSubmit={async (e) => {
+        e.preventDefault();
+        const f = new FormData(e.currentTarget);
+        setOcupado(true); setErro('');
+        try { aoAbrir((await api<{ id: string }>('/api/painel/conversas', { corpo: { nome: f.get('nome'), texto: f.get('texto') } })).id); } catch (x) { setErro(aoErro(x)); setOcupado(false); }
+      }}>
+        <p>Para registrar quem ligou ou veio ao balcão. Fica só no painel: nada é enviado à pessoa.</p>
+        <label className="campo">Nome da pessoa<input name="nome" required minLength={2} maxLength={120} autoComplete="off" /></label>
+        <label className="campo">O que ela precisa<textarea name="texto" rows={4} required maxLength={2000} /></label>
+        {erro && <p className="erro" role="alert">{erro}</p>}
+        <button className="botao cheio" disabled={ocupado}>{ocupado ? 'Abrindo…' : 'Abrir chamado'}</button>
+      </form>
+    </Modal>
+  );
+}
 
 function Contexto({ d, meu, agir }: { d: Detalhe; meu: boolean; agir: (acao: string, corpo?: object) => void }) {
   const [debitos, setDebitos] = useState<Debito[] | 'carregando' | 'erro'>('carregando');
@@ -31,13 +52,15 @@ function Contexto({ d, meu, agir }: { d: Detalhe; meu: boolean; agir: (acao: str
     setDebitos('carregando');
     api<Debito[]>(`/api/painel/conversas/${d.id}/debitos`, { limiteMs: 40_000 }).then(setDebitos, () => setDebitos('erro'));
   }, [d.id, d.identificado]);
+  const interno = d.canal === 'painel';
   const incerta = d.propostas.find((p) => p.estado === 'incerta');
   return (
     <aside className="contexto" aria-label="Contexto do associado">
-      <section className="ficha"><Avatar nome={d.nome} /><div><strong>{d.nome ?? 'Não identificado'}</strong><p className={`situacao ${d.identificado ? 'ok' : ''}`}><Icone nome={d.identificado ? 'certo' : 'cadeado'} />{d.identificado ? 'Identidade confirmada' : 'Identidade não confirmada'}</p>{d.veiculos.map((v) => <p key={v.placa} className="menor">{v.modelo}, {v.placa}</p>)}</div></section>
-      <section><h2>Resumo do assistente</h2><p>{d.resumo || 'Sem resumo.'}</p>
-        {d.ferramentas.length > 0 && <p className="menor">O assistente {[...new Set(d.ferramentas)].map((f) => FERRAMENTA[f] ?? f).join(', ')}.</p>}</section>
-      {!d.identificado && <section className="nota"><h2>Antes de falar de valores</h2><p>Não informe valores nem dados do cadastro. Peça o CPF aqui no chat: o sistema envia o código e confirma sozinho.</p></section>}
+      <section className="ficha"><Avatar nome={d.nome} /><div><strong>{d.nome ?? 'Não identificado'}</strong>{!interno && <p className={`situacao ${d.identificado ? 'ok' : ''}`}><Icone nome={d.identificado ? 'certo' : 'cadeado'} />{d.identificado ? 'Identidade confirmada' : 'Identidade não confirmada'}</p>}{d.contato && <p className="menor">{d.canalNome}: {d.contato}</p>}{d.veiculos.map((v) => <p key={v.placa} className="menor">{v.modelo}, {v.placa}</p>)}</div></section>
+      {!interno && <section><h2>Resumo do assistente</h2><p>{d.resumo || 'Sem resumo.'}</p>
+        {d.ferramentas.length > 0 && <p className="menor">O assistente {[...new Set(d.ferramentas)].map((f) => FERRAMENTA[f] ?? f).join(', ')}.</p>}</section>}
+      {interno && <section className="nota"><h2>Registro interno</h2><p>Este chamado não tem conversa com a pessoa. O que você escrever aqui só a equipe vê.</p></section>}
+      {!d.identificado && !interno && <section className="nota"><h2>Antes de falar de valores</h2><p>Não informe valores nem dados do cadastro. Peça o CPF nesta conversa: o sistema envia o código e confirma sozinho.</p></section>}
       {incerta && (
         <section className="nota">
           <h2>Confira este acordo no ERP</h2>
@@ -63,16 +86,19 @@ function Contexto({ d, meu, agir }: { d: Detalhe; meu: boolean; agir: (acao: str
 
 type Aba = 'fila' | 'minhas' | 'outras';
 
-export function Atendimento({ eu, pode, aoErro }: PropsTela) {
+export function Chamados({ eu, pode, aoErro }: PropsTela) {
   const [lista, setLista] = useState<Item[] | null>(null);
   const [aba, setAba] = useState<Aba>('fila');
   const [busca, setBusca] = useState('');
+  const [canal, setCanal] = useState('');
+  const [novo, setNovo] = useState(false);
   const [aberta, setAberta] = useState<string | null>(null);
   const [d, setD] = useState<Detalhe | null>(null);
   const [ficha, setFicha] = useState(false);
   const [texto, setTexto] = useState('');
   const [erro, setErro] = useState('');
   const fim = useRef<HTMLDivElement>(null);
+  const NOME_CANAL = useRef('');
   const abertaRef = useRef(aberta);
   abertaRef.current = aberta;
 
@@ -89,7 +115,7 @@ export function Atendimento({ eu, pode, aoErro }: PropsTela) {
   const abas: Record<Aba, Item[]> = { fila: [], minhas: [], outras: [] };
   for (const c of lista ?? []) abas[c.status === 'fila' ? 'fila' : c.atendenteId === eu.id ? 'minhas' : 'outras'].push(c);
   const naFila = abas.fila.length;
-  useEffect(() => { document.title = naFila ? `(${naFila}) Atendimento` : 'Atendimento'; }, [naFila]);
+  useEffect(() => { document.title = naFila ? `(${naFila}) Chamados` : 'Chamados'; }, [naFila]);
 
   const agir = async (acao: string, corpo: object = {}): Promise<boolean> => {
     setErro('');
@@ -99,34 +125,38 @@ export function Atendimento({ eu, pode, aoErro }: PropsTela) {
   const atende = pode('conversas.atender');
   const meu = atende && d?.status === 'humano' && d.atendenteId === eu.id;
   const termo = busca.trim().toLowerCase();
-  const itens = abas[aba].filter((c) => !termo || `${c.nome ?? 'não identificado'} ${MOTIVO[c.motivo] ?? c.motivo}`.toLowerCase().includes(termo));
+  const itens = abas[aba].filter((c) => (!canal || c.canal === canal) && (!termo || `${c.nome ?? 'não identificado'} ${MOTIVO[c.motivo] ?? c.motivo}`.toLowerCase().includes(termo)));
+  const canais = [...new Map((lista ?? []).map((c) => [c.canal, c.canalNome]))];
+  if (canal && !canais.some(([id]) => id === canal)) canais.push([canal, NOME_CANAL.current]);
+  const interno = d?.canal === 'painel';
   const VAZIO: Record<Aba, string> = { fila: 'Ninguém esperando agora.', minhas: 'Assuma uma conversa da fila.', outras: 'Nenhuma conversa com colegas.' };
 
   return (
     <main className={`atendimento ${aberta ? 'com-aberta' : ''}`}>
       <section className="lista" aria-label="Conversas">
-        <header><h1>Atendimento</h1>
+        <header><div className="titulo"><h1>Chamados</h1>{atende && <button type="button" className="botao pequeno fantasma" onClick={() => setNovo(true)}><Icone nome="mais" />Novo</button>}</div>
           <label className="busca"><Icone nome="busca" /><input type="search" placeholder="Nome ou motivo" aria-label="Buscar conversa" value={busca} onChange={(e) => setBusca(e.target.value)} /></label>
+          {canais.length > 1 && <label className="filtro">Canal<select value={canal} onChange={(e) => { NOME_CANAL.current = e.target.selectedOptions[0]!.text; setCanal(e.target.value); }}><option value="">Todos</option>{canais.map(([id, n]) => <option key={id} value={id}>{n}</option>)}</select></label>}
           <div className="abas" role="group" aria-label="Filtrar conversas">{([['fila', 'Na fila'], ['minhas', 'Comigo'], ['outras', 'Colegas']] as const).map(([k, n]) => <button key={k} type="button" aria-pressed={aba === k} onClick={() => setAba(k)}>{n}<b>{abas[k].length}</b></button>)}</div>
         </header>
         {!lista ? <div className="esqueleto" role="status"><span className="oculto">Carregando conversas</span><i /><i /><i /></div> : itens.length ? <ul>{itens.map((c) => (
           <li key={c.id}><button type="button" className="item" aria-current={aberta === c.id} onClick={() => abrir(c.id)}>
             <Avatar nome={c.nome} />
             <span className="linha-1"><strong>{c.nome ?? 'Não identificado'}</strong><span className={`tempo ${c.status === 'fila' && demorou(c.passadaEm) ? 'demorou' : ''}`}>{minutos(c.passadaEm)}</span></span>
-            <span className="previa">{c.ultimoAutor === 'associado' ? '' : 'Resposta: '}{legivel(c.ultima ?? '')}</span>
-            <span><span className={`etiqueta ${URGENTE.includes(c.motivo) ? 'urgente' : ''}`}>{MOTIVO[c.motivo] ?? c.motivo}</span>{aba === 'outras' && <span className="menor"> com {c.atendente}</span>}</span>
-          </button></li>))}</ul> : <p className="menor centro vaga">{termo ? 'Nada encontrado nesta aba.' : VAZIO[aba]}</p>}
+            <span className="previa">{c.ultimoAutor === 'associado' ? '' : c.canal === 'painel' ? 'Nota: ' : 'Resposta: '}{legivel(c.ultima ?? '')}</span>
+            <span><span className={`etiqueta ${URGENTE.includes(c.motivo) ? 'urgente' : ''}`}>{MOTIVO[c.motivo] ?? c.motivo}</span> <span className="etiqueta">{c.canalNome}</span>{aba === 'outras' && <span className="menor"> com {c.atendente}</span>}</span>
+          </button></li>))}</ul> : <p className="menor centro vaga">{termo || canal ? 'Nada encontrado nesta aba.' : VAZIO[aba]}</p>}
       </section>
 
       {!aberta ? <section className="nada"><Rosto /><h2>{naFila ? (naFila === 1 ? '1 pessoa esperando' : `${naFila} pessoas esperando`) : 'Fila em dia'}</h2><p>{erro || (naFila ? 'Abra uma conversa: o resumo do assistente já vem pronto.' : 'Quando alguém pedir ajuda, a conversa aparece aqui.')}</p>{naFila > 0 && <button type="button" className="botao" onClick={() => { setAba('fila'); abrir(abas.fila[0]!.id); }}>Abrir quem espera há mais tempo</button>}</section> : (
         <section className="conversa" aria-label="Conversa aberta">
           <header>
             <button type="button" className="icone voltar" aria-label="Voltar para a lista" onClick={() => abrir(null)}><Icone nome="voltar" /></button>
-            <div><h2>{d ? d.nome ?? 'Não identificado' : 'Abrindo…'}</h2>{d && <p className="menor">{MOTIVO[d.motivo] ?? d.motivo}, desde {hora(d.passadaEm)}</p>}</div>
+            <div><h2>{d ? d.nome ?? 'Não identificado' : 'Abrindo…'}</h2>{d && <p className="menor">{d.canalNome}, {(MOTIVO[d.motivo] ?? d.motivo).toLowerCase()}, desde {hora(d.passadaEm)}</p>}</div>
             {d && <div className="acoes-topo">
               <button type="button" className="botao pequeno fantasma ver-ficha" aria-expanded={ficha} onClick={() => setFicha(!ficha)}>{ficha ? 'Ver conversa' : 'Ver ficha'}</button>
               {d.status === 'fila' && atende && <button type="button" className="botao pequeno" onClick={async () => { if (await agir('assumir')) setAba('minhas'); }}>Assumir</button>}
-              {meu && <><button type="button" className="botao pequeno fantasma" aria-label="Devolver ao assistente" title="Devolver ao assistente" onClick={async () => { if (await agir('devolver')) abrir(null); }}>Devolver</button><button type="button" className="botao pequeno fantasma" onClick={async () => { if (await agir('encerrar')) abrir(null); }}>Encerrar</button></>}
+              {meu && <>{!interno && <button type="button" className="botao pequeno fantasma" aria-label="Devolver ao assistente" title="Devolver ao assistente" onClick={async () => { if (await agir('devolver')) abrir(null); }}>Devolver</button>}<button type="button" className="botao pequeno fantasma" onClick={async () => { if (await agir('encerrar')) abrir(null); }}>Encerrar</button></>}
             </div>}
           </header>
           {erro && <p className="faixa alerta" role="alert">{erro}</p>}
@@ -135,20 +165,21 @@ export function Atendimento({ eu, pode, aoErro }: PropsTela) {
               <div className="mensagens" tabIndex={0} role="log" aria-live="polite">
                 {d.mensagens.map((m, i) => (
                   <div key={m.id} className={`msg ${m.autor} ${d.mensagens[i - 1]?.autor === m.autor ? 'junta' : ''}`}>
-                    {m.autor !== 'sistema' && d.mensagens[i - 1]?.autor !== m.autor && <span className="quem">{{ associado: 'Associado', assistente: 'Assistente virtual', atendente: 'Atendente' }[m.autor]}</span>}
+                    {m.autor !== 'sistema' && d.mensagens[i - 1]?.autor !== m.autor && <span className="quem">{{ associado: 'Associado', assistente: 'Assistente virtual', atendente: interno ? 'Nota da equipe' : 'Atendente' }[m.autor]}</span>}
                     {m.anexoId && <a href={`/api/anexos/${m.anexoId}`} target="_blank" rel="noreferrer">Abrir arquivo</a>}
                     <p>{legivel(m.texto)}</p>
                     {m.cartao && <CartaoVisual c={m.cartao} propostas={d.propostas as unknown as EstadoProposta[]} />}
-                    {m.autor !== 'sistema' && <time dateTime={m.em}>{hora(m.em)}</time>}
+                    {m.autor !== 'sistema' && <time dateTime={m.em}>{hora(m.em)}{m.entrega === 'pendente' && ', enviando'}</time>}
+                    {m.entrega === 'falhou' && <p className="nao-entregue" title={m.erro ?? undefined}>Não entregue. {m.erro}</p>}
                   </div>
                 ))}
                 <div ref={fim} />
               </div>
               {meu ? (
                 <form className="rodape" onSubmit={async (e) => { e.preventDefault(); if (texto.trim() && (await agir('mensagens', { texto }))) setTexto(''); }}>
-                  <textarea rows={2} value={texto} maxLength={2000} aria-label="Resposta" placeholder="Escreva para o associado" onChange={(e) => setTexto(e.target.value)}
+                  <textarea rows={2} value={texto} maxLength={2000} aria-label={interno ? 'Nota' : 'Resposta'} placeholder={interno ? 'Anote o andamento' : d.canal === 'web' ? 'Escreva para o associado' : `Responder por ${d.canalNome}`} onChange={(e) => setTexto(e.target.value)}
                     onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); e.currentTarget.form?.requestSubmit(); } }} />
-                  <button className="icone enviar" aria-label="Enviar" disabled={!texto.trim()}><Icone nome="ir" /></button>
+                  <button className="icone enviar" aria-label={interno ? 'Guardar nota' : 'Enviar'} disabled={!texto.trim()}><Icone nome="ir" /></button>
                 </form>
               ) : <p className="rodape so-leitura">{d.status === 'fila' ? (atende ? 'Assuma a conversa para responder.' : 'Seu perfil só acompanha as conversas.') : d.status === 'humano' ? `${d.atendente} está atendendo.` : 'Esta conversa não está mais com o atendimento.'}</p>}
             </div>
@@ -156,6 +187,7 @@ export function Atendimento({ eu, pode, aoErro }: PropsTela) {
           </div>}
         </section>
       )}
+      {novo && <NovoChamado aoErro={aoErro} aoFechar={() => setNovo(false)} aoAbrir={(id) => { setNovo(false); setCanal(''); setBusca(''); setAba('minhas'); abrir(id); }} />}
     </main>
   );
 }

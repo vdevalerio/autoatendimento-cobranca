@@ -9,6 +9,7 @@ import { log } from '../log.ts';
 import { rotasAcesso } from './acesso.ts';
 import { rotasAdmin } from './admin.ts';
 import { rotasAssociado } from './associado.ts';
+import { rotasCanais } from './canais.ts';
 import { rotasPainel } from './painel.ts';
 
 export async function criarApp(s: Servicos): Promise<FastifyInstance> {
@@ -34,6 +35,7 @@ export async function criarApp(s: Servicos): Promise<FastifyInstance> {
   rotasAssociado(app, s);
   rotasPainel(app, s);
   rotasAdmin(app, s);
+  rotasCanais(app, s);
 
   const pasta = fileURLToPath(new URL('../../web/dist', import.meta.url));
   if (existsSync(pasta)) {

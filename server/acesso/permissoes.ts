@@ -3,6 +3,7 @@ export const PERMISSOES = {
   'conversas.ver': { grupo: 'Atendimento', nome: 'Ver conversas', descricao: 'Abre a fila, o histórico, os anexos e os débitos do associado.' },
   'conversas.atender': { grupo: 'Atendimento', nome: 'Atender', descricao: 'Assume, responde, devolve ao assistente e encerra. Inclui ver conversas.' },
   'indicadores.ver': { grupo: 'Gestão', nome: 'Ver indicadores', descricao: 'Custo, tempo de resposta e volume dos últimos 7 dias.' },
+  'canais.configurar': { grupo: 'Gestão', nome: 'Configurar canais', descricao: 'Liga e desliga serviços de mensageria e troca as credenciais.' },
   'ia.configurar': { grupo: 'Gestão', nome: 'Configurar a IA', descricao: 'Troca provedor, modelo e chave.' },
   'usuarios.gerenciar': { grupo: 'Acesso', nome: 'Gerenciar equipe', descricao: 'Cria e desativa usuários e redefine senhas.' },
   'perfis.gerenciar': { grupo: 'Acesso', nome: 'Gerenciar perfis', descricao: 'Cria perfis e escolhe o que cada um pode fazer.' },
@@ -11,8 +12,9 @@ export type Permissao = keyof typeof PERMISSOES;
 export const TODAS = Object.keys(PERMISSOES) as Permissao[];
 
 export const TELAS = {
-  atendimento: { nome: 'Atendimento', exige: 'conversas.ver' },
+  chamados: { nome: 'Chamados', exige: 'conversas.ver' },
   indicadores: { nome: 'Indicadores', exige: 'indicadores.ver' },
+  canais: { nome: 'Canais', exige: 'canais.configurar' },
   ia: { nome: 'Inteligência artificial', exige: 'ia.configurar' },
   equipe: { nome: 'Equipe', exige: 'usuarios.gerenciar' },
   perfis: { nome: 'Perfis de acesso', exige: 'perfis.gerenciar' },

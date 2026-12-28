@@ -18,7 +18,7 @@ export const config = {
   get senhaAtendente() { return obrigatoria('ATENDENTE_SENHA'); },
   /** Sem ERP_URL, o servidor sobe o simulador junto. */
   erpUrl: process.env.ERP_URL,
-  /** Mostra os SMS simulados numa tela. Precisa ser false em produção: quem vê o SMS passa pela identidade. */
+  /** Abre o simulador de canais e mostra os códigos nele. Precisa ser false em produção: quem vê o código passa pela identidade. */
   demo: process.env.MODO_DEMO === 'true',
   cambio: Number(process.env.CAMBIO_BRL ?? 5.8),
   /** Nº de proxies confiáveis na frente; sem isso o limite por IP seria burlável por X-Forwarded-For. */

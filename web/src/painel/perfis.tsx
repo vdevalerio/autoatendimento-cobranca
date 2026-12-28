@@ -6,7 +6,7 @@ import type { PropsTela } from './casca.tsx';
 
 export interface Perfil { id: string; nome: string; descricao: string; cor: string; permissoes: Permissao[]; inicio: string; protegido: boolean; usuarios: number }
 type Rascunho = Omit<Perfil, 'id' | 'protegido' | 'usuarios'> & { id?: string };
-const NOVO: Rascunho = { nome: '', descricao: '', cor: 'verde', permissoes: ['conversas.ver'], inicio: 'atendimento' };
+const NOVO: Rascunho = { nome: '', descricao: '', cor: 'verde', permissoes: ['conversas.ver'], inicio: 'chamados' };
 const GRUPOS = [...new Set(TODAS.map((p) => PERMISSOES[p].grupo))];
 const NOME_COR: Record<string, string> = { azul: 'Azul', violeta: 'Violeta', verde: 'Verde', ambar: 'Âmbar', rosa: 'Rosa', cinza: 'Cinza' };
 const pessoas = (n: number) => (n === 0 ? 'Ninguém usa' : n === 1 ? '1 pessoa' : `${n} pessoas`);

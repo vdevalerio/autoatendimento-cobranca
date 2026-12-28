@@ -2,7 +2,7 @@ import { competenciaBr, dataBr } from '../dominio/datas.ts';
 import { type Centavos, formatar } from '../dominio/dinheiro.ts';
 import type { Parcela } from '../dominio/parcelamento.ts';
 
-/** Conteúdo estruturado, montado por código. Cada canal desenha do seu jeito; `emTexto` é a versão sem tela (ex.: WhatsApp). */
+/** Conteúdo estruturado, montado por código. O site desenha; `emTexto` é o resumo que o modelo lê; `paraCanal` é o que vai para quem só recebe texto. */
 export type Cartao =
   | { tipo: 'debitos'; itens: { competencia: string; veiculo: string; vencimento: string; diasAtraso: number;
       original: Centavos; multa: Centavos | null; juros: Centavos | null; total: Centavos | null }[]; total: Centavos | null }
@@ -26,5 +26,21 @@ export function emTexto(c: Cartao): string {
       return `Proposta: total ${formatar(c.total)}; ` + c.parcelas.map((p) => `${p.entrada ? 'entrada' : `parcela ${p.numero}`} ${formatar(p.valor)} em ${dataBr(p.vencimento)}`).join('; ');
     case 'pagamentos':
       return `Pagamentos confirmados: ${c.itens.map((i) => `${dataBr(i.data)} ${formatar(i.valor)}`).join('; ') || 'nenhum'}. Ainda em aberto: ${c.emAberto.join(', ') || 'nada'}`;
+  }
+}
+
+/** Para mensageria: além do resumo, leva o que no site seria botão ou link. */
+export function paraCanal(c: Cartao): string {
+  switch (c.tipo) {
+    case 'debitos':
+      return c.itens.map((i) => `• ${competenciaBr(i.competencia)} (${i.veiculo}), ${i.diasAtraso > 0 ? 'venceu' : 'vence'} em ${dataBr(i.vencimento)}: ` +
+        (i.total === null ? `${formatar(i.original)} sem encargos` : formatar(i.total))).join('\n') + (c.total === null ? '' : `\nTotal: ${formatar(c.total)}`);
+    case 'boleto': return `${emTexto(c)}\nLinha digitável: ${c.linhaDigitavel}\nPDF: ${c.urlPdf}`;
+    case 'opcoes_parcelamento':
+      return `Total: ${formatar(c.total)}\n` + c.opcoes.map((o) => `• ${o.vezes}x: entrada de ${formatar(o.entrada)} + ${o.vezes - 1} de ${formatar(o.parcela)}`).join('\n');
+    case 'proposta':
+      return `Total: ${formatar(c.total)}\n` + c.parcelas.map((p) => `• ${p.entrada ? 'Entrada' : `Parcela ${p.numero}`}: ${formatar(p.valor)} em ${dataBr(p.vencimento)}`).join('\n') +
+        '\nPara fechar o acordo, responda CONFIRMO.';
+    case 'pagamentos': return emTexto(c);
   }
 }

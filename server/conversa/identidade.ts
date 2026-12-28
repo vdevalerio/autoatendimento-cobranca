@@ -1,5 +1,8 @@
 import { randomInt } from 'node:crypto';
 import type { Executor } from '../banco.ts';
+import { canalDoCodigo } from '../canais/config.ts';
+import { type Canal, type Dados, FalhaCanal } from '../canais/tipos.ts';
+import type { Associado } from '../erp/cliente.ts';
 import { hmac, iguais } from '../segredos.ts';
 import { log } from '../log.ts';
 import { type Conversa, dizer, dizerTravando, type Servicos } from './conversa.ts';
@@ -23,11 +26,16 @@ export async function pedirCodigo(b: Executor, s: Servicos, c: Conversa, cpf: st
     await dizer(b, c.id, 'assistente', 'Já foram pedidos vários códigos em pouco tempo. Por segurança, espere uma hora para pedir outro ou escreva "atendente" para falar com uma pessoa.');
     return null;
   }
+  const via = await canalDoCodigo(b);
+  if (!via) { // antes de olhar o CPF: a resposta é a mesma para qualquer um
+    await dizer(b, c.id, 'assistente', 'Não estou conseguindo enviar o código de confirmação agora. Escreva "atendente" para falar com uma pessoa.');
+    return null;
+  }
   const codigo = String(randomInt(1_000_000)).padStart(6, '0');
   await b.query('UPDATE codigos SET encerrado=true WHERE conversa_id=$1', [c.id]);
   const id = (await b.query(`INSERT INTO codigos (conversa_id, cpf_hmac, codigo_hash, expira_em)
     VALUES ($1,$2,$3, now()+make_interval(mins=>$4)) RETURNING id`, [c.id, cpfHmac, hmac('codigo', `${c.id}:${codigo}`), VALIDADE_MIN])).rows[0].id;
-  await dizer(b, c.id, 'assistente', `Se esse CPF estiver no cadastro, o celular registrado recebe agora um código de 6 números por SMS. Digite o código aqui. Ele vale por ${VALIDADE_MIN} minutos e nenhum atendente vai pedir esse número por telefone.`);
+  await dizer(b, c.id, 'assistente', `Se esse CPF estiver no cadastro, o contato registrado recebe agora um código de 6 números por ${via.canal.nome}. Digite o código aqui. Ele vale por ${VALIDADE_MIN} minutos e nenhum atendente vai pedir esse número por telefone.`);
 
   return async () => {
     try {
@@ -36,9 +44,7 @@ export async function pedirCodigo(b: Executor, s: Servicos, c: Conversa, cpf: st
       const r = await s.banco.query(`UPDATE codigos SET associado_id=$2, associado_nome=$3, veiculos=$4 WHERE id=$1 AND NOT encerrado`,
         [id, a.id, a.nome, JSON.stringify(a.veiculos)]);
       if (!r.rowCount) return;
-      // Ponto de troca para um provedor de SMS de verdade.
-      await s.banco.query('INSERT INTO sms_simulados (conversa_id, destino, texto) VALUES ($1,$2,$3)',
-        [c.id, `(${a.telefone.slice(0, 2)}) *****-${a.telefone.slice(-4)}`, `Seu código da associação é ${codigo}. Não passe este número para ninguém.`]);
+      await enviarCodigo(s, c.id, via, a, codigo);
       s.consulta.aquecer(a.id);
     } catch (e) {
       log.aviso('identificacao_erp_falhou', { conversa: c.id, erro: e });
@@ -47,6 +53,33 @@ export async function pedirCodigo(b: Executor, s: Servicos, c: Conversa, cpf: st
     }
   };
 }
+
+/**
+ * Vai direto, sem passar pela fila, para o código nunca ficar guardado em texto. Falha no envio não é contada
+ * à pessoa: ela só acontece para CPF que existe, e avisar revelaria isso. Fica registrada para a equipe.
+ */
+async function enviarCodigo(s: Servicos, conversaId: string, { canal, dados }: { canal: Canal; dados: Dados | null }, a: Associado, codigo: string): Promise<void> {
+  const contato = canal.contatoDoCadastro(a);
+  const texto = `Seu código da associação é ${codigo}. Não passe este número para ninguém.`;
+  const registrar = (estado: string, guardado: string, erro: string | null = null) => s.banco.query(
+    'INSERT INTO entregas (conversa_id, canal, destino, texto, estado, tentativas, erro) VALUES ($1,$2,$3,$4,$5,1,$6)',
+    [conversaId, canal.id, contato ? mascarar(contato) : 'sem contato', guardado, estado, erro]);
+  if (!contato) { await registrar('falhou', '[código de identidade]', `Cadastro sem contato para ${canal.nome}.`); return; }
+  if (!dados) { await registrar('simulada', texto); return; }
+  for (let tentativa = 1; ; tentativa++) {
+    try { await canal.enviar(dados, contato, texto); await registrar('enviada', '[código de identidade]'); return; }
+    catch (e) {
+      const f = e instanceof FalhaCanal ? e : new FalhaCanal('Falha interna ao enviar.');
+      if (f.definitiva || tentativa === 3) {
+        log.aviso('codigo_nao_enviado', { conversa: conversaId, canal: canal.id, motivo: f.message });
+        await registrar('falhou', '[código de identidade]', f.message);
+        return;
+      }
+      await new Promise((r) => setTimeout(r, 1000 * tentativa));
+    }
+  }
+}
+const mascarar = (c: string) => `(${c.slice(2, 4)}) *****-${c.slice(-4)}`;
 
 /** Roda na mesma transação que gravou a mensagem, com a conversa travada. */
 export async function verificarCodigo(b: Executor, c: Conversa, codigo: string): Promise<boolean> {
@@ -62,7 +95,7 @@ export async function verificarCodigo(b: Executor, c: Conversa, codigo: string):
   const restam = MAX_TENTATIVAS - r.tentativas - 1;
   await b.query('UPDATE codigos SET tentativas=tentativas+1, encerrado=$2 WHERE id=$1', [r.id, restam <= 0]);
   await dizer(b, c.id, 'assistente', restam > 0
-    ? `Esse código não confere. Você tem mais ${restam} ${restam === 1 ? 'tentativa' : 'tentativas'}. Se não recebeu o SMS, confira o CPF e mande de novo.`
+    ? `Esse código não confere. Você tem mais ${restam} ${restam === 1 ? 'tentativa' : 'tentativas'}. Se não recebeu o código, confira o CPF e mande de novo.`
     : 'Esse código não confere e as tentativas acabaram. Mande o CPF para receber outro código ou escreva "atendente".');
   return false;
 }

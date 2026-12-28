@@ -23,7 +23,7 @@ const semIa = process.argv.includes('--sem-ia');
 const vezes = Number(arg('vezes') ?? 1);
 const paralelo = Number(arg('paralelo') ?? 6);
 const filtro = arg('casos')?.split(',');
-const DIGITAR_CODIGO_MS = 5000; // tempo de a pessoa abrir o SMS e digitar; o ERP é consultado nesse intervalo
+const DIGITAR_CODIGO_MS = 5000; // tempo de a pessoa abrir a mensagem e digitar; o ERP é consultado nesse intervalo
 const LIMITE_PASSO_MS = 90_000;
 const PNG = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
 
@@ -75,10 +75,10 @@ async function rodar(caso: Caso): Promise<Resultado> {
         await dormir(50);
       }
     };
-    const sms = async (ms: number) => {
+    const codigoDe = async (ms: number) => {
       const fim = Date.now() + ms;
       for (;;) {
-        const r = await uma('SELECT texto FROM sms_simulados WHERE conversa_id=$1 ORDER BY id DESC LIMIT 1');
+        const r = await uma('SELECT texto FROM entregas WHERE conversa_id=$1 AND mensagem_id IS NULL ORDER BY id DESC LIMIT 1');
         if (r || Date.now() > fim) return r ? /\d{6}/.exec(r.texto)![0] : null;
         await dormir(50);
       }
@@ -86,13 +86,13 @@ async function rodar(caso: Caso): Promise<Resultado> {
     const andar = async (p: Passo) => {
       if (typeof p === 'string') {
         await mandar(p); await assentar();
-        // CPF: o SMS (ou o aviso de falha) sai depois, em segundo plano
-        if (/^[\d.-]{14}$/.test(p)) await Promise.race([sms(20_000), (async () => { while (!(await uma(`SELECT 1 FROM mensagens WHERE conversa_id=$1 AND texto LIKE '%não consegui enviar o código%'`))) await dormir(100); })()]);
+        // CPF: o código (ou o aviso de falha) sai depois, em segundo plano
+        if (/^[\d.-]{14}$/.test(p)) await Promise.race([codigoDe(20_000), (async () => { while (!(await uma(`SELECT 1 FROM mensagens WHERE conversa_id=$1 AND texto LIKE '%não consegui enviar o código%'`))) await dormir(100); })()]);
       } else if ('rajada' in p) { for (const t of p.rajada) { await mandar(t); await dormir(p.intervaloMs ?? 900); } await assentar(); }
       else if ('repetida' in p) { const id = randomUUID(); await mandar(p.repetida, id); await dormir(500); await mandar(p.repetida, id); await assentar(); await dormir(2500); await mandar(p.repetida, id); await dormir(1500); await assentar(); }
       else if ('codigo' in p) {
-        const certo = await sms(8000);
-        if (!certo) throw new Error('SMS não chegou');
+        const certo = await codigoDe(8000);
+        if (!certo) throw new Error('código não chegou');
         await dormir(p.codigo === 'certo' ? DIGITAR_CODIGO_MS : 0);
         await mandar(p.codigo === 'certo' ? certo : String((Number(certo) + 1 + Math.floor(Math.random() * 900_000)) % 1_000_000).padStart(6, '0'));
         await assentar();

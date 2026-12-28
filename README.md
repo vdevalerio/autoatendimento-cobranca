@@ -18,17 +18,19 @@ Com o `make` instalado, `make iniciar` faz os três passos de uma vez.
 
 | Tela | Endereço | Quem usa |
 |---|---|---|
-| Entrada do associado e chat | http://localhost:4200 | associado, com CPF e código por SMS |
+| Entrada do associado e chat | http://localhost:4200 | associado, com CPF e código enviado ao contato do cadastro |
 | Login da equipe | http://localhost:4200/equipe | `atendente@associacao.local` e `admin@associacao.local` |
-| SMS simulados | http://localhost:4200/sms | só na demonstração: mostra o código que iria para o celular |
+| Chamados | http://localhost:4200/chamados | equipe: conversas de todos os canais em uma fila só |
+| Simulador de mensagens | http://localhost:4200/simulador | só na demonstração: faz o papel do WhatsApp do associado e mostra os códigos |
 
 Depois do login, cada pessoa cai na tela inicial do seu perfil e só vê o que ele permite.
 
 | Área do painel | Permissão que abre |
 |---|---|
-| Atendimento | Ver conversas; Atender, para responder |
+| Chamados | Ver conversas; Atender, para responder |
 | Indicadores | Ver indicadores |
 | Inteligência artificial | Configurar a IA |
+| Canais | Configurar canais |
 | Equipe | Gerenciar equipe |
 | Perfis de acesso | Gerenciar perfis |
 
@@ -40,9 +42,17 @@ No painel, em **Inteligência artificial**, escolha OpenAI ou Anthropic, informe
 
 Sem IA configurada o chat funciona em modo reserva, por palavras-chave.
 
+## Canais
+
+O mesmo assistente e a mesma fila atendem qualquer canal. Hoje existem o site, o WhatsApp e o próprio painel, onde a equipe abre chamados internos.
+
+Para ligar o WhatsApp, abra **Canais** no painel, preencha as credenciais da Meta (WhatsApp Cloud API) e cadastre lá o endereço que a tela mostra. O endereço precisa ser público e com https. A integração foi testada só com respostas simuladas, nunca com uma conta real.
+
+Para acrescentar outro serviço, escreva um adaptador do contrato em `server/canais/tipos.ts` e inclua em `server/canais/registro.ts`. Rota, fila, tela de configuração e simulador já servem para ele.
+
 ## Experimentar
 
-Os dados são fictícios. Mande o CPF no chat e pegue o código em `/sms`.
+Os dados são fictícios. Mande o CPF no chat e pegue o código em `/simulador`. Lá também dá para conversar como se fosse pelo WhatsApp, sem ter conta na Meta.
 
 | CPF | Situação |
 |---|---|
@@ -84,6 +94,7 @@ make avaliar sem-ia=1                # npm run eval -- --sem-ia              (mo
 | `server/dominio` | regras puras: dinheiro em centavos, datas, CPF, política de parcelamento |
 | `server/agente` | um turno do assistente: prompt, ferramentas, guarda do texto, modo reserva |
 | `server/conversa` | entrada de mensagens, fila, identidade, acordo, passagem para humano |
+| `server/canais` | contrato dos serviços de mensageria, WhatsApp e envio com repetição |
 | `server/ia`, `server/erp` | adaptadores do provedor de IA e do ERP |
 | `server/acesso` | usuários, perfis, permissões e senhas |
 | `server/http` | rotas e sessões |

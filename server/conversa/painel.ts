@@ -1,7 +1,9 @@
+import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { transacao, type Banco } from '../banco.ts';
 import { verBoletos } from '../agente/situacao.ts';
 import { hojeBrasilia } from '../dominio/datas.ts';
+import { nomeDoCanal } from '../canais/registro.ts';
 import { dizer, encerrar, ErroPedido, lerConversa, type Servicos } from './conversa.ts';
 
 const COMUNICADO = readFileSync(new URL('../../conhecimento/originais/C5-comunicado-14-INTERNO.md', import.meta.url), 'utf8')
@@ -11,22 +13,24 @@ const COMUNICADO = readFileSync(new URL('../../conhecimento/originais/C5-comunic
 export interface Quem { id: string; nome: string }
 
 export async function listar(b: Banco) {
-  return (await b.query(`SELECT c.id, c.status, c.associado_nome AS nome, c.motivo, c.atendente, c.atendente_id AS "atendenteId", c.passada_em AS "passadaEm",
+  return (await b.query(`SELECT c.id, c.canal, c.status, COALESCE(c.associado_nome, c.contato_nome) AS nome, c.motivo, c.atendente, c.atendente_id AS "atendenteId", c.passada_em AS "passadaEm",
       m.texto AS ultima, m.autor AS "ultimoAutor", m.criada_em AS "ultimaEm"
     FROM conversas c LEFT JOIN LATERAL (SELECT texto, autor, criada_em FROM mensagens WHERE conversa_id=c.id AND autor<>'sistema' ORDER BY id DESC LIMIT 1) m ON true
-    WHERE c.status IN ('fila','humano') ORDER BY c.passada_em LIMIT 200`)).rows;
+    WHERE c.status IN ('fila','humano') ORDER BY c.passada_em LIMIT 200`)).rows.map((c) => ({ ...c, canalNome: nomeDoCanal(c.canal) }));
 }
 
 export async function detalhe(b: Banco, id: string) {
   const c = await lerConversa(b, id);
   if (!c.passada_em) throw new ErroPedido(404, 'Conversa não encontrada.'); // o painel só abre o que foi passado para humano
   const [mensagens, propostas, turnos] = await Promise.all([
-    b.query('SELECT id, autor, texto, cartao, anexo_id AS "anexoId", criada_em AS em FROM mensagens WHERE conversa_id=$1 ORDER BY id', [id]),
+    b.query(`SELECT m.id, m.autor, m.texto, m.cartao, m.anexo_id AS "anexoId", m.criada_em AS em, e.entrega, e.erro FROM mensagens m
+      LEFT JOIN LATERAL (SELECT min(estado) FILTER (WHERE estado IN ('falhou','pendente')) AS entrega, max(erro) AS erro FROM entregas WHERE mensagem_id=m.id) e ON true
+      WHERE m.conversa_id=$1 ORDER BY m.id`, [id]),
     b.query('SELECT id, estado, plano, acordo_id AS "acordoId", criada_em AS em FROM propostas WHERE conversa_id=$1 ORDER BY criada_em', [id]),
     b.query('SELECT ferramentas FROM turnos WHERE conversa_id=$1 AND NOT descartado ORDER BY id', [id]),
   ]);
   return {
-    id: c.id, status: c.status, nome: c.associado_nome, identificado: !!c.associado_id, veiculos: c.veiculos, motivo: c.motivo, resumo: c.resumo,
+    id: c.id, canal: c.canal, canalNome: nomeDoCanal(c.canal), contato: c.contato, status: c.status, nome: c.associado_nome ?? c.contato_nome, identificado: !!c.associado_id, veiculos: c.veiculos, motivo: c.motivo, resumo: c.resumo,
     passadaEm: c.passada_em, atendente: c.atendente, atendenteId: c.atendente_id, mensagens: mensagens.rows, propostas: propostas.rows,
     ferramentas: turnos.rows.flatMap((t) => (t.ferramentas as { nome: string }[]).map((f) => f.nome)),
     notaInterna: ['desconto', 'cancelamento'].includes(c.motivo ?? '') ? COMUNICADO : null,
@@ -55,6 +59,17 @@ export async function assumir(b: Banco, id: string, quem: Quem): Promise<void> {
   });
 }
 
+/** Chamado aberto pela equipe, por exemplo para quem ligou ou veio ao balcão. É registro interno: nada é enviado a ninguém. */
+export async function abrirChamado(b: Banco, quem: Quem, d: { nome: string; texto: string }): Promise<string> {
+  const id = randomUUID();
+  await transacao(b, async (t) => {
+    await t.query(`INSERT INTO conversas (id, canal, status, contato_nome, motivo, passada_em, atendente, atendente_id, assumida_em)
+      VALUES ($1,'painel','humano',$2,'aberto_pela_equipe',now(),$3,$4,now())`, [id, d.nome, quem.nome, quem.id]);
+    await dizer(t, id, 'atendente', d.texto);
+  });
+  return id;
+}
+
 async function comMinha<T>(b: Banco, id: string, quem: Quem, f: (t: Parameters<Parameters<typeof transacao<T>>[1]>[0]) => Promise<T>): Promise<T> {
   return transacao(b, async (t) => {
     const c = await lerConversa(t, id, true);
@@ -68,6 +83,7 @@ export const responder = (b: Banco, id: string, quem: Quem, texto: string) => co
   await t.query('UPDATE conversas SET atividade_em=now() WHERE id=$1', [id]);
 });
 export const devolver = (b: Banco, id: string, quem: Quem) => comMinha(b, id, quem, async (t) => {
+  if ((await lerConversa(t, id)).canal === 'painel') throw new ErroPedido(409, 'Chamado aberto no painel não tem conversa com o assistente.');
   await t.query(`UPDATE conversas SET status='bot', atendente=NULL, atendente_id=NULL, atividade_em=now() WHERE id=$1`, [id]);
   await dizer(t, id, 'sistema', 'O atendente devolveu a conversa ao assistente virtual. Pode continuar escrevendo aqui.');
 });

@@ -8,7 +8,9 @@ import { confirmarProposta, propostaAberta } from './acordos.ts';
 import { dizer, ErroPedido, lerConversa, type Servicos } from './conversa.ts';
 import { codigoAtivo, pedirCodigo, verificarCodigo } from './identidade.ts';
 
-export interface Recebida { idCliente: string; texto: string; anexo?: { tipo: string; dados: Buffer } }
+export interface Recebida { idCliente: string; texto: string; anexo?: { tipo: string; dados: Buffer };
+  /** Veio um arquivo por um serviço de mensageria: não é baixado, e a pessoa precisa saber disso. */
+  arquivoPerdido?: boolean }
 
 const CODIGO = /^\D{0,30}(\d{3})[\s-]?(\d{3})\D{0,10}$/;
 const CONFIRMO = /^\W*confirmo\W*$/i;
@@ -20,7 +22,7 @@ const MAX_MENSAGENS_MIN = 20;
  */
 export async function receber(s: Servicos, conversaId: string, m: Recebida): Promise<{ duplicada: boolean }> {
   const texto = m.texto.trim();
-  if (!texto && !m.anexo) throw new ErroPedido(400, 'Mensagem vazia.');
+  if (!texto && !m.anexo && !m.arquivoPerdido) throw new ErroPedido(400, 'Mensagem vazia.');
   if (texto.length > 2000) throw new ErroPedido(400, 'Mensagem muito longa. Use até 2.000 caracteres.');
 
   const depois: (() => Promise<void>)[] = [];
@@ -44,6 +46,7 @@ export async function receber(s: Servicos, conversaId: string, m: Recebida): Pro
       await b.query('INSERT INTO anexos (id, conversa_id, tipo, dados) VALUES ($1,$2,$3,$4)', [anexoId, c.id, m.anexo.tipo, m.anexo.dados]);
       gravar = `[Anexo enviado: ${m.anexo.tipo === 'application/pdf' ? 'PDF' : 'imagem'}, conteúdo não lido] ${gravar}`.trim();
     }
+    if (m.arquivoPerdido) gravar = `[Arquivo enviado, não recebido por este canal] ${gravar}`.trim();
     const { id } = (await b.query('INSERT INTO mensagens (conversa_id, id_cliente, autor, texto, anexo_id) VALUES ($1,$2,$3,$4,$5) RETURNING id',
       [c.id, m.idCliente, 'associado', gravar, anexoId])).rows[0];
     await b.query('UPDATE conversas SET atividade_em=now() WHERE id=$1', [c.id]);
@@ -52,6 +55,11 @@ export async function receber(s: Servicos, conversaId: string, m: Recebida): Pro
       await b.query('UPDATE mensagens SET pendente=true WHERE id=$1', [id]);
       await b.query(`UPDATE conversas SET processar_em=now()+make_interval(secs=>$2) WHERE id=$1 AND status='bot'`, [c.id, ms / 1000]);
     };
+
+    if (m.arquivoPerdido) {
+      await dizer(b, c.id, 'assistente', 'Não consigo receber arquivos por aqui. Escreva o que você precisa ou, para mandar um comprovante, use o atendimento pelo site.');
+      if (!texto) return false;
+    }
 
     // Identidade funciona também com humano: o atendente pede o CPF e o sistema confirma.
     if (cpfs.length && !c.associado_id) {

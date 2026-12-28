@@ -135,7 +135,7 @@ export function Chat() {
             : <div><strong>Sem identificação</strong><p>Tiro dúvidas gerais. Para ver seus boletos, informe o CPF.</p></div>}
         </section>
         <section><h2>Atalhos</h2>{status === 'encerrada' ? <p className="menor">Comece outra conversa para usar.</p> : sugestoes}</section>
-        <section className="seguranca"><h2>Sua segurança</h2><p>Ninguém da associação pede o código do SMS por telefone. O acordo só vale depois que você confirma aqui.</p></section>
+        <section className="seguranca"><h2>Sua segurança</h2><p>Ninguém da associação pede o seu código por telefone. O acordo só vale depois que você confirma aqui.</p></section>
       </aside>
       <div className="chat">
         <header className="topo">
@@ -144,7 +144,7 @@ export function Chat() {
             <h1>{status === 'humano' ? estado?.atendente : 'Assistente'}</h1>
             <p>{status === 'humano' ? 'Pessoa da nossa equipe' : status === 'fila' ? 'Na fila do atendimento' : status === 'encerrada' ? 'Conversa encerrada' : <><i className="ponto" />{estado?.identificado ? `Atendendo ${estado.primeiroNome}` : 'Online 24 horas'}</>}</p>
           </div>
-          {demo && <a className="discreto" href="/sms" target="_blank" rel="noreferrer" aria-label="Ver SMS">SMS</a>}
+          {demo && <a className="discreto" href="/simulador" target="_blank" rel="noreferrer" aria-label="Abrir o simulador de mensagens">Simulador</a>}
           <BotaoTema />
           {status === 'bot' && mensagens.length > 0 && <button type="button" className="botao pequeno fantasma" onClick={encerrar}>Encerrar</button>}
         </header>
@@ -157,7 +157,7 @@ export function Chat() {
             <div className="inicio">
               <Rosto />
               <h2>Como posso ajudar com suas mensalidades?</h2>
-              <p>Escreva do seu jeito ou escolha uma opção. Para ver seus dados, vou confirmar sua identidade com um código por SMS.</p>
+              <p>Escreva do seu jeito ou escolha uma opção. Para ver seus dados, vou confirmar sua identidade com um código de 6 números.</p>
               {sugestoes}
             </div>
           )}

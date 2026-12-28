@@ -66,7 +66,7 @@ export async function confirmarProposta(s: Servicos, conversaId: string, propost
       return await concluir('recusada', 'Um dos boletos desta proposta não está mais em aberto, então não registrei o acordo. Se quiser, calculo de novo com o que resta.');
     }
   } catch {
-    return await concluir('aberta', 'O sistema da associação não respondeu e o acordo NÃO foi registrado. Você pode tocar em Confirmar de novo em alguns minutos.');
+    return await concluir('aberta', 'O sistema da associação não respondeu e o acordo NÃO foi registrado. Você pode confirmar de novo em alguns minutos.');
   }
   try {
     const { acordoId } = await s.consulta.erp.registrarAcordo({ associadoId: p.associado_id, boletos: p.boletos, parcelas: p.plano.vezes, entrada: p.plano.entrada });
@@ -74,7 +74,7 @@ export async function confirmarProposta(s: Servicos, conversaId: string, propost
     await concluir('registrada', `Acordo ${acordoId} registrado em ${p.plano.vezes} vezes. A entrada de ${formatar(p.plano.entrada)} vence hoje. O atraso de qualquer parcela cancela o acordo e volta o débito original. Eu não consigo emitir os boletos das parcelas por aqui; para recebê-los, escreva "atendente".`, { acordoId });
   } catch (e) {
     if (e instanceof ErroErp && e.naoEnviado) {
-      return await concluir('aberta', 'O sistema da associação está fora do ar e o acordo NÃO foi registrado. Você pode tocar em Confirmar de novo em alguns minutos.');
+      return await concluir('aberta', 'O sistema da associação está fora do ar e o acordo NÃO foi registrado. Você pode confirmar de novo em alguns minutos.');
     }
     log.erro('acordo_incerto', { conversa: conversaId, erro: e });
     if (e instanceof ErroErp && e.status && e.status < 500) {

@@ -1,6 +1,5 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { z } from 'zod';
-import { config } from '../config.ts';
 import { transacao } from '../banco.ts';
 import { confirmarProposta } from '../conversa/acordos.ts';
 import { criarConversa, encerrar, ErroPedido, lerConversa, type Servicos, tokenConfere } from '../conversa/conversa.ts';
@@ -88,9 +87,4 @@ export function rotasAssociado(app: FastifyInstance, s: Servicos): void {
     if (!pode) throw new ErroPedido(404, 'Arquivo não encontrado.');
     return r.type(a.tipo).header('content-disposition', a.tipo === 'application/pdf' ? 'attachment; filename="anexo.pdf"' : 'inline').header('cache-control', 'private, no-store').send(a.dados);
   });
-
-  if (config.demo) {
-    app.get('/api/demo/sms', async () => (await b.query('SELECT id::int, destino, texto, criado_em AS em FROM sms_simulados ORDER BY id DESC LIMIT 10')).rows);
-  }
-  app.get('/api/demo', async () => ({ demo: config.demo }));
 }

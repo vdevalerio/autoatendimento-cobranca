@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import type { FastifyInstance } from 'fastify';
 import { semearUsuarios } from '../server/acesso/usuarios.ts';
 import { abrirBanco, migrar } from '../server/banco.ts';
+import { Entregador } from '../server/canais/entregador.ts';
 import { config } from '../server/config.ts';
 import { Processador } from '../server/conversa/processador.ts';
 import type { Servicos } from '../server/conversa/conversa.ts';
@@ -31,11 +32,12 @@ export async function subir(erp: Partial<Comportamento> = {}) {
     gerar: async (p) => { pedidos.push(structuredClone(p)); return { texto: '', chamadas: [], uso: USO, ...(await ia.roteiro(p)) }; } };
   const servicos: Servicos = { banco, consulta: new ConsultaErp(new ClienteErp(url)), modelo: async () => modelo };
   const processador = new Processador(servicos);
+  const entregador = new Entregador(banco, 20);
   const app = await criarApp(servicos);
-  processador.iniciar();
+  processador.iniciar(); entregador.iniciar();
   return { app, banco, sim, ia, pedidos, servicos, processador,
     async derrubar() {
-      await processador.parar(); await app.close(); await sim.app.close();
+      await processador.parar(); await entregador.parar(); await app.close(); await sim.app.close();
       await banco.query(`DROP SCHEMA ${esquema} CASCADE`); await banco.end();
     } };
 }
@@ -66,7 +68,7 @@ export class Cliente {
   async falas(): Promise<string[]> { return (await this.ver()).mensagens.filter((m: { autor: string }) => m.autor !== 'associado').map((m: { texto: string }) => m.texto); }
   esperar(re: RegExp, ms?: number) { return ate(async () => (await this.falas()).find((t) => re.test(t)), ms); }
   async codigo() {
-    const t = await ate(async () => (await this.banco.query('SELECT texto FROM sms_simulados WHERE conversa_id=$1 ORDER BY id DESC LIMIT 1', [this.id])).rows[0]?.texto as string);
+    const t = await ate(async () => (await this.banco.query('SELECT texto FROM entregas WHERE conversa_id=$1 AND mensagem_id IS NULL ORDER BY id DESC LIMIT 1', [this.id])).rows[0]?.texto as string);
     return /\d{6}/.exec(t)![0];
   }
   async identificar(cpf: string) { await this.mandar(cpf); await this.mandar(await this.codigo()); await this.esperar(/Identidade confirmada/); }

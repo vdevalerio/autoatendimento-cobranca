@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { api } from '../api.ts';
-import { MOTIVO } from './atendimento.tsx';
+import { MOTIVO } from './chamados.tsx';
 import type { PropsTela } from './casca.tsx';
 
 interface Metricas { conversas: number; resolvidas: number; passadas: number; naFila: number; turnos: number; semIa: number; guarda: number; p50: number | null; p95: number | null; custoPorResolvida: number | null; cambio: number;

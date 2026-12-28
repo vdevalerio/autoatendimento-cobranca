@@ -12,6 +12,12 @@ export function rotasPainel(app: FastifyInstance, s: Servicos): void {
   app.get('/api/painel/conversas/:id', async (req) => { await exigir(b, req, 'conversas.ver'); return painel.detalhe(b, Id.parse(req.params).id); });
   app.get('/api/painel/conversas/:id/debitos', async (req) => { await exigir(b, req, 'conversas.ver'); return painel.debitos(s, Id.parse(req.params).id); });
 
+  app.post('/api/painel/conversas', async (req, r) => {
+    const eu = await exigir(b, req, 'conversas.atender');
+    const d = z.object({ nome: z.string().trim().min(2).max(120), texto: z.string().trim().min(1).max(2000) }).parse(req.body);
+    return r.code(201).send({ id: await painel.abrirChamado(b, eu, d) });
+  });
+
   const acao = (nome: string, f: (id: string, quem: painel.Quem, corpo: unknown) => Promise<void>) =>
     app.post(`/api/painel/conversas/:id/${nome}`, async (req) => {
       const eu = await exigir(b, req, 'conversas.atender');

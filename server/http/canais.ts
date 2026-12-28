@@ -1,0 +1,85 @@
+import type { FastifyInstance } from 'fastify';
+import { z } from 'zod';
+import { dadosDe, listarCanais, salvarCanal, testarCanal } from '../canais/config.ts';
+import { receberDoCanal } from '../canais/entrada.ts';
+import { canalPorId } from '../canais/registro.ts';
+import { Recusado } from '../canais/tipos.ts';
+import { config } from '../config.ts';
+import { ErroPedido, type Servicos } from '../conversa/conversa.ts';
+import { log } from '../log.ts';
+import { exigir, limitePorIp } from './sessao.ts';
+
+const Valores = z.record(z.string().max(60), z.string().max(2000));
+const Mudanca = z.object({ ativo: z.boolean(), valores: Valores });
+
+export function rotasCanais(app: FastifyInstance, s: Servicos): void {
+  const b = s.banco;
+  type PorId = { Params: { canal: string } };
+
+  /** Uma rota para todos os serviços: quem sabe ler e conferir cada um é o adaptador. */
+  app.register(async (interno) => {
+    interno.removeAllContentTypeParsers();
+    interno.addContentTypeParser('*', { parseAs: 'buffer' }, (_req, corpo, pronto) => pronto(null, corpo));
+    interno.route<PorId>({
+      method: ['GET', 'POST'], url: '/api/canais/:canal', bodyLimit: 1_000_000,
+      handler: async (req, r) => {
+        const canal = canalPorId(req.params.canal), dados = canal && (await dadosDe(b, canal.id));
+        if (!canal || !dados) return r.code(404).send({ erro: 'Canal não encontrado.' });
+        const busca = req.url.includes('?') ? req.url.slice(req.url.indexOf('?')) : '';
+        try {
+          const { eventos, resposta } = canal.receber({
+            metodo: req.method, cabecalhos: req.headers as Record<string, string | undefined>,
+            consulta: Object.fromEntries(new URLSearchParams(busca)), corpo: Buffer.isBuffer(req.body) ? req.body : Buffer.alloc(0),
+          }, dados);
+          for (const e of eventos) await receberDoCanal(s, canal.id, e);
+          return r.type(resposta?.tipo ?? 'application/json').send(resposta?.corpo ?? '{}');
+        } catch (e) {
+          if (!(e instanceof Recusado)) throw e;
+          log.aviso('canal_origem_recusada', { canal: canal.id, motivo: e.message });
+          return r.code(403).send({ erro: e.message });
+        }
+      },
+    });
+  });
+
+  app.get('/api/admin/canais', async (req) => { await exigir(b, req, 'canais.configurar'); return listarCanais(b); });
+  app.put<PorId>('/api/admin/canais/:canal', async (req) => {
+    await exigir(b, req, 'canais.configurar');
+    await salvarCanal(b, req.params.canal, Mudanca.parse(req.body));
+    return { ok: true };
+  });
+  app.post<PorId>('/api/admin/canais/:canal/testar', async (req) => {
+    await exigir(b, req, 'canais.configurar');
+    return { conta: await testarCanal(b, req.params.canal, Valores.parse(req.body)) };
+  });
+
+  app.get('/api/demo', async () => ({ demo: config.demo }));
+  if (!config.demo) return;
+
+  // Simulador: conversa pelos canais que ainda não têm credencial. Com o canal ligado de verdade, sai de cena.
+  const limite = limitePorIp(600, 3600_000);
+  const simulavel = async (id: string) => {
+    const c = canalPorId(id);
+    if (!c) throw new ErroPedido(404, 'Canal não encontrado.');
+    if (await dadosDe(b, id)) throw new ErroPedido(409, `${c.nome} está ligado de verdade. Use o próprio serviço para testar.`);
+    return c;
+  };
+  app.get('/api/demo/canais', async () => (await listarCanais(b)).map((c) => ({ id: c.id, nome: c.nome, ativo: c.ativo, exemplo: canalPorId(c.id)!.exemploContato })));
+  app.get('/api/demo/codigos', async () => (await b.query(`SELECT id::int, canal, destino, texto, criada_em AS em FROM entregas
+    WHERE mensagem_id IS NULL AND estado='simulada' ORDER BY id DESC LIMIT 10`)).rows);
+  app.get<PorId & { Querystring: { contato?: string } }>('/api/demo/canais/:canal', async (req) => {
+    await simulavel(req.params.canal);
+    return (await b.query(`SELECT * FROM (
+      SELECT 'm'||m.id AS id, 'pessoa' AS de, m.texto, m.criada_em AS em, m.id AS ordem FROM mensagens m JOIN conversas c ON c.id=m.conversa_id WHERE c.canal=$1 AND c.contato=$2 AND m.autor='associado'
+      UNION ALL
+      SELECT 'e'||e.id, 'atendimento', e.texto, e.criada_em, e.mensagem_id FROM entregas e JOIN conversas c ON c.id=e.conversa_id WHERE c.canal=$1 AND c.contato=$2 AND e.mensagem_id IS NOT NULL AND e.estado='simulada'
+      ORDER BY ordem DESC, id DESC LIMIT 100) x ORDER BY ordem, id`, [req.params.canal, String(req.query.contato ?? '')])).rows;
+  });
+  app.post<PorId>('/api/demo/canais/:canal', async (req, r) => {
+    limite(req);
+    const c = await simulavel(req.params.canal);
+    const m = z.object({ id: z.uuid(), contato: z.string().trim().min(3).max(120), nome: z.string().max(80).optional(), texto: z.string().max(4000) }).parse(req.body);
+    await receberDoCanal(s, c.id, { contato: m.contato, nome: m.nome, idExterno: m.id, texto: m.texto });
+    return r.code(202).send({ ok: true });
+  });
+}
