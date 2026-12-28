@@ -8,7 +8,7 @@ A IA leu o enunciado, propôs o desenho, escreveu código, testes e documentos. 
 
 ## Onde a IA errou
 
-Os erros 1 a 8 e o 10 foram achados por testes, evals e capturas de tela que a IA rodou. O 9 foi apontado pelo autor.
+Os erros 1 a 8 e o 10 foram achados por testes, evals e capturas de tela que a IA rodou. O 9 e o 11 foram apontados pelo autor.
 
 1. **`\b` não funciona com letra acentuada em JavaScript.** A guarda do texto tinha regras como `/\b(está|até|só)\b/`, que nunca casavam no fim da palavra. Negações como "só" e promessas como "está" passavam sem ser vistas. *Percebido por:* um teste unitário com frases reais falhou. *Correção:* `(?!\p{L})` com a flag `u`.
 
@@ -33,3 +33,5 @@ Os erros 1 a 8 e o 10 foram achados por testes, evals e capturas de tela que a I
    *Correção:* conta individual, perfis criados no painel, entradas separadas e interface refeita.
 
 10. **Quem só se identificava caía na fila humana.** Na nova tela de entrada, a pessoa informa CPF e código antes de perguntar qualquer coisa. O sistema tentava responder a um pedido que não existia e, no modo reserva, passava para um atendente. Os testes não pegavam, porque não paravam nesse ponto. *Percebido por:* um roteiro no navegador que segue o caminho inteiro. *Correção:* sem pedido, o assistente pergunta o que a pessoa precisa, e há um teste para isso.
+
+11. **Três tentativas de personagem recusadas.** O primeiro atendente da entrada era um SVG de formas geométricas, "muito poligonal" para o autor. A IA respondeu com um modelo 3D completo, com fitas de luz e paleta verde e âmbar, também recusado. Rascunhos baseados no autor também não agradaram. *Percebido por:* o autor, a cada entrega. *Correção:* antes de construir mais uma versão inteira, a IA mostrou três protótipos, e o autor escolheu o desenho à mão. Os contornos vêm do Open Peeps, de Pablo Stanley (CC0). A versão 3D ficou em outra branch.

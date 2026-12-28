@@ -1,97 +1,162 @@
-import { useEffect, useRef, useState } from 'react';
+import { type CSSProperties, type ReactNode, useEffect, useRef, useState } from 'react';
 import { Icone } from './pecas.tsx';
+import { TRACO as T } from './traco.ts';
 
 export type Humor = 'normal' | 'erro' | 'feliz';
+
+const P = ({ d, em, fundo }: { d: string; em: string; fundo?: boolean }) => <path className={fundo ? 'a-papel' : 'a-tinta'} fillRule="evenodd" transform={`translate(${em})`} d={d} />;
 
 /** Só a cabeça. É a mesma pessoa na entrada, no avatar do chat e nas telas vazias. */
 function Cabeca() {
   return (
-    <g className="cabeca">
-      <path className="m-cabelo" d="M184 196c-8-62 20-94 58-94 40 0 64 32 54 96 0 16-4 30-10 40H194c-6-12-10-26-10-42z" />
-      <circle className="m-pele-2" cx="191" cy="198" r="11" /><circle className="m-pele-2" cx="289" cy="198" r="11" />
-      <path className="m-pele" d="M192 178c0-32 20-48 48-48s48 16 48 48v22c0 32-22 50-48 50s-48-18-48-50z" />
-      <path className="m-cabelo" d="M190 184c0-40 20-62 52-62 30 0 48 22 48 60-14-6-24-18-28-32-14 20-40 32-72 34z" />
-      <g className="sobrancelhas"><path d="M209 176q10-7 20-2" /><path d="M252 174q10-5 20 2" /></g>
-      <g className="olhos"><g className="piscar">
-        <ellipse className="m-branco" cx="219" cy="194" rx="9.5" ry="10.5" /><ellipse className="m-branco" cx="261" cy="194" rx="9.5" ry="10.5" />
-        <g className="pupilas"><circle cx="219" cy="195" r="5.5" /><circle cx="261" cy="195" r="5.5" /><circle className="m-branco" cx="221" cy="193" r="1.8" /><circle className="m-branco" cx="263" cy="193" r="1.8" /></g>
-      </g></g>
-      <circle className="m-corado" cx="206" cy="213" r="7" /><circle className="m-corado" cx="274" cy="213" r="7" />
-      <path className="m-nariz" d="M240 201q-4 9 2 10" />
-      <path className="boca normal" d="M225 223q15 13 30 0" />
-      <path className="boca feliz" d="M222 220q18 5 36 0-3 19-18 19t-18-19z" />
-      <path className="boca erro" d="M228 229q12-9 24 0" />
-      <path className="m-fone-arco" d="M187 190c-6-58 16-92 53-92s59 34 53 92" />
-      <rect className="m-fone" x="172" y="178" width="24" height="42" rx="11" /><rect className="m-fone" x="284" y="178" width="24" height="42" rx="11" />
-      <rect className="m-fone-2" x="178" y="186" width="7" height="26" rx="3.5" /><rect className="m-fone-2" x="295" y="186" width="7" height="26" rx="3.5" />
-      <path className="m-haste" d="M184 219c2 20 14 28 32 27" /><rect className="m-mic" x="212" y="239" width="19" height="12" rx="6" />
-    </g>
+    <g className="a-cabeca"><g className="a-inclina">
+      <P d={T.cabeloFundo} em="272.9 63.5" fundo /><P d={T.cabeloTraco} em="159 -34" />
+      <g className="a-rosto">
+        <g transform="translate(384 186)">
+          <g className="a-sobrancelhas"><P d={T.sobrancelhaE} em="53 52" /><P d={T.sobrancelhaD} em="53 52" /></g>
+          <g className="a-preocupadas"><P d={T.preocupadaE} em="61 70" /><P d={T.preocupadaD} em="61 70" /></g>
+          <g className="a-olhos"><g className="a-abertos"><P d={T.olhoE} em="53 52" /><P d={T.olhoD} em="53 52" /></g></g>
+          <g className="a-fechados"><path d="M68 108C78 124 104 125 116 110M74 121L66 129M94 127L93 137" /><path d="M188 107C199 122 222 122 232 105M226 117L235 124M209 124L211 134" /></g>
+          <g className="a-riso"><P d={T.risoE} em="54 55" /><P d={T.risoD} em="54 55" /></g>
+          <P d={T.nariz} em="53 52" />
+          <g className="a-sorriso"><P d={T.sorriso} em="53 52" /></g>
+          <g className="a-boca-reta"><P d={T.bocaReta} em="43 81" /></g>
+          <g className="a-falando"><path className="a-tinta" d="M132 218C146 224 176 222 192 211C197 236 182 256 162 256C143 256 130 238 132 218Z" /><path className="a-cor" d="M147 244C153 236 170 234 177 242C171 252 154 253 147 244Z" /></g>
+          <g className="a-gargalhada"><path className="a-tinta" d="M122 214C144 224 180 221 202 206C208 242 188 266 162 266C138 266 121 244 122 214Z" /><path className="a-papel" d="M136 224C152 229 176 227 192 219L190 230C176 237 152 238 138 234Z" /></g>
+        </g>
+      </g>
+      <g className="a-fone">
+        <path className="a-arco" d="M311 300C296 178 352 66 486 50" /><path className="a-arco cor" d="M311 300C296 178 352 66 486 50" />
+        <path className="a-haste" d="M322 392C338 452 402 470 482 446" /><path className="a-tinta" d="M477 432C492 424 514 424 520 435C525 447 511 459 495 461C480 462 468 440 477 432Z" stroke="var(--tinta)" strokeWidth="6" />
+        <path className="a-concha" d="M285 296C300 276 343 278 357 300C372 326 370 372 354 393C338 411 299 409 285 391C268 366 270 320 285 296Z" /><path className="a-haste fina" d="M304 318C313 308 330 310 337 322C344 338 342 360 334 370" />
+      </g>
+      <g className="a-ondas"><path d="M246 306C232 330 232 362 246 386" /><path d="M214 286C192 324 192 368 214 406" /><path d="M182 266C152 318 152 374 182 426" /></g>
+    </g></g>
   );
 }
 
-export const Rosto = ({ className = '' }: { className?: string }) => <svg className={`mascote rosto ${className}`} viewBox="162 92 156 166" aria-hidden="true"><Cabeca /></svg>;
+export const Rosto = ({ className = '' }: { className?: string }) => (
+  <svg className={`atendente rosto ${className}`} viewBox="75 -90 660 660" aria-hidden="true">
+    <circle className="a-cor" cx="405" cy="240" r="330" /><Cabeca />
+  </svg>
+);
 
-const FALAS = ['Oi! Precisa do boleto?', 'São 3 da manhã? Sem problema.', 'Quer parcelar? Eu calculo.', 'Madrugada, feriado, domingo: estou aqui.'];
+const FALAS = ['Precisa do boleto? Eu mando agora.', 'São 3 da manhã? Sem problema.', 'Quer parcelar? Eu calculo.', 'Madrugada, feriado, domingo: estou aqui.'];
 const FALAS_EQUIPE = ['Bom te ver por aqui.', 'Guardei a fila para você.', 'Já resumi cada conversa.'];
-const parado = () => { try { return localStorage.getItem('animacao') === 'parada'; } catch { return false; } };
+const PAPEIS = [[-210, -330, -40], [-140, -410, 30], [-60, -450, -15], [30, -470, 50], [120, -420, -35], [200, -340, 20], [260, -250, 60], [-270, -230, 15], [-20, -370, 80], [90, -310, -60], [170, -180, 40], [-170, -160, -70]] as const;
 
-/** Atendente 24 horas: digita, pisca, olha para onde a pessoa está e tapa os olhos na hora da senha, enquanto o dia passa na janela. */
-export function Cena({ humor = 'normal', coberto = false, equipe = false }: { humor?: Humor; coberto?: boolean; equipe?: boolean }) {
-  const [pausada, setPausada] = useState(() => parado() || matchMedia('(prefers-reduced-motion: reduce)').matches);
+const salva = () => { try { return localStorage.getItem('animacao'); } catch { return null; } };
+const comecaParada = () => { const s = salva(); return s ? s === 'parada' : matchMedia('(prefers-reduced-motion: reduce)').matches; };
+const cumprimento = (h: number) => (h < 5 ? 'Boa madrugada' : h < 12 ? 'Bom dia' : h < 18 ? 'Boa tarde' : 'Boa noite');
+const limite = (v: number, m = 1) => Math.max(-m, Math.min(m, v));
+
+/** Escreve a fala aos poucos. O texto inteiro já ocupa o lugar, então o balão não muda de tamanho. */
+function Balao({ texto, parado, aoFalar }: { texto: string; parado: boolean; aoFalar: (sim: boolean) => void }) {
   const [n, setN] = useState(0);
-  const svg = useRef<SVGSVGElement>(null);
+  useEffect(() => {
+    if (parado) { setN(texto.length); aoFalar(false); return; }
+    setN(0); aoFalar(true);
+    let i = 0;
+    const t = setInterval(() => { setN(++i); if (i >= texto.length) { clearInterval(t); aoFalar(false); } }, 34);
+    return () => clearInterval(t);
+  }, [texto, parado]);
+  return <p className="balao" aria-hidden="true"><span>{texto.slice(0, n)}</span><span className="falta">{texto.slice(n)}</span></p>;
+}
+
+/**
+ * Atendente 24 horas, desenhada à mão. Olha para onde a pessoa está, acompanha cada tecla, fala com a boca em
+ * sincronia, fecha os olhos na senha, comemora, se preocupa e faz uma pausa para o café quando ninguém mexe na tela.
+ */
+export function Cena({ humor = 'normal', coberto = false, equipe = false, dica = '' }: { humor?: Humor; coberto?: boolean; equipe?: boolean; dica?: string }) {
+  const [pausada, setPausada] = useState(comecaParada);
+  const [n, setN] = useState(-1);
+  const [resposta, setResposta] = useState('');
+  const [aceno, setAceno] = useState(0);
+  const [cafe, setCafe] = useState(false);
+  const [falando, setFalando] = useState(false);
+  const [voltas, setVoltas] = useState(0);
+  const [agora, setAgora] = useState(() => new Date());
+  const cena = useRef<HTMLDivElement>(null), corpo = useRef<SVGGElement>(null), teclas = useRef<SVGGElement>(null);
+  const cafePedido = useRef(false), fim = useRef<ReturnType<typeof setTimeout>>(undefined);
   const falas = equipe ? FALAS_EQUIPE : FALAS;
+
+  useEffect(() => { const t = setInterval(() => setAgora(new Date()), 20_000); return () => { clearInterval(t); clearTimeout(fim.current); }; }, []);
 
   useEffect(() => {
     if (pausada) return;
-    let quadro = 0;
+    let quadro = 0, ocioso: ReturnType<typeof setTimeout>, descanso: ReturnType<typeof setTimeout>;
     const olhar = (x: number, y: number) => {
       cancelAnimationFrame(quadro);
       quadro = requestAnimationFrame(() => {
-        const r = svg.current?.getBoundingClientRect();
+        const el = cena.current, r = el?.getBoundingClientRect();
         if (!r?.width) return;
-        const dx = x - (r.left + r.width / 2), dy = y - (r.top + r.height * 0.46), d = Math.hypot(dx, dy) || 1, f = Math.min(1, d / 160);
-        svg.current!.style.setProperty('--ox', `${((dx / d) * 3.6 * f).toFixed(2)}px`);
-        svg.current!.style.setProperty('--oy', `${((dy / d) * 3.6 * f).toFixed(2)}px`);
+        const dx = x - (r.left + r.width * 0.42), dy = y - (r.top + r.height * 0.36);
+        el!.style.setProperty('--ox', limite(dx / 420).toFixed(3));
+        el!.style.setProperty('--oy', limite(dy / 320).toFixed(3));
       });
     };
-    const mouse = (e: PointerEvent) => olhar(e.clientX, e.clientY);
-    const foco = (e: FocusEvent) => { const r = (e.target as Element).getBoundingClientRect(); olhar(r.left + 40, r.top + r.height / 2); };
-    addEventListener('pointermove', mouse); addEventListener('focusin', foco);
-    const t = setInterval(() => setN((x) => x + 1), 5500);
-    return () => { cancelAnimationFrame(quadro); removeEventListener('pointermove', mouse); removeEventListener('focusin', foco); clearInterval(t); };
+    /** Sem ninguém mexendo, volta a olhar o computador e, depois de um tempo, faz uma pausa. */
+    const acordar = () => {
+      clearTimeout(ocioso); clearTimeout(descanso);
+      if (!cafePedido.current) setCafe(false);
+      ocioso = setTimeout(() => { cena.current?.style.setProperty('--ox', '.45'); cena.current?.style.setProperty('--oy', '.9'); }, 5000);
+      descanso = setTimeout(() => setCafe(true), 22_000);
+    };
+    const mouse = (e: PointerEvent) => { olhar(e.clientX, e.clientY); acordar(); };
+    const foco = (e: FocusEvent) => { const r = (e.target as Element).getBoundingClientRect(); olhar(r.left + 40, r.top + r.height / 2); acordar(); };
+    const digitou = (e: Event) => {
+      const c = e.target as HTMLInputElement;
+      acordar();
+      corpo.current?.animate([{ transform: 'none' }, { transform: 'translateY(7px)' }, { transform: 'none' }], { duration: 170, easing: 'ease-out' });
+      teclas.current?.animate([{ opacity: 1, transform: 'scale(.7)' }, { opacity: 1, transform: 'scale(1)', offset: 0.5 }, { opacity: 0, transform: 'scale(1.15)' }], { duration: 320 });
+      if (c.type === 'password' || !c.getBoundingClientRect) return;
+      const r = c.getBoundingClientRect();
+      olhar(r.left + 16 + Math.min(1, (c.value?.length ?? 0) / (c.maxLength > 0 ? c.maxLength : 24)) * (r.width - 32), r.top + r.height / 2);
+    };
+    const aba = () => cena.current?.toggleAttribute('data-escondida', document.hidden);
+    addEventListener('pointermove', mouse); addEventListener('focusin', foco); addEventListener('input', digitou); document.addEventListener('visibilitychange', aba);
+    acordar();
+    const t = setInterval(() => { if (!document.hidden) setN((x) => x + 1); }, 6500);
+    return () => { cancelAnimationFrame(quadro); clearTimeout(ocioso); clearTimeout(descanso); clearInterval(t); removeEventListener('pointermove', mouse); removeEventListener('focusin', foco); removeEventListener('input', digitou); document.removeEventListener('visibilitychange', aba); };
   }, [pausada]);
 
-  const fala = coberto ? 'Pode digitar, não estou olhando.' : humor === 'erro' ? 'Ops, confere para mim?' : humor === 'feliz' ? 'Tudo certo!' : falas[n % falas.length]!;
-  return (
-    <div className={`cena humor-${humor} ${coberto ? 'coberto' : ''} ${pausada ? 'pausada' : ''}`}>
-      <p className="balao" key={fala} aria-hidden="true">{fala}</p>
-      <svg ref={svg} className="mascote" viewBox="0 0 480 420" role="img" aria-label="Atendente com fone de ouvido trabalhando no computador, dia e noite">
-        <defs><clipPath id="vidro"><rect x="38" y="58" width="128" height="150" rx="12" /></clipPath></defs>
-        <g clipPath="url(#vidro)">
-          <rect className="m-dia" x="38" y="58" width="128" height="150" /><rect className="m-noite" x="38" y="58" width="128" height="150" />
-          <g className="m-estrelas"><circle cx="58" cy="82" r="1.8" /><circle cx="92" cy="72" r="1.4" /><circle cx="146" cy="96" r="1.8" /><circle cx="74" cy="118" r="1.3" /><circle cx="128" cy="76" r="1.3" /></g>
-          <g className="m-astros"><circle className="m-sol" cx="102" cy="104" r="17" /><path className="m-lua" d="M108 295a18 18 0 1010 30 15 15 0 01-10-30z" /></g>
-          <path className="m-predios" d="M38 208v-34h18v-16h20v26h12v-40h24v30h14v-18h20v24h20v28z" />
-          <g className="m-luzes"><rect x="62" y="166" width="4" height="5" /><rect x="68" y="176" width="4" height="5" /><rect x="94" y="152" width="4" height="5" /><rect x="102" y="164" width="4" height="5" /><rect x="94" y="178" width="4" height="5" /><rect x="132" y="166" width="4" height="5" /><rect x="138" y="180" width="4" height="5" /></g>
-        </g>
-        <path className="m-caixilho" d="M50 58h104a12 12 0 0112 12v126a12 12 0 01-12 12H50a12 12 0 01-12-12V70a12 12 0 0112-12z M102 58v150 M38 134h128" />
-        <g className="m-relogio"><circle cx="396" cy="106" r="32" /><path d="M396 80v5 M396 127v5 M370 106h5 M417 106h5" /><path className="hora" d="M396 106v-13" /><path className="minuto" d="M396 106v-20" /></g>
-        <g className="m-planta"><path d="M420 366c-4-40-24-50-34-52 2 24 12 40 32 46z M422 366c-6-50 8-72 22-82 6 30 0 60-18 80z" /><path className="m-vaso" d="M402 352h40l-5 34h-30z" /></g>
+  const responder = (texto: string, ms = 5200) => { clearTimeout(fim.current); setResposta(texto); cafePedido.current = false; setCafe(false); fim.current = setTimeout(() => { setResposta(''); cafePedido.current = false; setCafe(false); }, ms); };
+  const hora = agora.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+  const ola = cumprimento(agora.getHours());
+  const cumprimentar = () => { setAceno((x) => x + 1); responder([`${ola}! Que bom te ver.`, 'Oi de novo! No que eu ajudo?', 'Fone no ouvido, café do lado. Pode falar.'][aceno % 3]!); };
+  const verHora = () => { const d = new Date(); setAgora(d); setVoltas((x) => x + 1); responder(`Agora são ${d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}. Eu não fecho.`); };
+  const oferecer = () => { responder('Opa, obrigada! Pode ir falando.', 8000); cafePedido.current = true; setCafe(true); };
 
-        <g className="corpo-m">
-          <path className="m-camisa" d="M136 392c0-70 34-108 82-114h44c48 6 82 44 82 114z" />
-          <path className="m-pele-2" d="M222 236h36v40q-18 22-36 0z" /><path className="m-gola" d="M214 280l26 26 26-26" />
-          <Cabeca />
+  const fala = coberto ? 'Pode digitar, não estou olhando.' : humor === 'erro' ? 'Ops, confere para mim?' : humor === 'feliz' ? 'Tudo certo! Vamos lá.' : resposta || dica || (cafe ? 'Pausa para o café. Continuo aqui.' : n < 0 ? `${ola}! ${equipe ? 'Bom trabalho por aí.' : 'Eu atendo a qualquer hora.'}` : falas[n % falas.length]!);
+  const tomando = cafe && !coberto && humor === 'normal';
+  const h = agora.getHours() + agora.getMinutes() / 60, dia = h >= 6 && h < 18;
+  const objeto = (classe: string, nome: string, acao: () => void, desenho: ReactNode) => <button type="button" className={`objeto ${classe}`} aria-label={nome} onClick={acao}><svg viewBox="0 0 100 100" aria-hidden="true">{desenho}</svg></button>;
+
+  return (
+    <div ref={cena} className={`cena humor-${humor} ${coberto ? 'coberto' : ''} ${pausada ? 'pausada' : ''} ${falando ? 'falando' : ''} ${tomando ? 'no-cafe' : ''}`}>
+      <svg className="mancha" viewBox="0 0 600 500" preserveAspectRatio="none" aria-hidden="true"><path d="M70 500C10 380 30 210 130 130C230 50 330 90 420 60C530 30 600 150 585 280C575 380 560 440 540 500Z" /></svg>
+      <svg className="atendente inteiro" viewBox="-20 -80 1130 1130" role="img" aria-label="Atendente com fone de ouvido trabalhando no notebook">
+        {humor === 'feliz' && !pausada && <g transform="translate(540 480)">{PAPEIS.map(([x, y, r], i) => <path key={i} className={`papel p${i % 3}`} style={{ '--x': `${x * 1.5}px`, '--y': `${y}px`, '--r': `${r * 8}deg` } as CSSProperties} d={i % 2 ? 'M-14 -9L13 -12L15 9L-12 12Z' : 'M-16 0C-8 -16 8 16 16 0'} />)}</g>}
+        <g className="a-pulo">
+          <g ref={corpo}><g className="a-corpo">
+            <g className="a-notebook"><P d={T.corpoFundo} em="25 435" fundo /><P d={T.corpoTraco} em="19 454" />
+              <g transform="translate(842 838) rotate(-8)"><ellipse className="a-papel" rx="56" ry="54" /><g className="a-selo"><path className="a-concha" d="M0 -42C12 -32 24 -29 36 -28C37 6 26 30 0 42C-26 30 -37 6 -36 -28C-24 -29 -12 -32 0 -42Z" /><path className="a-haste fina" d="M-15 0L-3 13L17 -11" /></g></g>
+            </g>
+            <g className="a-cafe"><P d={T.cafeCorpo} em="29 443" fundo /><P d={T.cafeCaneca} em="461 738" fundo /><P d={T.cafeMao} em="29 504.9" fundo /><P d={T.cafeTraco} em="24 466" />
+              <g className="a-vapor" transform="translate(14 74)"><path d="M572 700C556 676 588 660 572 632" /><path d="M622 706C606 682 638 664 622 630" /><path d="M672 700C656 676 688 660 672 634" /></g></g>
+          </g></g>
+          <g key={aceno} className={aceno ? 'a-oi' : ''}><Cabeca /></g>
         </g>
-        <g className="mao esq"><path className="m-manga" d="M172 352q-18 60-22 170" /><circle className="m-pele" cx="173" cy="346" r="17" /></g>
-        <g className="mao dir"><path className="m-manga" d="M308 352q18 60 22 170" /><circle className="m-pele" cx="307" cy="346" r="17" /></g>
-        <rect className="m-tela" x="182" y="288" width="116" height="80" rx="9" /><path className="m-marca" d="M240 310l15 5v11c0 10-6 17-15 21-9-4-15-11-15-21v-11z" /><path className="m-marca-2" d="M233 328l5 5 9-10" />
-        <path className="m-mesa" d="M20 366h440a8 8 0 018 8v46H12v-46a8 8 0 018-8z" />
-        <g className="m-vapor"><path d="M88 318q-6-8 0-16t0-16" /><path d="M102 318q-6-8 0-16t0-16" /></g>
-        <path className="m-asa" d="M114 336h8a9 9 0 010 20h-9" /><path className="m-caneca" d="M74 328h42v30a8 8 0 01-8 8H82a8 8 0 01-8-8z" />
+        <g ref={teclas} className="a-teclas"><path d="M590 742L566 712" /><path d="M628 722L622 684" /><path d="M668 728L684 694" /></g>
       </svg>
-      <span className="vinte-quatro" aria-hidden="true"><i />Online 24 horas</span>
+      <Balao texto={fala} parado={pausada} aoFalar={setFalando} />
+      <button type="button" className="cabeca-alvo" aria-label="Cumprimentar a atendente" onClick={cumprimentar} />
+      {objeto('o-relogio', `Ver a hora, agora são ${hora}`, verHora, <><circle className="d-papel" cx="50" cy="50" r="41" />{dia ? <path className="d-cor" d="M50 17a8 8 0 100 16 8 8 0 000-16z" /> : <path className="d-cor" d="M54 19a10 10 0 108 15 9 9 0 01-8-15z" />}<path className="d-traco" d="M50 84v2M15 50h2M83 50h2" /><path className="d-traco ponteiro" style={{ transform: `rotate(${h * 30 + voltas * 360}deg)` }} d="M50 50V33" /><path className="d-traco ponteiro" style={{ transform: `rotate(${agora.getMinutes() * 6 + voltas * 1440}deg)` }} d="M50 50V23" /></>)}
+      {equipe
+        ? objeto('o-papel', 'Falar da fila', () => responder('Quem espera há mais tempo fica em cima.'), <><path className="d-papel" d="M12 20C36 14 66 15 88 19C91 36 90 52 87 66C70 69 56 69 44 68L25 85L27 67L13 65C9 50 9 34 12 20Z" /><path className="d-traco" d="M28 35C42 32 58 33 72 35M28 50C38 48 48 49 57 50" /></>)
+        : objeto('o-papel', 'Falar do boleto', () => responder('Boleto na mão: é só entrar com o CPF.'), <><path className="d-papel" d="M20 12C38 9 60 10 79 13C82 38 81 64 80 88L68 81L58 90L48 81L37 90L28 82L18 88C16 62 17 36 20 12Z" /><path className="d-traco" d="M32 28C42 26 54 27 66 28" /><path className="d-barras" d="M33 44v22M40 44v22M46 44v22M55 44v22M60 44v22M67 44v22" /></>)}
+      {objeto('o-cafe', 'Oferecer um café', oferecer, <><path className="d-traco" d="M72 46C92 42 92 72 69 70" /><path className="d-papel" d="M20 38C38 41 56 41 74 38C74 58 71 74 66 86C52 90 40 90 29 86C23 72 20 56 20 38Z" /><path className="d-cor" d="M21 52C38 56 56 56 73 52L71 66C56 70 38 70 24 66Z" /><path className="d-traco vapor" d="M38 27C32 20 43 16 38 8M56 27C50 20 61 16 56 8" /></>)}
+      <span className="oculto" role="status">{resposta}</span>
       <button type="button" className="icone pausar" aria-label={pausada ? 'Ligar animação' : 'Pausar animação'} onClick={() => { try { localStorage.setItem('animacao', pausada ? 'ligada' : 'parada'); } catch { /* sem armazenamento */ } setPausada(!pausada); }}><Icone nome={pausada ? 'tocar' : 'pausa'} /></button>
     </div>
   );

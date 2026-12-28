@@ -8,7 +8,7 @@ import { Link, ir } from './navegar.tsx';
 import type { Eu } from './painel/casca.tsx';
 import { BotaoTema, CampoSenha, Icone } from './pecas.tsx';
 
-type Reagir = (h: Humor, coberto?: boolean) => void;
+type Reagir = (h: Humor, coberto?: boolean, dica?: string) => void;
 const mascara = (v: string) => soDigitos(v).slice(0, 11).replace(/^(\d{3})(\d)/, '$1.$2').replace(/^(\d{3}\.\d{3})(\d)/, '$1.$2').replace(/^(\d{3}\.\d{3}\.\d{3})(\d)/, '$1-$2');
 
 function EntrarAssociado({ demo, reagir }: { demo: boolean; reagir: Reagir }) {
@@ -56,7 +56,7 @@ function EntrarAssociado({ demo, reagir }: { demo: boolean; reagir: Reagir }) {
     const r = await mandar(cpf);
     if (!r) return;
     if (r.e.identificado) return ir('/chat');
-    if (r.e.esperandoCodigo) { setCodigo(''); setSms(null); setPasso('codigo'); reagir('normal'); } else falhou(r.resposta);
+    if (r.e.esperandoCodigo) { setCodigo(''); setSms(null); setPasso('codigo'); reagir('normal', false, 'O código chega no celular do cadastro.'); } else falhou(r.resposta);
   };
   const enviarCodigo = async (c = codigo) => {
     if (ocupado || !/^\d{6}$/.test(c)) return;
@@ -98,12 +98,12 @@ function EntrarAssociado({ demo, reagir }: { demo: boolean; reagir: Reagir }) {
     <form className="formulario" onSubmit={(e) => { e.preventDefault(); void enviarCpf(); }}>
       <div><h1>Resolva suas mensalidades</h1><p>Informe o CPF do titular. Não precisa de senha nem de cadastro.</p></div>
       <label className="campo">CPF
-        <input inputMode="numeric" autoComplete="off" placeholder="000.000.000-00" value={cpf} aria-invalid={!!erro} onChange={(e) => { setCpf(mascara(e.target.value)); setErro(''); reagir('normal'); }} />
+        <input inputMode="numeric" autoComplete="off" placeholder="000.000.000-00" value={cpf} aria-invalid={!!erro} onChange={(e) => { const v = mascara(e.target.value); setCpf(v); setErro(''); reagir('normal', false, cpfValido(v) ? 'CPF certinho. É só continuar.' : v ? 'Isso, estou acompanhando.' : ''); }} />
       </label>
       {erro && <p className="erro" role="alert">{erro}</p>}
       <button className="botao cheio" disabled={ocupado || soDigitos(cpf).length < 11}>{ocupado ? 'Enviando…' : 'Continuar'}</button>
       <p className="menor centro">Só quer tirar uma dúvida? <Link href="/chat">Converse sem informar o CPF</Link></p>
-      {demo && <details className="demo"><summary>CPFs fictícios para testar</summary><ul>{PESSOAS.map(([n, c, o]) => <li key={c}><button type="button" onClick={() => { setCpf(c); setErro(''); }}><strong>{n}</strong><span>{o}</span></button></li>)}</ul></details>}
+      {demo && <details className="demo"><summary>CPFs fictícios para testar</summary><ul>{PESSOAS.map(([n, c, o]) => <li key={c}><button type="button" onClick={() => { setCpf(c); setErro(''); reagir('normal', false, 'CPF certinho. É só continuar.'); }}><strong>{n}</strong><span>{o}</span></button></li>)}</ul></details>}
     </form>
   );
 }
@@ -140,7 +140,8 @@ export function Entrada({ equipe }: { equipe: boolean }) {
   const [demo, setDemo] = useState(false);
   const [humor, setHumor] = useState<Humor>('normal');
   const [coberto, setCoberto] = useState(false);
-  const reagir: Reagir = (h, c = false) => { setHumor(h); setCoberto(c); };
+  const [dica, setDica] = useState('');
+  const reagir: Reagir = (h, c = false, d = '') => { setHumor(h); setCoberto(c); setDica(d); };
   useEffect(() => { api<{ demo: boolean }>('/api/demo').then((d) => setDemo(d.demo), () => {}); }, []);
   useEffect(() => { document.title = equipe ? 'Entrada da equipe' : 'Mensalidades | Atendimento 24 horas'; reagir('normal'); }, [equipe]);
   const porta = (href: string, ativa: boolean, icone: ReactNode, texto: string) => <Link href={href} aria-current={ativa ? 'page' : undefined}>{icone}{texto}</Link>;
@@ -148,8 +149,8 @@ export function Entrada({ equipe }: { equipe: boolean }) {
     <div className={`entrada ${equipe ? 'da-equipe' : 'do-associado'}`}>
       <section className="palco" aria-label="Apresentação">
         <p className="marca"><Escudo />Central de mensalidades</p>
-        <Cena humor={humor} coberto={coberto} equipe={equipe} />
-        <p className="chamada">{equipe ? 'O assistente resolve o simples. Você cuida de quem precisa de gente.' : 'Boleto, valores e parcelamento a qualquer hora, sem fila.'}</p>
+        <p className="chamada">{equipe ? 'O simples já está resolvido. O resto é com você.' : 'Atendimento a qualquer hora, sem fila.'}</p>
+        <Cena key={equipe ? 'equipe' : 'associado'} humor={humor} coberto={coberto} equipe={equipe} dica={dica} />
       </section>
       <main className="acesso">
         <div className="canto"><BotaoTema /></div>

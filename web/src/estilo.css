@@ -1,13 +1,13 @@
 /* Tokens. Regras de uso em design-system/MASTER.md; pares de contraste em design-system/pares.txt. */
 :root {
   color-scheme: light dark;
-  --bg: light-dark(#f3f6f7, #0b181e); --sup: light-dark(#ffffff, #122229); --sup-2: light-dark(#eaf0f2, #1a2e37); --ativo: light-dark(#ffffff, #2d4854);
-  --linha: light-dark(#d5dfe3, #29414c); --borda: light-dark(#7b9099, #6b858f);
-  --txt: light-dark(#10242d, #e6eff2); --txt-2: light-dark(#4d616b, #9db2bb);
-  --acc: light-dark(#0f5c75, #5cb8d6); --acc-h: light-dark(#0a4a60, #7ccae3); --sobre-acc: light-dark(#ffffff, #06222c); --acc-suave: light-dark(#dcecf1, #17404f);
-  --sinal: #ffc533; --sobre-sinal: #2b2003;
+  --bg: light-dark(#fbf7ec, #14131f); --sup: light-dark(#ffffff, #1d1c2b); --sup-2: light-dark(#f4eedd, #292739); --ativo: light-dark(#ffffff, #3d3a53);
+  --linha: light-dark(#e6dec9, #373449); --borda: light-dark(#878294, #7f7b96);
+  --txt: light-dark(#1f1d33, #f5f1e4); --txt-2: light-dark(#5b596d, #b5b1c4);
+  --acc: light-dark(#1f1d33, #ffc93c); --acc-h: light-dark(#38355a, #ffd972); --sobre-acc: light-dark(#ffffff, #1f1d33); --acc-suave: light-dark(#ffefc0, #40371f);
+  --sinal: #ffc93c; --serie-1: light-dark(#1f1d33, #8f8ac4); --serie-2: light-dark(#c98600, #ffc93c);
   --ok: light-dark(#17633f, #7fd6a8); --ok-f: light-dark(#e2f3ea, #14352a);
-  --warn: light-dark(#7a5200, #ffd36b); --warn-f: light-dark(#fff3cf, #3a2f12);
+  --warn: light-dark(#8c3f00, #ffb784); --warn-f: light-dark(#ffe9d9, #432a1c);
   --err: light-dark(#a3261b, #ffa79c); --err-f: light-dark(#fbe9e6, #43211e);
   --azul: light-dark(#1f56a8, #9cc3ff); --azul-f: light-dark(#e3edfb, #1c3150);
   --violeta: light-dark(#6a3fa8, #cbb2ff); --violeta-f: light-dark(#efe7fb, #33264f);
@@ -15,12 +15,11 @@
   --ambar: light-dark(#7a5200, #ffd36b); --ambar-f: light-dark(#fff0c7, #3d3113);
   --rosa: light-dark(#a02a5f, #ffabcf); --rosa-f: light-dark(#fbe6ef, #4a1f34);
   --cinza: light-dark(#46565e, #c0ced4); --cinza-f: light-dark(#e4eaed, #2a3c45);
-  /* a cena é a mesma ilustração nos dois temas */
-  --cena-1: #11617b; --cena-2: #0b465a; --cena-texto: #f2fafc; --cena-mesa: #08313f; --cena-parede: #6fa9bb;
-  --cena-dia: #9fdcf0; --cena-noite: #0a1b33; --cena-predio: #1d3b52; --cena-pele: #d99a6c; --cena-pele-2: #c08154; --cena-cabelo: #2b1b17; --cena-corado: #e27d60;
-  --cena-camisa: #f2f6f7; --cena-gola: #c9d8dd; --cena-tela: #8db4c1; --cena-folha: #58b184; --cena-vaso: #d98155; --cena-tinta: #1a1412; --cena-fone: #ffc533; --cena-fone-2: #b97f00;
+  /* o desenho: tinta e papel não mudam no escuro, só ganha um contorno claro para a tinta não sumir */
+  --tinta: #1f1d33; --papel: #ffffff; --contorno: light-dark(transparent, #f5f1e4); --traco: light-dark(#1f1d33, #f5f1e4); --objeto: light-dark(#ffffff, #292739);
+  --luz-1: light-dark(#ffe9a8, #3f3550); --luz-2: light-dark(#fff3cd, #262338); --luz-3: light-dark(#fffaf0, #14131f);
   --r-1: 6px; --r-2: 10px; --r-3: 16px; --r-t: 999px;
-  --sombra: 0 12px 40px light-dark(#10242d2e, #00000080);
+  --sombra: 0 12px 40px light-dark(#1f1d332e, #00000080);
   --sair: cubic-bezier(.2, .8, .2, 1);
   font: 400 16px/1.5 'Figtree Variable', system-ui, sans-serif; color: var(--txt); background: var(--bg); accent-color: var(--acc);
 }
@@ -84,7 +83,7 @@ code { font-size: .92em; padding: .1em .35em; border-radius: 4px; background: va
 .etiqueta { display: inline-block; padding: .05rem .5rem; border-radius: var(--r-1); background: var(--sup-2); color: var(--txt-2); font-size: .8rem; font-weight: 600; } .etiqueta.urgente { background: var(--err-f); color: var(--err); }
 
 .modal { width: min(100% - 2rem, 30rem); max-height: calc(100dvh - 2rem); margin: auto; padding: 1.4rem; border: 0; border-radius: var(--r-3); background: var(--sup); color: var(--txt); box-shadow: var(--sombra); overflow: auto; overscroll-behavior: contain; }
-.modal.largo { width: min(100% - 2rem, 50rem); } .modal::backdrop { background: #06141bb3; }
+.modal.largo { width: min(100% - 2rem, 50rem); } .modal::backdrop { background: #0d0c17b3; }
 .modal > header { display: flex; align-items: center; justify-content: space-between; gap: 1rem; margin-bottom: 1rem; } .modal h2 { font-size: 1.25rem; }
 .modal[open] { animation: subir .25s var(--sair); }
 
@@ -94,71 +93,90 @@ code { font-size: .92em; padding: .1em .35em; border-radius: 4px; background: va
 .vazio-tela .rosto, .nada .rosto { width: 112px; }
 .painel .vazio-tela, .nada { min-height: 0; } .nada p { max-width: 26rem; }
 
-/* Mascote */
-.mascote { display: block; overflow: visible; } .rosto { width: 40px; aspect-ratio: 156 / 166; overflow: hidden; }
-.m-pele { fill: var(--cena-pele); } .m-pele-2 { fill: var(--cena-pele-2); } .m-cabelo { fill: var(--cena-cabelo); } .m-branco { fill: #fff; } .m-corado { fill: var(--cena-corado); opacity: .45; }
-.m-nariz, .sobrancelhas, .boca, .m-fone-arco, .m-haste, .m-vapor, .m-asa, .m-caixilho, .m-marca-2 { fill: none; stroke-linecap: round; stroke-linejoin: round; }
-.m-nariz { stroke: var(--cena-pele-2); stroke-width: 3.5; } .sobrancelhas { stroke: var(--cena-cabelo); stroke-width: 4.5; transition: transform .25s var(--sair); }
-.pupilas { fill: var(--cena-tinta); transform: translate(var(--ox, 0), var(--oy, 0)); transition: transform .12s linear; }
-.boca { stroke: var(--cena-tinta); stroke-width: 3.5; opacity: 0; } .boca.feliz { fill: var(--cena-tinta); }
-.boca.normal, .humor-erro .boca.erro, .humor-feliz .boca.feliz { opacity: 1; } .humor-erro .boca.normal, .humor-feliz .boca.normal { opacity: 0; }
-.humor-erro .sobrancelhas { transform: translateY(-5px); }
-.m-fone, .m-mic { fill: var(--cena-fone); } .m-fone-2 { fill: var(--cena-fone-2); } .m-fone-arco { stroke: var(--cena-fone); stroke-width: 9; } .m-haste { stroke: var(--cena-fone-2); stroke-width: 4; }
-.m-dia { fill: var(--cena-dia); } .m-noite { fill: var(--cena-noite); } .m-estrelas, .m-lua { fill: #fff6d8; } .m-sol { fill: var(--sinal); } .m-predios { fill: var(--cena-predio); } .m-luzes { fill: var(--sinal); }
-.m-caixilho { stroke: var(--cena-camisa); stroke-width: 6; } .m-relogio circle { fill: var(--cena-camisa); stroke: var(--cena-mesa); stroke-width: 5; } .m-relogio path { stroke: var(--cena-mesa); stroke-width: 3.5; stroke-linecap: round; }
-.m-planta { fill: var(--cena-folha); } .m-vaso, .m-caneca { fill: var(--cena-vaso); } .m-asa { stroke: var(--cena-vaso); stroke-width: 5; } .m-vapor { stroke: var(--cena-parede); stroke-width: 3.5; }
-.m-camisa { fill: var(--cena-camisa); } .m-gola { fill: var(--cena-gola); } .m-manga { fill: none; stroke: var(--cena-gola); stroke-width: 34; stroke-linecap: round; }
-.m-tela { fill: var(--cena-tela); } .m-marca { fill: var(--cena-1); } .m-marca-2 { stroke: var(--sinal); stroke-width: 3.5; } .m-mesa { fill: var(--cena-mesa); }
-.mao { transition: transform .35s var(--sair); }
-.coberto .mao.esq { transform: translate(46px, -152px); } .coberto .mao.dir { transform: translate(-46px, -152px); }
+/* Atendente (mascote.tsx) */
+.atendente { display: block; overflow: visible; } .rosto { width: 40px; aspect-ratio: 1; }
+.a-tinta { fill: var(--tinta); } .a-papel { fill: var(--papel); } .a-cor { fill: var(--sinal); }
+.a-fechados path, .a-arco, .a-haste, .a-ondas, .a-vapor, .a-teclas { fill: none; stroke: var(--tinta); stroke-linecap: round; stroke-linejoin: round; }
+.a-fechados path { stroke-width: 11; } .a-arco { stroke-width: 42; } .a-arco.cor { stroke: var(--sinal); stroke-width: 22; } .a-haste { stroke-width: 13; } .a-haste.fina { stroke-width: 9; } .a-concha { fill: var(--sinal); stroke: var(--tinta); stroke-width: 12; stroke-linejoin: round; }
+.a-ondas { stroke: var(--traco); stroke-width: 11; opacity: 0; } .a-vapor { stroke: var(--traco); stroke-width: 10; } .a-teclas { stroke-width: 11; opacity: 0; transform-origin: 625px 760px; }
+.inteiro .a-cabeca > .a-inclina > .a-tinta:nth-child(2), .inteiro .a-corpo path.a-papel { stroke: var(--contorno); stroke-width: 26; paint-order: stroke; stroke-linejoin: round; }
+/* olhar: --ox e --oy vão de -1 a 1. Cada camada anda um pouco mais que a de trás, e isso dá volume ao desenho. */
+.a-inclina { transform-origin: 400px 520px; transform: rotate(calc(var(--ox, 0) * 2.6deg)) translateY(calc(var(--oy, 0) * 5px)); transition: transform .7s var(--sair); }
+.a-rosto { transform: translate(calc(var(--ox, 0) * 13px), calc(var(--oy, 0) * 10px)); transition: transform .45s var(--sair); }
+.a-olhos { transform: translate(calc(var(--ox, 0) * 8px), calc(var(--oy, 0) * 7px)); transition: transform .2s var(--sair); }
+.a-sobrancelhas { transform: translateY(calc(var(--oy, 0) * 4px)); transition: transform .35s var(--sair); }
+.a-preocupadas, .a-fechados, .a-riso, .a-boca-reta, .a-falando, .a-gargalhada, .a-cafe { opacity: 0; }
+.humor-erro :is(.a-preocupadas, .a-boca-reta), .humor-feliz :is(.a-riso, .a-gargalhada), .coberto .a-fechados, .no-cafe .a-cafe { opacity: 1; }
+.humor-erro :is(.a-sobrancelhas, .a-sorriso), .humor-feliz :is(.a-olhos, .a-sorriso, .a-falando), .coberto .a-olhos, .no-cafe .a-notebook { opacity: 0 !important; }
+.coberto .a-sobrancelhas { transform: translateY(9px); } .coberto .a-inclina { transform: rotate(-5deg); } .coberto .a-rosto { transform: translate(-14px, 4px); }
 
-.cena { position: relative; width: min(100%, 520px); margin: 0 auto; } .cena > svg { width: 100%; height: auto; overflow: hidden; }
-.balao { position: relative; z-index: 1; width: fit-content; max-width: 19rem; margin: 0 auto -.4rem; padding: .6rem 1rem; border-radius: var(--r-3); background: var(--cena-camisa); color: var(--cena-tinta); font-weight: 600; animation: subir .4s var(--sair); }
-.balao::after { content: ''; position: absolute; left: 50%; bottom: -7px; width: 16px; height: 16px; border-radius: 0 0 4px; background: inherit; transform: translateX(-50%) rotate(45deg); }
-.vinte-quatro { position: absolute; left: 7%; bottom: 3%; display: flex; align-items: center; gap: .5rem; color: var(--cena-texto); font-size: .9rem; font-weight: 600; }
-.vinte-quatro i, .ponto { display: inline-block; width: 9px; height: 9px; border-radius: 50%; background: #63d69a; }
-.pausar { position: absolute; right: 5%; bottom: 1.5%; color: var(--cena-texto); } .pausar:hover { background: #ffffff26 !important; color: var(--cena-texto) !important; }
+.cena { position: relative; width: min(100%, 520px); aspect-ratio: 1; margin: 0 auto; }
+.inteiro { position: absolute; inset: 0; width: 100%; height: 100%; clip-path: inset(-40% -40% 0); }
+.mancha { position: absolute; left: 4%; bottom: 0; width: 92%; height: 88%; overflow: visible; fill: var(--sinal); transform: translate(calc(var(--ox, 0) * -10px), calc(var(--oy, 0) * -6px)); transition: transform 1.2s var(--sair); }
+.balao { position: absolute; z-index: 2; left: 62%; top: 4%; width: max-content; max-width: min(15.5rem, 46%); padding: .75rem 1.05rem; border: 2.5px solid var(--tinta); border-radius: 24px 21px 26px 6px; background: var(--papel); color: var(--tinta); font-weight: 600; line-height: 1.35; rotate: -1.2deg; }
+.balao .falta { visibility: hidden; }
+.cabeca-alvo { position: absolute; left: 14%; top: 4%; width: 42%; height: 50%; border: 0; border-radius: 45%; background: none; }
+.objeto { position: absolute; width: 15%; min-width: 48px; aspect-ratio: 1; padding: 0; border: 0; border-radius: 50%; background: none; translate: calc(var(--ox, 0) * var(--anda) * 1px) calc(var(--oy, 0) * var(--anda) * 1px); transition: translate .9s var(--sair); }
+.objeto svg { display: block; width: 100%; overflow: visible; transition: transform .3s var(--sair); } .objeto:is(:hover, :focus-visible) svg { transform: rotate(-8deg) scale(1.12); } .objeto:active svg { transform: scale(.92); }
+.d-papel { fill: var(--objeto); stroke: var(--traco); stroke-width: 5; stroke-linejoin: round; } .d-cor { fill: var(--sinal); } .d-traco, .d-barras { fill: none; stroke: var(--traco); stroke-width: 5; stroke-linecap: round; } .d-barras { stroke-width: 3.6; }
+.ponteiro { transform-origin: 50px 50px; transition: transform 1.4s cubic-bezier(.5, 0, .2, 1); }
+.o-relogio { --anda: -12; left: -1%; top: 38%; } .o-papel { --anda: 16; right: -1%; top: 30%; } .o-cafe { --anda: 22; right: -3%; bottom: 3%; }
+.pausar { position: absolute; z-index: 2; left: 0; bottom: .6rem; color: var(--txt); background: var(--sup); border: 1px solid var(--borda); border-radius: 50%; } .papel { fill: none; stroke-width: 9; stroke-linecap: round; stroke-linejoin: round; stroke: var(--traco); } .papel.p1 { fill: var(--papel); stroke: var(--tinta); stroke-width: 6; }
 
-.piscar { transform-origin: 240px 194px; animation: piscar 4.6s infinite; }
-.cena .cabeca { transform-origin: 240px 250px; animation: balancar 6s ease-in-out infinite alternate; }
-.cena:not(.coberto) .mao.esq { animation: digitar .42s ease-in-out infinite alternate; } .cena:not(.coberto) .mao.dir { animation: digitar .42s ease-in-out -.21s infinite alternate; }
-.m-astros { transform-origin: 102px 208px; animation: girar 24s linear infinite; } .m-noite, .m-estrelas, .m-luzes { animation: anoitecer 24s linear infinite; }
-.minuto, .hora { transform-origin: 396px 106px; animation: girar 4s linear infinite; } .hora { animation-duration: 48s; }
-.m-vapor { animation: vapor 3s ease-in-out infinite; } .vinte-quatro i { animation: respirar 1.2s ease-in-out infinite alternate; }
-.humor-erro .cabeca { animation: negar .5s ease-in-out !important; } .humor-feliz .corpo-m { animation: pular .5s var(--sair) 2; }
-.pausada *, .pausada .cabeca, .pausada .mao { animation-play-state: paused !important; }
-.rosto .piscar { animation-delay: 1s; }
-@keyframes piscar { 0%, 94%, 100% { transform: none; } 97% { transform: scaleY(.08); } }
-@keyframes balancar { from { transform: rotate(-1.6deg); } to { transform: rotate(1.8deg); } }
-@keyframes digitar { to { transform: translateY(-6px); } }
-@keyframes girar { to { transform: rotate(360deg); } }
-@keyframes anoitecer { 0%, 18% { opacity: 0; } 30%, 70% { opacity: 1; } 82%, 100% { opacity: 0; } }
-@keyframes vapor { 0% { opacity: 0; transform: translateY(6px); } 50% { opacity: .9; } 100% { opacity: 0; transform: translateY(-8px); } }
-@keyframes negar { 25% { transform: rotate(-5deg); } 50% { transform: rotate(5deg); } 75% { transform: rotate(-3deg); } }
-@keyframes pular { 50% { transform: translateY(-12px); } }
+/* movimento: entrada, vida própria e reações */
+.a-cabeca { transform-origin: 400px 520px; animation: balancar 7s ease-in-out infinite alternate; } .a-corpo { transform-origin: 480px 1050px; animation: inspirar 4.5s ease-in-out infinite alternate; }
+.a-abertos { animation: piscar 7.3s infinite; } .a-olhos + .a-fechados { animation: piscar-fechado 7.3s infinite; } :is(.coberto, .humor-feliz, .humor-erro) .a-fechados { animation: none; }
+.inteiro { animation: chegar .9s var(--sair) both; } .mancha { animation: brotar .9s var(--sair) both; } .mancha path { transform-origin: 300px 300px; animation: ondular 13s ease-in-out infinite alternate; }
+.cena .objeto svg { animation: flutuar 5s ease-in-out infinite alternate; } .o-papel svg { animation-duration: 6.2s !important; } .o-cafe svg { animation-duration: 5.6s !important; animation-delay: -2s !important; }
+.objeto { animation: surgir .5s var(--sair) .6s backwards; } .o-papel { animation-delay: .75s; } .o-cafe { animation-delay: .9s; } .balao { animation: surgir .45s var(--sair) .5s backwards; transform-origin: 0 100%; }
+.falando .a-sorriso { animation: calar .26s steps(1) infinite; } .falando .a-falando { animation: falar .26s steps(1) infinite; } .humor-erro .a-falando { animation: none !important; } .falando .a-ondas path { animation: onda 1.1s ease-out infinite; } .falando .a-ondas { opacity: 1; } .a-ondas path { opacity: 0; } .a-ondas path:nth-child(2) { animation-delay: .14s !important; } .a-ondas path:nth-child(3) { animation-delay: .28s !important; }
+.a-selo { animation: carimbo 9s var(--sair) 3s infinite; } .a-vapor path, .vapor { animation: vapor 2.8s ease-in-out infinite; } .a-vapor path:nth-child(2) { animation-delay: -.9s; } .a-vapor path:nth-child(3) { animation-delay: -1.8s; }
+.o-cafe { transition: opacity .25s; } .no-cafe .o-cafe { opacity: 0; pointer-events: none; }
+.no-cafe .a-cafe, .cena:not(.no-cafe) .a-notebook { animation: trocar .35s var(--sair); transform-origin: 480px 1050px; }
+.a-oi { transform-origin: 400px 520px; animation: acenar .9s ease-in-out; }
+.humor-erro .a-cabeca { animation: negar .6s ease-in-out; } .humor-feliz .a-pulo { transform-origin: 480px 1050px; animation: pular .55s var(--sair) 2; } .papel { animation: voar 1.3s cubic-bezier(.15, .7, .4, 1) both; }
+.pausada *, .pausada { animation: none !important; transition: none !important; } .cena[data-escondida] * { animation-play-state: paused !important; }
+@keyframes piscar { 0%, 38%, 40.6%, 91%, 93%, 95%, 97%, 100% { opacity: 1; } 38.1%, 40.5%, 91.1%, 92.9%, 95.1%, 96.9% { opacity: 0; } }
+@keyframes piscar-fechado { 0%, 38%, 40.6%, 91%, 93%, 95%, 97%, 100% { opacity: 0; } 38.1%, 40.5%, 91.1%, 92.9%, 95.1%, 96.9% { opacity: 1; } }
+@keyframes balancar { from { transform: rotate(-1.3deg); } to { transform: rotate(1.5deg); } }
+@keyframes inspirar { to { transform: scale(1.006, 1.014); } }
+@keyframes ondular { 33% { transform: rotate(2.5deg) scale(1.03, .98); } 66% { transform: rotate(-2deg) scale(.98, 1.03); } to { transform: rotate(1.5deg) scale(1.02); } }
+@keyframes flutuar { from { translate: 0 -5px; rotate: -4deg; } to { translate: 0 6px; rotate: 4deg; } }
+@keyframes chegar { from { opacity: 0; transform: translateY(9%); } }
+@keyframes brotar { from { opacity: 0; scale: .6; } }
+@keyframes surgir { from { opacity: 0; scale: .4; } }
+@keyframes trocar { from { transform: scale(1.03, .93); } 60% { transform: scale(.99, 1.02); } }
+@keyframes falar { 0%, 100% { opacity: 1; } 55% { opacity: 0; } } @keyframes calar { 0%, 100% { opacity: 0; } 55% { opacity: 1; } }
+@keyframes onda { 0% { opacity: 0; } 35% { opacity: 1; } 100% { opacity: 0; } }
+@keyframes carimbo { 0%, 92%, 100% { transform: none; } 95% { transform: scale(1.22) rotate(-8deg); } }
+@keyframes vapor { 0% { opacity: 0; transform: translateY(8px); } 50% { opacity: .9; } 100% { opacity: 0; transform: translateY(-10px); } }
+@keyframes acenar { 20% { transform: rotate(-6deg) translateY(-8px); } 45% { transform: rotate(5deg); } 70% { transform: rotate(-3deg); } }
+@keyframes negar { 20%, 60% { transform: rotate(-5deg); } 40%, 80% { transform: rotate(5deg); } }
+@keyframes pular { 20% { transform: scale(1.03, .96); } 55% { transform: translateY(-34px) scale(.99, 1.02); } }
+@keyframes voar { from { opacity: 0; transform: scale(.3); } 12% { opacity: 1; } 65% { opacity: 1; transform: translate(var(--x), var(--y)) rotate(var(--r)); } to { opacity: 0; transform: translate(calc(var(--x) * 1.15), calc(var(--y) + 190px)) rotate(calc(var(--r) * 1.6)); } }
 @keyframes subir { from { opacity: 0; transform: translateY(8px); } }
 @keyframes respirar { from { opacity: .45; } }
 
 /* Entrada */
 .marca { display: flex; align-items: center; gap: .6rem; font-weight: 700; color: inherit; text-decoration: none; }
-.escudo { width: 30px; height: 30px; flex: none; } .escudo path:first-child { fill: var(--cena-1); } .escudo path:last-child { fill: none; stroke: var(--sinal); stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
-.entrada { min-height: 100dvh; display: grid; grid-template-rows: auto 1fr; background: var(--sup); }
-.palco { --fundo-cena: var(--cena-1); display: grid; align-content: end; gap: .8rem; padding: 1rem 1.2rem 0; background: var(--fundo-cena); color: var(--cena-texto); overflow: hidden; }
-.da-equipe .palco { --fundo-cena: #13273a; --cena-mesa: #0a1723; --cena-1: #1d6f8b; --cena-camisa: #dbe7ec; --cena-parede: #5c7f93; }
-.palco .escudo path:first-child { fill: var(--cena-mesa); }
-.palco .cena { width: min(100%, 290px); } .palco .chamada { display: none; } .palco .vinte-quatro { font-size: .78rem; }
-.acesso { position: relative; display: grid; align-content: start; justify-items: center; gap: 1.6rem; padding: 1.2rem 1.2rem 2.5rem; }
-.acesso > :not(.canto) { width: min(100%, 25rem); } .canto { position: absolute; right: .8rem; top: 1.2rem; }
-.acesso h1 { font-size: 1.75rem; } .acesso h1 + p { margin-top: .4rem; color: var(--txt-2); }
-.acesso .portas { display: flex; width: min(100% - 3.4rem, 25rem); margin-right: auto; padding: 4px; border-radius: 12px; background: var(--sup-2); }
-.portas a { flex: 1; display: flex; align-items: center; justify-content: center; gap: .4rem; min-height: 42px; border-radius: 9px; color: var(--txt-2); font-size: .92rem; font-weight: 600; text-decoration: none; white-space: nowrap; }
-.portas a[aria-current] { background: var(--ativo); color: var(--txt); box-shadow: 0 1px 4px #10242d2b; }
+.escudo { width: 30px; height: 30px; flex: none; } .escudo path:first-child { fill: var(--sinal); stroke: var(--traco); stroke-width: 2.2; stroke-linejoin: round; } .escudo path:last-child { fill: none; stroke: var(--tinta); stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+.entrada { min-height: 100dvh; display: grid; grid-template-rows: auto 1fr; background: radial-gradient(130vw 60vh at 50% 22%, var(--luz-1) 0, var(--luz-2) 50%, var(--luz-3) 90%); overflow-x: clip; }
+.palco { display: grid; gap: .4rem; padding: 1rem 1.2rem 0; } .palco .cena { width: min(100%, 300px); } .palco .chamada { display: none; } .palco .balao { padding: .5rem .75rem; font-size: .88rem; left: 60%; top: 1%; max-width: 9rem; }
+.acesso { position: relative; display: grid; align-content: start; justify-items: center; gap: 1.6rem; padding: 1.4rem 1.2rem 2.5rem; }
+.acesso > :not(.canto) { width: min(100%, 27rem); } .entrada .canto { position: absolute; right: .8rem; top: .6rem; } .entrada { position: relative; } .acesso { position: static; }
+.acesso h1 { font-size: 1.85rem; letter-spacing: -.02em; } .acesso h1 + p { margin-top: .4rem; color: var(--txt-2); }
+.acesso .campo input { min-height: 52px; border: 2px solid var(--traco); border-radius: 14px 11px 15px 10px; font-size: 1.05rem; } .acesso .campo input[aria-invalid="true"] { border-color: var(--err); } .acesso .com-botao .icone { top: 6px; right: 5px; }
+.acesso .botao.cheio { min-height: 52px; border-radius: 12px 15px 11px 14px; }
+.acesso .portas { display: flex; gap: 1.4rem; border-bottom: 1px solid var(--linha); }
+.portas a { display: flex; align-items: center; gap: .4rem; min-height: 44px; margin-bottom: -1px; border-bottom: 3px solid transparent; color: var(--txt-2); font-weight: 600; text-decoration: none; white-space: nowrap; } .portas a:hover { color: var(--txt); }
+.portas a[aria-current] { border-color: var(--traco); color: var(--txt); }
 .demo { padding: .8rem 1rem; border: 1px dashed var(--borda); border-radius: var(--r-2); font-size: .92rem; } .demo > strong { display: flex; align-items: center; gap: .4rem; } .demo p { margin: .3rem 0 .5rem; color: var(--txt-2); } .demo p:last-child { margin-bottom: 0; } .demo summary { cursor: pointer; font-weight: 600; min-height: 26px; }
 .demo ul { margin-top: .5rem; } .demo li button { display: grid; width: 100%; padding: .5rem .4rem; border: 0; border-top: 1px solid var(--linha); background: none; text-align: left; } .demo li button:hover { background: var(--sup-2); } .demo li span { color: var(--txt-2); }
 @media (min-width: 900px) {
-  .entrada { grid: 1fr / 1.1fr 1fr; }
-  .palco { grid-template-rows: auto 1fr auto; padding: 2rem 2.5rem; } .palco .cena { width: min(100%, 520px, 78dvh); align-self: center; } .palco .chamada { display: block; max-width: 27ch; font-size: 1.5rem; font-weight: 650; line-height: 1.3; text-wrap: balance; } .palco .vinte-quatro { font-size: .9rem; }
-  .acesso { align-content: center; padding: 5rem 2rem; } .canto { right: 1.5rem; top: 1.5rem; } .acesso .portas { width: min(100%, 25rem); margin: 0; }
+  .entrada { grid: 1fr / 1.15fr 1fr; background: radial-gradient(62vw 62vw at 27% 62%, var(--luz-1) 0, var(--luz-2) 45%, var(--luz-3) 78%); }
+  .palco { grid-template-rows: auto auto 1fr; gap: 1.6rem; padding: 2rem 2.5rem 0 3rem; } .palco .chamada { display: block; max-width: 15ch; font-size: clamp(2rem, 3.3vw, 3rem); font-weight: 750; line-height: 1.08; letter-spacing: -.025em; text-wrap: balance; }
+  .palco .cena { width: min(100%, 640px, 100dvh - 17.5rem); align-self: end; } .palco .balao { left: 60%; top: 6%; max-width: 15.5rem; padding: .75rem 1.05rem; font-size: 1rem; }
+  .acesso { align-content: center; padding: 5rem 2rem; } .entrada .canto { right: 1.5rem; top: 1.5rem; }
 }
 
 /* Chat do associado */
@@ -166,7 +184,8 @@ code { font-size: .92em; padding: .1em .35em; border-radius: 4px; background: va
 .chat { display: flex; flex-direction: column; min-width: 0; min-height: 0; background: var(--bg); }
 .topo { display: flex; align-items: center; gap: .6rem; padding: .6rem .9rem; padding-top: max(.6rem, env(safe-area-inset-top)); background: var(--sup); border-bottom: 1px solid var(--linha); }
 .topo > div { flex: 1; min-width: 0; } .topo h1 { font-size: 1.05rem; letter-spacing: 0; } .topo p { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: .86rem; color: var(--txt-2); } .topo a { display: flex; align-items: center; font-size: .86rem; } .ponto { margin-right: .4rem; }
-.retrato { flex: none; width: 44px; height: 44px; display: grid; place-items: center; border-radius: 50%; overflow: hidden; background: var(--cena-1); color: var(--cena-texto); } .retrato .rosto { width: 36px; margin-top: 4px; }
+.ponto { display: inline-block; width: 9px; height: 9px; border-radius: 50%; background: #2f9e63; }
+.retrato { flex: none; width: 44px; height: 44px; display: grid; place-items: center; border-radius: 50%; overflow: hidden; background: var(--sinal); color: var(--tinta); } .retrato .rosto { width: 44px; }
 .chat > .faixa { border-radius: 0; }
 .mensagens { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 1rem max(1rem, 50% - 23rem); display: flex; flex-direction: column; }
 .msg { max-width: min(88%, 32rem); margin-top: .9rem; padding: .65rem .9rem; border: 1px solid var(--linha); border-radius: 4px 16px 16px; background: var(--sup); align-self: flex-start; overflow-wrap: anywhere; }
@@ -218,7 +237,7 @@ code { font-size: .92em; padding: .1em .35em; border-radius: 4px; background: va
 
 /* Atendimento */
 .painel > .atendimento { display: grid; grid-template-columns: minmax(0, 1fr); overflow: hidden; } .lista { min-height: 0; display: flex; flex-direction: column; background: var(--sup); } .lista > header { display: grid; gap: .8rem; padding: 1.1rem 1rem .8rem; border-bottom: 1px solid var(--linha); }
-.lista ul { overflow-y: auto; } .abas { display: flex; padding: 3px; border-radius: var(--r-2); background: var(--sup-2); } .abas button { flex: 1; min-height: 36px; border: 0; border-radius: 8px; background: none; color: var(--txt-2); font-size: .88rem; font-weight: 600; } .abas b { margin-left: .35rem; font-variant-numeric: tabular-nums; } .abas [aria-pressed="true"] { background: var(--ativo); color: var(--txt); box-shadow: 0 1px 3px #10242d2b; }
+.lista ul { overflow-y: auto; } .abas { display: flex; padding: 3px; border-radius: var(--r-2); background: var(--sup-2); } .abas button { flex: 1; min-height: 36px; border: 0; border-radius: 8px; background: none; color: var(--txt-2); font-size: .88rem; font-weight: 600; } .abas b { margin-left: .35rem; font-variant-numeric: tabular-nums; } .abas [aria-pressed="true"] { background: var(--ativo); color: var(--txt); box-shadow: 0 1px 3px #1f1d332b; }
 .item { width: 100%; display: grid; grid-template-columns: 40px minmax(0, 1fr); gap: .15rem .7rem; padding: .8rem 1rem; border: 0; border-bottom: 1px solid var(--linha); background: none; text-align: left; } .item .avatar { grid-row: span 3; } .item:hover { background: var(--sup-2); } .item[aria-current="true"] { background: var(--acc-suave); } .item:focus-visible { outline-offset: -3px; }
 .linha-1 { display: flex; justify-content: space-between; gap: .5rem; } .tempo { flex: none; font-size: .82rem; color: var(--txt-2); } .tempo.demorou { color: var(--err); font-weight: 650; } .previa { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: .9rem; color: var(--txt-2); }
 .atendimento .nada { display: none; } .com-aberta .lista { display: none; }
@@ -231,7 +250,7 @@ code { font-size: .92em; padding: .1em .35em; border-radius: 4px; background: va
 
 /* Indicadores */
 .numeros { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr)); border: 1px solid var(--linha); border-radius: var(--r-3); background: var(--sup); overflow: hidden; } .numeros > div { padding: 1.1rem 1.2rem; box-shadow: 1px 1px var(--linha); } .numeros dt { font-weight: 600; font-size: .92rem; } .numeros dd:not(.meta) { margin: .15rem 0; font-size: 1.9rem; font-weight: 700; line-height: 1.2; letter-spacing: -.02em; } .meta { font-size: .86rem; color: var(--txt-2); } .meta.ok { color: var(--ok); } .meta.fora { color: var(--err); }
-.graficos { display: grid; gap: 1.2rem; grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); } .legenda { display: flex; flex-wrap: wrap; gap: .3rem 1.2rem; font-size: .88rem; color: var(--txt-2); } .legenda i { display: inline-block; width: 11px; height: 11px; margin-right: .4rem; border-radius: 3px; } .so-ia { background: var(--acc); } .com-gente { background: light-dark(#c98600, #ffc533); }
+.graficos { display: grid; gap: 1.2rem; grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); } .legenda { display: flex; flex-wrap: wrap; gap: .3rem 1.2rem; font-size: .88rem; color: var(--txt-2); } .legenda i { display: inline-block; width: 11px; height: 11px; margin-right: .4rem; border-radius: 3px; } .so-ia { background: var(--serie-1); } .com-gente { background: var(--serie-2); }
 .colunas { display: grid; grid-template-columns: repeat(7, 1fr); gap: .5rem; } .colunas li { display: grid; justify-items: center; gap: .3rem; text-align: center; font-variant-numeric: tabular-nums; } .coluna { width: min(100%, 38px); height: 160px; display: flex; flex-direction: column-reverse; gap: 2px; border-bottom: 1px solid var(--borda); } .coluna i:last-child { border-radius: 4px 4px 0 0; }
 .barras { display: grid; gap: .9rem; } .barras li { display: grid; grid-template-columns: 1fr auto; gap: .25rem .8rem; } .barras i { grid-column: 1 / -1; height: 10px; border-radius: 0 4px 4px 0; background: var(--acc); }
 
@@ -243,4 +262,4 @@ code { font-size: .92em; padding: .1em .35em; border-radius: 4px; background: va
 .grupos { display: grid; gap: 1rem 2rem; grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); } .grupos legend { width: 100%; padding-bottom: .3rem; border-bottom: 1px solid var(--linha); }
 .rolagem { position: relative; overflow-x: auto; } .matriz th, .matriz td { padding: .7rem 1rem; } .matriz tbody th { min-width: 200px; } .matriz .menor { display: block; } .matriz tr:last-child > * { border-bottom: 0; } .sim { color: var(--ok); } .nao { color: var(--txt-2); font-size: .88rem; }
 
-@media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition-duration: .01ms !important; } .esqueleto i, .digitando i, .modal, .balao, .rosto .piscar, .humor-erro .cabeca, .humor-feliz .corpo-m { animation: none !important; } }
+@media (prefers-reduced-motion: reduce) { *:not(.cena *) { transition-duration: .01ms !important; } .esqueleto i, .digitando i, .modal, .rosto * { animation: none !important; } }

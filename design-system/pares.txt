@@ -1,23 +1,23 @@
 # Pares de cor usados nas telas: nome texto fundo [mínimo]. Valores copiados dos tokens de web/src/estilo.css.
-claro:txt/bg #10242d #f3f6f7
-claro:txt/sup #10242d #ffffff
-claro:txt/sup-2 #10242d #eaf0f2
-claro:txt-2/bg #4d616b #f3f6f7
-claro:txt-2/sup #4d616b #ffffff
-claro:txt-2/sup-2 #4d616b #eaf0f2
-claro:acc/sup #0f5c75 #ffffff
-claro:acc/bg #0f5c75 #f3f6f7
-claro:acc/acc-suave #0f5c75 #dcecf1
-claro:txt/acc-suave #10242d #dcecf1
-claro:txt-2/acc-suave #4d616b #dcecf1
-claro:sobre-acc/acc #ffffff #0f5c75
-claro:sobre-acc/acc-h #ffffff #0a4a60
-claro:txt/ativo #10242d #ffffff
+claro:txt/bg #1f1d33 #fbf7ec
+claro:txt/sup #1f1d33 #ffffff
+claro:txt/sup-2 #1f1d33 #f4eedd
+claro:txt-2/bg #5b596d #fbf7ec
+claro:txt-2/sup #5b596d #ffffff
+claro:txt-2/sup-2 #5b596d #f4eedd
+claro:acc/sup #1f1d33 #ffffff
+claro:acc/bg #1f1d33 #fbf7ec
+claro:acc/acc-suave #1f1d33 #ffefc0
+claro:txt/acc-suave #1f1d33 #ffefc0
+claro:txt-2/acc-suave #5b596d #ffefc0
+claro:sobre-acc/acc #ffffff #1f1d33
+claro:sobre-acc/acc-h #ffffff #38355a
+claro:txt/ativo #1f1d33 #ffffff
 claro:sup/err #ffffff #a3261b
 claro:err/sup #a3261b #ffffff
 claro:ok/sup #17633f #ffffff
 claro:ok/ok-f #17633f #e2f3ea
-claro:warn/warn-f #7a5200 #fff3cf
+claro:warn/warn-f #8c3f00 #ffe9d9
 claro:err/err-f #a3261b #fbe9e6
 claro:azul/azul-f #1f56a8 #e3edfb
 claro:violeta/violeta-f #6a3fa8 #efe7fb
@@ -25,27 +25,27 @@ claro:verde/verde-f #17633f #e2f3ea
 claro:ambar/ambar-f #7a5200 #fff0c7
 claro:rosa/rosa-f #a02a5f #fbe6ef
 claro:cinza/cinza-f #46565e #e4eaed
-claro:borda/sup #7b9099 #ffffff 3
-claro:borda/bg #7b9099 #f3f6f7 3
-escuro:txt/bg #e6eff2 #0b181e
-escuro:txt/sup #e6eff2 #122229
-escuro:txt/sup-2 #e6eff2 #1a2e37
-escuro:txt-2/bg #9db2bb #0b181e
-escuro:txt-2/sup #9db2bb #122229
-escuro:txt-2/sup-2 #9db2bb #1a2e37
-escuro:acc/sup #5cb8d6 #122229
-escuro:acc/bg #5cb8d6 #0b181e
-escuro:acc/acc-suave #5cb8d6 #17404f
-escuro:txt/acc-suave #e6eff2 #17404f
-escuro:txt-2/acc-suave #9db2bb #17404f
-escuro:sobre-acc/acc #06222c #5cb8d6
-escuro:sobre-acc/acc-h #06222c #7ccae3
-escuro:txt/ativo #e6eff2 #2d4854
-escuro:sup/err #122229 #ffa79c
-escuro:err/sup #ffa79c #122229
-escuro:ok/sup #7fd6a8 #122229
+claro:borda/sup #878294 #ffffff 3
+claro:borda/bg #878294 #fbf7ec 3
+escuro:txt/bg #f5f1e4 #14131f
+escuro:txt/sup #f5f1e4 #1d1c2b
+escuro:txt/sup-2 #f5f1e4 #292739
+escuro:txt-2/bg #b5b1c4 #14131f
+escuro:txt-2/sup #b5b1c4 #1d1c2b
+escuro:txt-2/sup-2 #b5b1c4 #292739
+escuro:acc/sup #ffc93c #1d1c2b
+escuro:acc/bg #ffc93c #14131f
+escuro:acc/acc-suave #ffc93c #40371f
+escuro:txt/acc-suave #f5f1e4 #40371f
+escuro:txt-2/acc-suave #b5b1c4 #40371f
+escuro:sobre-acc/acc #1f1d33 #ffc93c
+escuro:sobre-acc/acc-h #1f1d33 #ffd972
+escuro:txt/ativo #f5f1e4 #3d3a53
+escuro:sup/err #1d1c2b #ffa79c
+escuro:err/sup #ffa79c #1d1c2b
+escuro:ok/sup #7fd6a8 #1d1c2b
 escuro:ok/ok-f #7fd6a8 #14352a
-escuro:warn/warn-f #ffd36b #3a2f12
+escuro:warn/warn-f #ffb784 #432a1c
 escuro:err/err-f #ffa79c #43211e
 escuro:azul/azul-f #9cc3ff #1c3150
 escuro:violeta/violeta-f #cbb2ff #33264f
@@ -53,8 +53,35 @@ escuro:verde/verde-f #8fdcb2 #16382b
 escuro:ambar/ambar-f #ffd36b #3d3113
 escuro:rosa/rosa-f #ffabcf #4a1f34
 escuro:cinza/cinza-f #c0ced4 #2a3c45
-escuro:borda/sup #6b858f #122229 3
-escuro:borda/bg #6b858f #0b181e 3
-cena:texto/1 #f2fafc #11617b
-cena:texto/2 #f2fafc #0b465a
-cena:texto/mesa #f2fafc #08313f
+escuro:borda/sup #7f7b96 #1d1c2b 3
+escuro:borda/bg #7f7b96 #14131f 3
+claro:txt/luz-1 #1f1d33 #ffe9a8
+claro:txt-2/luz-1 #5b596d #ffe9a8
+claro:err/luz-1 #a3261b #ffe9a8
+claro:traco/luz-1 #1f1d33 #ffe9a8 3
+claro:txt/luz-2 #1f1d33 #fff3cd
+claro:txt-2/luz-2 #5b596d #fff3cd
+claro:err/luz-2 #a3261b #fff3cd
+claro:traco/luz-2 #1f1d33 #fff3cd 3
+claro:txt/luz-3 #1f1d33 #fffaf0
+claro:txt-2/luz-3 #5b596d #fffaf0
+claro:err/luz-3 #a3261b #fffaf0
+claro:traco/luz-3 #1f1d33 #fffaf0 3
+claro:serie-1/sup #1f1d33 #ffffff 3
+claro:serie-2/sup #c98600 #ffffff 3
+escuro:txt/luz-1 #f5f1e4 #3f3550
+escuro:txt-2/luz-1 #b5b1c4 #3f3550
+escuro:err/luz-1 #ffa79c #3f3550
+escuro:traco/luz-1 #f5f1e4 #3f3550 3
+escuro:txt/luz-2 #f5f1e4 #262338
+escuro:txt-2/luz-2 #b5b1c4 #262338
+escuro:err/luz-2 #ffa79c #262338
+escuro:traco/luz-2 #f5f1e4 #262338 3
+escuro:txt/luz-3 #f5f1e4 #14131f
+escuro:txt-2/luz-3 #b5b1c4 #14131f
+escuro:err/luz-3 #ffa79c #14131f
+escuro:traco/luz-3 #f5f1e4 #14131f 3
+escuro:serie-1/sup #8f8ac4 #1d1c2b 3
+escuro:serie-2/sup #ffc93c #1d1c2b 3
+desenho:tinta/papel #1f1d33 #ffffff
+desenho:tinta/sinal #1f1d33 #ffc93c
