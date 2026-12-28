@@ -1,0 +1,7 @@
+node_modules/
+dist/
+.env
+*.log
+.DS_Store
+# enunciado do teste: traz contato pessoal do avaliador, não vai para o repositório
+Teste-Tecnico-Desenvolvedor-de-Sistemas.pdf
