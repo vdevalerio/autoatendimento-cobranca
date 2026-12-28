@@ -1,3 +1,4 @@
+name: autoatendimento-cobranca
 services:
   postgres:
     image: postgres:17-alpine
