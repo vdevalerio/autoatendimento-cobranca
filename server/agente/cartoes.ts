@@ -1,0 +1,30 @@
+import { competenciaBr, dataBr } from '../dominio/datas.ts';
+import { type Centavos, formatar } from '../dominio/dinheiro.ts';
+import type { Parcela } from '../dominio/parcelamento.ts';
+
+/** Conteúdo estruturado, montado por código. Cada canal desenha do seu jeito; `emTexto` é a versão sem tela (ex.: WhatsApp). */
+export type Cartao =
+  | { tipo: 'debitos'; itens: { competencia: string; veiculo: string; vencimento: string; diasAtraso: number;
+      original: Centavos; multa: Centavos | null; juros: Centavos | null; total: Centavos | null }[]; total: Centavos | null }
+  | { tipo: 'boleto'; competencia: string; veiculo: string; vencimento: string; valor: Centavos | null; linhaDigitavel: string; urlPdf: string }
+  | { tipo: 'opcoes_parcelamento'; total: Centavos; opcoes: { vezes: number; entrada: Centavos; parcela: Centavos }[] }
+  | { tipo: 'proposta'; propostaId: string; total: Centavos; parcelas: Parcela[]; meses: string[]; expiraEm: string }
+  | { tipo: 'pagamentos'; itens: { data: string; valor: Centavos }[]; emAberto: string[] };
+
+export function emTexto(c: Cartao): string {
+  switch (c.tipo) {
+    case 'debitos':
+      return c.itens.map((i) => `${competenciaBr(i.competencia)} (${i.veiculo}), venceu/vence ${dataBr(i.vencimento)}: ` +
+        (i.total === null ? `${formatar(i.original)} sem encargos` : formatar(i.total))).join('; ') +
+        (c.total === null ? '' : `. Total ${formatar(c.total)}`);
+    case 'boleto':
+      return `2ª via de ${competenciaBr(c.competencia)} (${c.veiculo}), vencimento ${dataBr(c.vencimento)}` +
+        (c.valor === null ? '' : `, ${formatar(c.valor)}`);
+    case 'opcoes_parcelamento':
+      return `Total ${formatar(c.total)}. ` + c.opcoes.map((o) => `${o.vezes}x: entrada ${formatar(o.entrada)} + ${o.vezes - 1} de ${formatar(o.parcela)}`).join('; ');
+    case 'proposta':
+      return `Proposta: total ${formatar(c.total)}; ` + c.parcelas.map((p) => `${p.entrada ? 'entrada' : `parcela ${p.numero}`} ${formatar(p.valor)} em ${dataBr(p.vencimento)}`).join('; ');
+    case 'pagamentos':
+      return `Pagamentos confirmados: ${c.itens.map((i) => `${dataBr(i.data)} ${formatar(i.valor)}`).join('; ') || 'nenhum'}. Ainda em aberto: ${c.emAberto.join(', ') || 'nada'}`;
+  }
+}

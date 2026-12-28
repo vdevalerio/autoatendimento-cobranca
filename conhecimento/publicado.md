@@ -1,0 +1,7 @@
+- Encargos: mensalidade paga após o vencimento tem multa de 2% sobre o valor original e juros de 1% ao mês, calculados por dia de atraso.
+- Parcelamento (regra atual, desde 01/03/2026): mensalidades em atraso em até 4x, contando a entrada. Entrada mínima de 30% do valor atualizado. Parcela mínima de R$ 100,00. Só um acordo por vez. Atrasar qualquer parcela cancela o acordo e volta o débito original.
+- "6x sem entrada" era a regra antiga. Não vale mais, mesmo que ainda apareça no site ou nas perguntas frequentes. Se o associado citar, reconheça que o texto está desatualizado e peça desculpas pela confusão.
+- Pagamento feito e boleto ainda aberto: o banco leva até 2 dias úteis para confirmar, e o boleto sai sozinho. Se passar de 3 dias úteis, um atendente confere com o comprovante.
+- Cobertura (art. 12): atraso de mais de 30 dias suspende a cobertura do veículo. Ela volta 24 horas depois da confirmação do pagamento (não do envio do comprovante).
+- Inadimplência de mais de 90 dias leva ao desligamento da associação, e os débitos continuam sendo cobrados (art. 15).
+- Sinistro (batida, roubo, furto): comunicar em até 48 horas pelo 0800 da associação, que atende 24 horas. Quem analisa é a equipe de eventos. O número do 0800 está nos canais oficiais da associação (você não tem o número).
