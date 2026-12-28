@@ -22,7 +22,6 @@ export interface Contexto {
   situacao: Situacao;
   consulta: ConsultaErp;
   segundaVia(boletoId: string): Promise<SegundaVia>;
-  temAcordoEmAndamento(associadoId: string): Promise<boolean>;
   novoId(): string;
 }
 
@@ -116,7 +115,7 @@ async function simular(ctx: Contexto, s: Extract<Situacao, { identidade: 'confir
     return { falas: [{ texto: `Você tem mensalidade com mais de ${DIAS_DESLIGAMENTO} dias de atraso. Nesse caso o acordo precisa ser feito com um atendente, porque envolve a situação do seu cadastro.` }],
       passar: { motivo: 'pediu_atendente', resumo: `Quer parcelar, mas tem débito com mais de ${DIAS_DESLIGAMENTO} dias (art. 15). Avaliar situação cadastral antes do acordo.` } };
   }
-  if (await ctx.temAcordoEmAndamento(s.associadoId)) {
+  if (s.acordoAtivo) {
     return { falas: [{ texto: 'Você já tem um acordo em andamento, e a política permite só um por vez. Se precisar rever esse acordo, escreva "atendente".' }] };
   }
   const vs = await valores(ctx, atrasados);

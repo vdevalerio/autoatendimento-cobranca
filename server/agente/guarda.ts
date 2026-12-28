@@ -26,7 +26,7 @@ export function conferir(texto: string, textosDoSistema: string[]): string[] {
   }
   if (/https?:\/\/|www\./i.test(texto)) problemas.push('link');
   if (/\d[\d .-]{9,}\d/.test(texto.replace(/\d{2}\/\d{2}\/\d{4}/g, ''))) problemas.push('número longo (telefone, linha digitável ou documento)');
-  if (/situacao>|solicitar_identificacao|enviar_segunda_via|consultar_(debitos|pagamentos)|simular_parcelamento|transferir_para_atendente/i.test(texto)) problemas.push('detalhe interno');
+  if (/situacao>|<cartao|solicitar_identificacao|enviar_segunda_via|consultar_(debitos|pagamentos)|simular_parcelamento|transferir_para_atendente/i.test(texto)) problemas.push('detalhe interno');
   for (const frase of texto.split(/(?<=[.!?\n])\s+/)) {
     if (NEGACAO.test(frase) || frase.trim().endsWith('?')) continue;
     for (const [nome, re] of PROMESSAS) if (re.test(frase)) problemas.push(`promessa de ${nome}`);

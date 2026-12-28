@@ -8,7 +8,7 @@ export interface BoletoVisto extends Boleto { ref: string; veiculo: string; dias
 /** Tudo que o agente sabe do associado neste turno. Sem identidade confirmada não há de onde tirar dado pessoal. */
 export type Situacao =
   | { identidade: 'nenhuma' | 'aguardando_codigo'; hoje: string }
-  | { identidade: 'confirmada'; hoje: string; associadoId: string; nome: string; boletos: BoletoVisto[] | null; propostaAberta: boolean };
+  | { identidade: 'confirmada'; hoje: string; associadoId: string; nome: string; boletos: BoletoVisto[] | null; propostaAberta: boolean; acordoAtivo: boolean };
 
 export function verBoletos(boletos: Boleto[], veiculos: { placa: string; modelo: string }[], hoje: string): BoletoVisto[] {
   return boletos.map((b, i) => {
@@ -18,12 +18,12 @@ export function verBoletos(boletos: Boleto[], veiculos: { placa: string; modelo:
 }
 
 export async function carregarSituacao(consulta: ConsultaErp, c: {
-  associadoId: string | null; nome: string | null; veiculos: { placa: string; modelo: string }[]; aguardandoCodigo: boolean; propostaAberta: boolean;
+  associadoId: string | null; nome: string | null; veiculos: { placa: string; modelo: string }[]; aguardandoCodigo: boolean; propostaAberta: boolean; acordoAtivo: boolean;
 }): Promise<Situacao> {
   const hoje = hojeBrasilia();
   if (!c.associadoId) return { identidade: c.aguardandoCodigo ? 'aguardando_codigo' : 'nenhuma', hoje };
   const boletos = await consulta.boletos(c.associadoId).then((bs) => verBoletos(bs, c.veiculos, hoje), () => null);
-  return { identidade: 'confirmada', hoje, associadoId: c.associadoId, nome: (c.nome ?? '').split(' ')[0]!, boletos, propostaAberta: c.propostaAberta };
+  return { identidade: 'confirmada', hoje, associadoId: c.associadoId, nome: (c.nome ?? '').split(' ')[0]!, boletos, propostaAberta: c.propostaAberta, acordoAtivo: c.acordoAtivo };
 }
 
 /** Vai no fim da conversa, fora do prompt fixo, para não quebrar o cache de prompt. Só o mínimo: primeiro nome e boletos. */
@@ -43,6 +43,7 @@ export function descrever(s: Situacao): string {
           `${formatar(b.valorOriginal)} sem encargos, ${b.diasAtraso > 0 ? `${b.diasAtraso} dias de atraso` : 'em dia'}`);
       }
     }
+    if (s.acordoAtivo) l.push('Já existe um acordo em andamento registrado por este chat.');
     if (s.propostaAberta) l.push('Há uma proposta de parcelamento na tela esperando o associado confirmar.');
   }
   return l.join('\n');

@@ -1,0 +1,37 @@
+import { abrirBanco, migrar } from './banco.ts';
+import { config } from './config.ts';
+import { Processador } from './conversa/processador.ts';
+import { ClienteErp } from './erp/cliente.ts';
+import { ConsultaErp } from './erp/consulta.ts';
+import { criarApp } from './http/app.ts';
+import { fabricaDeModelo } from './ia/config.ts';
+import { log } from './log.ts';
+
+const banco = abrirBanco(config.bancoUrl);
+banco.on('error', (e) => log.erro('banco', { erro: e }));
+await migrar(banco);
+
+let erpUrl = config.erpUrl;
+if (!erpUrl) {
+  const { criarSimulador } = await import('../simulador/servidor.ts');
+  erpUrl = await criarSimulador().app.listen({ port: 0, host: '127.0.0.1' });
+  log.info('simulador_erp', { url: erpUrl });
+}
+const servicos = { banco, consulta: new ConsultaErp(new ClienteErp(erpUrl)), modelo: fabricaDeModelo(banco) };
+const processador = new Processador(servicos);
+const app = await criarApp(servicos);
+await app.listen({ port: config.porta, host: config.host });
+processador.iniciar();
+console.log(`\n  Associado   http://localhost:${config.porta}\n  Atendente   http://localhost:${config.porta}/atendente\n  Admin (IA)  http://localhost:${config.porta}/admin${config.demo ? `\n  SMS (demo)  http://localhost:${config.porta}/sms` : ''}\n`);
+
+let saindo = false;
+for (const sinal of ['SIGINT', 'SIGTERM'] as const) {
+  process.on(sinal, async () => {
+    if (saindo) return;
+    saindo = true;
+    await app.close();
+    await processador.parar(); // termina os turnos em andamento
+    await banco.end();
+    process.exit(0);
+  });
+}
