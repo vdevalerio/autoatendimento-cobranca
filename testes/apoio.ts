@@ -1,0 +1,71 @@
+import { randomUUID } from 'node:crypto';
+import type { FastifyInstance } from 'fastify';
+import { abrirBanco, migrar } from '../server/banco.ts';
+import { config } from '../server/config.ts';
+import { Processador } from '../server/conversa/processador.ts';
+import type { Servicos } from '../server/conversa/conversa.ts';
+import { ClienteErp } from '../server/erp/cliente.ts';
+import { ConsultaErp } from '../server/erp/consulta.ts';
+import { criarApp } from '../server/http/app.ts';
+import type { ModeloIa, PedidoIa, RespostaIa } from '../server/ia/tipos.ts';
+import { silenciarLog } from '../server/log.ts';
+import { criarSimulador, type Comportamento } from '../simulador/servidor.ts';
+
+export const USO = { entrada: 1000, saida: 50, cacheLido: 0, cacheEscrito: 0 };
+type Roteiro = (p: PedidoIa) => Partial<RespostaIa> | Promise<Partial<RespostaIa>>;
+
+/** Servidor completo com Postgres de verdade (esquema próprio), simulador do ERP rápido e LLM roteirizado. */
+export async function subir(erp: Partial<Comportamento> = {}) {
+  silenciarLog();
+  Object.assign(config, { esperaRajadaMs: 150, esperaSaudacaoMs: 300, demo: true });
+  const esquema = `teste_${randomUUID().slice(0, 8)}`;
+  const banco = abrirBanco(config.bancoUrl, esquema);
+  await migrar(banco, esquema);
+  const sim = criarSimulador({ latenciaMs: 5, latenciaValorMs: 5, falhaPct: 0, picoPct: 0, ...erp });
+  const url = await sim.app.listen({ port: 0, host: '127.0.0.1' });
+  const pedidos: PedidoIa[] = [];
+  const ia = { roteiro: (() => ({ texto: 'Certo.' })) as Roteiro };
+  const modelo: ModeloIa = { id: 'falso', precos: { entrada: 1, saida: 1 },
+    gerar: async (p) => { pedidos.push(structuredClone(p)); return { texto: '', chamadas: [], uso: USO, ...(await ia.roteiro(p)) }; } };
+  const servicos: Servicos = { banco, consulta: new ConsultaErp(new ClienteErp(url)), modelo: async () => modelo };
+  const processador = new Processador(servicos);
+  const app = await criarApp(servicos);
+  processador.iniciar();
+  return { app, banco, sim, ia, pedidos, servicos, processador,
+    async derrubar() {
+      await processador.parar(); await app.close(); await sim.app.close();
+      await banco.query(`DROP SCHEMA ${esquema} CASCADE`); await banco.end();
+    } };
+}
+
+export async function ate<T>(f: () => Promise<T | undefined | null | false>, ms = 5000): Promise<T> {
+  const fim = Date.now() + ms;
+  for (;;) {
+    const v = await f();
+    if (v) return v;
+    if (Date.now() > fim) throw new Error('tempo esgotado esperando a condição');
+    await new Promise((r) => setTimeout(r, 25));
+  }
+}
+
+export class Cliente {
+  cookie = '';
+  constructor(private app: FastifyInstance, private banco: Servicos['banco']) {}
+  get id() { return decodeURIComponent(this.cookie).split('=')[1]!.split('.')[0]!; }
+  async abrir() {
+    const r = await this.app.inject({ method: 'POST', url: '/api/conversas' });
+    this.cookie = String(r.headers['set-cookie']).split(';')[0]!;
+    return this;
+  }
+  mandar(texto: string, id = randomUUID(), anexo?: { tipo: string; base64: string }) {
+    return this.app.inject({ method: 'POST', url: '/api/conversa/mensagens', headers: { cookie: this.cookie }, payload: { id, texto, anexo } });
+  }
+  async ver() { return (await this.app.inject({ url: '/api/conversa', headers: { cookie: this.cookie } })).json(); }
+  async falas(): Promise<string[]> { return (await this.ver()).mensagens.filter((m: { autor: string }) => m.autor !== 'associado').map((m: { texto: string }) => m.texto); }
+  esperar(re: RegExp, ms?: number) { return ate(async () => (await this.falas()).find((t) => re.test(t)), ms); }
+  async codigo() {
+    const t = await ate(async () => (await this.banco.query('SELECT texto FROM sms_simulados WHERE conversa_id=$1 ORDER BY id DESC LIMIT 1', [this.id])).rows[0]?.texto as string);
+    return /\d{6}/.exec(t)![0];
+  }
+  async identificar(cpf: string) { await this.mandar(cpf); await this.mandar(await this.codigo()); await this.esperar(/Identidade confirmada/); }
+}
