@@ -1,6 +1,6 @@
 /**
  * npm run eval [-- --casos=a,b] [--vezes=3] [--paralelo=4] [--sem-ia]
- * Roda cada caso contra o sistema inteiro (HTTP, fila, Postgres, ERP simulado a 3 s) com a IA cadastrada em /admin.
+ * Roda cada caso contra o sistema inteiro (HTTP, fila, Postgres, ERP simulado a 3 s) com a IA cadastrada no painel.
  */
 import { randomUUID } from 'node:crypto';
 import { mkdirSync, writeFileSync } from 'node:fs';
@@ -32,7 +32,7 @@ const principal = abrirBanco(config.bancoUrl);
 await migrar(principal);
 const cfg = semIa ? null : await lerConfigPublica(principal);
 if (!cfg && !semIa) {
-  console.error('Nenhuma IA configurada. Rode "npm start", cadastre em http://localhost:4200/admin e tente de novo.\n(Ou use "npm run eval -- --sem-ia" para medir o modo reserva.)');
+  console.error('Nenhuma IA configurada. Rode "npm start", cadastre em http://localhost:4200/painel/ia e tente de novo.\n(Ou use "npm run eval -- --sem-ia" para medir o modo reserva.)');
   process.exit(1);
 }
 const modelo: () => Promise<ModeloIa | null> = semIa ? async () => null : fabricaDeModelo(principal);

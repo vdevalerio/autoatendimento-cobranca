@@ -33,11 +33,12 @@ tipos: $(DEPS) ## Confere os tipos do TypeScript
 
 checar: tipos testar ## Tipos e testes, para rodar antes do commit
 
-avaliar: $(DEPS) .env banco ## Roda os evals com a IA salva em /admin
+avaliar: $(DEPS) .env banco ## Roda os evals com a IA salva no painel
 	@npm run eval -- $(OPCOES_EVAL)
 
-senhas: .env ## Mostra as senhas do admin e do atendente
-	@grep -E '^(ADMIN|ATENDENTE)_SENHA=' .env
+senhas: .env ## Mostra os acessos iniciais da equipe
+	@sed -nE -e 's/^ADMIN_SENHA=/admin@associacao.local      /p' -e 's/^ATENDENTE_SENHA=/atendente@associacao.local  /p' .env
+	@echo '(senhas iniciais; quem já trocou no painel usa a nova)'
 
 banco: ## Sobe só o Postgres
 	@docker compose up -d --wait

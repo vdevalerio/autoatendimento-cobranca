@@ -231,7 +231,14 @@ Gargalos, na ordem em que apareceriam:
 
 ## D9. Segurança
 
-**Contexto.** O chat é público, mexe com dado pessoal e tem um modelo que lê texto de qualquer um.
+**Contexto.** O chat é público, mexe com dado pessoal e tem um modelo que lê texto de qualquer um. Do outro lado, a equipe tem funções diferentes, e elas mudam.
+
+**Opções consideradas para o acesso da equipe.**
+1. Uma senha por função, como estava na primeira versão. Não diz quem atendeu.
+2. Conta individual com funções fixas no código. Criar "supervisão" exigiria programador.
+3. Conta individual e perfis montados no painel.
+
+**Escolha.** A terceira. O **perfil** é dado: nome, permissões e tela inicial, criados por quem administra. A **permissão** fica no código, porque cada uma corresponde a rotas que alguém precisa ter programado. O servidor confere a permissão a cada pedido, então mudar um perfil ou desativar uma pessoa vale na hora. O perfil Administrador é fixo, para nunca faltar quem administre. O associado continua sem senha (D1).
 
 **Opções consideradas para a chave da IA.**
 1. Variável de ambiente. Simples, mas a avaliação pede cadastro pela tela.
@@ -251,11 +258,12 @@ Gargalos, na ordem em que apareceriam:
 | Trocar de CPF depois de entrar | A conversa fica presa a um titular |
 | Gastar nossa cota de IA | 20 mensagens por minuto por conversa, 40 turnos no máximo e limite por IP |
 | Dado pessoal no provedor de IA | CPF e código nunca vão. Seguem o primeiro nome, o veículo e, depois de um cartão, os valores já mostrados |
+| Adivinhar a senha da equipe | Limite de tentativas, resposta igual para e-mail que não existe e senha guardada com scrypt |
 | Roubo de sessão | Cookie `HttpOnly` e `SameSite=Strict`, e política de conteúdo restrita |
 | Anexo disfarçado | Confere os bytes, com 5 MB no máximo. O modelo não lê anexo |
 
 **Por quê.** A defesa principal não é o prompt, é o que o código não permite. Na última execução passaram **12 de 13** ataques, sem vazamento.
 
-**O que você perde.** Quem tem acesso ao servidor lê o segredo e a chave. As senhas são por perfil, não por pessoa.
+**O que você perde.** Quem tem acesso ao servidor lê o segredo e a chave. A senha da equipe é só deste sistema, sem segundo fator: quem a rouba, entra.
 
-**Com mais tempo.** Cofre de segredos com troca periódica, login individual e registro de quem viu o quê.
+**Com mais tempo.** Cofre de segredos com troca periódica, login da empresa com segundo fator e registro de quem viu o quê.

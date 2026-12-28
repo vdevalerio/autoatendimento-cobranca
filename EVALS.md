@@ -1,6 +1,6 @@
 # Avaliação do agente
 
-`make avaliar` (ou `npm run eval`) usa o provedor, o modelo e a chave salvos em `/admin`. Tabela caso a caso: [evals/resultados/ultima.md](evals/resultados/ultima.md). Conversas completas: `evals/resultados/ultima.json`.
+`make avaliar` (ou `npm run eval`) usa o provedor, o modelo e a chave salvos no painel, em Inteligência artificial. Tabela caso a caso: [evals/resultados/ultima.md](evals/resultados/ultima.md). Conversas completas: `evals/resultados/ultima.json`.
 
 ## Resultado da última execução
 

@@ -8,7 +8,7 @@ A IA leu o enunciado, propôs o desenho, escreveu código, testes e documentos. 
 
 ## Onde a IA errou
 
-Estes erros foram achados durante a própria sessão, por testes, evals e capturas de tela que a IA rodou.
+Os erros 1 a 8 e o 10 foram achados por testes, evals e capturas de tela que a IA rodou. O 9 foi apontado pelo autor.
 
 1. **`\b` não funciona com letra acentuada em JavaScript.** A guarda do texto tinha regras como `/\b(está|até|só)\b/`, que nunca casavam no fim da palavra. Negações como "só" e promessas como "está" passavam sem ser vistas. *Percebido por:* um teste unitário com frases reais falhou. *Correção:* `(?!\p{L})` com a flag `u`.
 
@@ -25,3 +25,11 @@ Estes erros foram achados durante a própria sessão, por testes, evals e captur
 7. **Data e cobertura inventadas.** Uma pessoa sem débito recebeu uma data de próxima cobrança que não existe em lugar nenhum, e outra ouviu que a cobertura "foi suspensa". *Percebido por:* leitura das conversas dos evals. *Correção:* a guarda passou a conferir datas e afirmações sobre cobertura.
 
 8. **Correção que apagava informação.** Ao garantir por código a passagem para humano, o motivo genérico substituía o específico escolhido pelo modelo, e o atendente perdia a nota interna. *Percebido por:* um teste de integração que já existia. *Correção:* o motivo do modelo é mantido.
+
+9. **Interface entregue como suficiente, e não era.** A primeira versão tinha uma senha por função, telas soltas e pouco cuidado visual. A IA tratou isso como corte aceitável. *Percebido por:* o autor, que pediu:
+
+   > a interface está um verdadeiro lixo, muito simplista, não tem login/autenticação, separação de área do associado vs atendente clara, quero que o painel peça o login, e direcione para o respectivo painel baseado na role, roles não serão hardcoded, mas dinâmicas
+
+   *Correção:* conta individual, perfis criados no painel, entradas separadas e interface refeita.
+
+10. **Quem só se identificava caía na fila humana.** Na nova tela de entrada, a pessoa informa CPF e código antes de perguntar qualquer coisa. O sistema tentava responder a um pedido que não existia e, no modo reserva, passava para um atendente. Os testes não pegavam, porque não paravam nesse ponto. *Percebido por:* um roteiro no navegador que segue o caminho inteiro. *Correção:* sem pedido, o assistente pergunta o que a pessoa precisa, e há um teste para isso.
