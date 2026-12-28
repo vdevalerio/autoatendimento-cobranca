@@ -4,6 +4,7 @@ import type { PropsTela } from './casca.tsx';
 
 interface Atual { provedor: 'anthropic' | 'openai'; urlBase: string | null; modelo: string; chaveFinal: string; precoEntrada: number; precoSaida: number; atualizadaEm: string }
 type Precos = Record<string, { entrada: number; saida: number }>;
+interface Etapas { regras: boolean; localAtivo: boolean; localUrl: string; localModelo: string }
 const VAZIO = { provedor: 'anthropic' as 'anthropic' | 'openai', urlBase: '', modelo: 'claude-haiku-5-5', chave: '', precoEntrada: '0.1', precoSaida: '0.5' };
 
 export function Ia({ aoErro }: PropsTela) {
@@ -13,16 +14,17 @@ export function Ia({ aoErro }: PropsTela) {
   const [f, setF] = useState(VAZIO);
   const [resultado, setResultado] = useState<{ ok: boolean; texto: string } | null>(null);
   const [ocupado, setOcupado] = useState('');
+  const [etapas, setEtapas] = useState<Etapas | null>(null);
 
   const carregar = useCallback(async () => {
     try {
-      const r = await api<{ atual: Atual | null; precos: Precos }>('/api/admin/ia');
-      setAtual(r.atual); setPrecos(r.precos); setPronto(true);
+      const r = await api<{ atual: Atual | null; precos: Precos; etapas: Etapas }>('/api/admin/ia');
+      setAtual(r.atual); setPrecos(r.precos); setEtapas(r.etapas); setPronto(true);
       if (r.atual) setF({ provedor: r.atual.provedor, urlBase: r.atual.urlBase ?? '', modelo: r.atual.modelo, chave: '', precoEntrada: String(r.atual.precoEntrada), precoSaida: String(r.atual.precoSaida) });
     } catch (e) { setResultado({ ok: false, texto: aoErro(e) }); }
   }, [aoErro]);
   useEffect(() => { document.title = 'Inteligência artificial'; void carregar(); }, [carregar]);
-  if (!pronto) return <main className="pagina"><p role="status">{resultado?.texto ?? 'Abrindo…'}</p></main>;
+  if (!pronto || !etapas) return <main className="pagina"><p role="status">{resultado?.texto ?? 'Abrindo…'}</p></main>;
 
   const mudar = (campo: keyof typeof VAZIO, valor: string) => setF((a) => {
     const n = { ...a, [campo]: valor };
@@ -46,8 +48,10 @@ export function Ia({ aoErro }: PropsTela) {
   };
   return (
     <main className="pagina">
-      <header className="cabecalho"><div><h1>Inteligência artificial</h1><p>{atual ? `Em uso: ${atual.modelo}, desde ${new Date(atual.atualizadaEm).toLocaleDateString('pt-BR')}.` : 'O assistente ainda não tem um modelo.'}</p></div></header>
-      {!atual && <p className="faixa">Nenhuma IA configurada. Até lá, o chat atende no modo reserva: resolve pedidos simples por palavra-chave e passa o resto para atendentes.</p>}
+      <header className="cabecalho"><div><h1>Inteligência artificial</h1><p>Cada pedido começa pela etapa mais barata e só sobe quando ela não resolve.</p></div></header>
+      <EtapasDoAtendimento salvas={etapas} aoSalvar={setEtapas} api={atual?.modelo ?? null} aoErro={aoErro} />
+      <h2 className="titulo-secao" id="api">Modelo por API</h2>
+      <p className="menor">{atual ? `Em uso: ${atual.modelo}, desde ${new Date(atual.atualizadaEm).toLocaleDateString('pt-BR')}.` : 'Nenhum configurado. Sem ele, o que as etapas anteriores não resolverem é decidido por palavras-chave ou vai para um atendente.'}</p>
       <form className="bloco" onSubmit={(e) => { e.preventDefault(); void salvar(); }}>
         <fieldset className="escolhas"><legend>Provedor</legend>
           {([['anthropic', 'Anthropic'], ['openai', 'OpenAI ou compatível']] as const).map(([v, r]) => <label key={v} className="escolha"><input type="radio" name="provedor" checked={f.provedor === v} onChange={() => mudar('provedor', v)} />{r}</label>)}
@@ -64,5 +68,41 @@ export function Ia({ aoErro }: PropsTela) {
         <div className="linha-acoes"><button className="botao" disabled={!!ocupado}>{ocupado === 'salvar' ? 'Salvando…' : 'Salvar'}</button><button type="button" className="botao fantasma" disabled={!!ocupado} onClick={testar}>{ocupado === 'testar' ? 'Testando…' : 'Testar conexão'}</button></div>
       </form>
     </main>
+  );
+}
+
+function EtapasDoAtendimento({ salvas, aoSalvar, api: modeloApi, aoErro }: { salvas: Etapas; aoSalvar: (e: Etapas) => void; api: string | null; aoErro: PropsTela['aoErro'] }) {
+  const [e, setE] = useState(salvas);
+  const [ocupado, setOcupado] = useState('');
+  const [aviso, setAviso] = useState<{ ok: boolean; texto: string } | null>(null);
+  const mudar = (n: Partial<Etapas>) => { setE({ ...e, ...n }); setAviso(null); };
+  const agir = async (qual: 'salvar' | 'testar') => {
+    setOcupado(qual); setAviso(null);
+    try {
+      if (qual === 'testar') { const r = await api<{ ok: boolean; mensagem: string }>('/api/admin/etapas/testar', { corpo: e, limiteMs: 130_000 }); setAviso({ ok: r.ok, texto: r.mensagem }); }
+      else { const r = await api<{ etapas: Etapas }>('/api/admin/etapas', { metodo: 'PUT', corpo: e }); aoSalvar(r.etapas); setE(r.etapas); setAviso({ ok: true, texto: 'Salvo. As próximas mensagens já passam por estas etapas.' }); }
+    } catch (x) { setAviso({ ok: false, texto: aoErro(x) }); }
+    setOcupado('');
+  };
+  return (
+    <form className="bloco" onSubmit={(x) => { x.preventDefault(); void agir('salvar'); }}>
+      <h2>Etapas do atendimento</h2>
+      <ol className="etapas">
+        <li className={e.regras ? '' : 'desligada'}>
+          <label className="chave"><input type="checkbox" role="switch" checked={e.regras} onChange={(x) => mudar({ regras: x.target.checked })} /><span>Regras fixas<span className="menor">Respondem na hora e sem custo quando entendem todas as palavras do pedido.</span></span></label>
+        </li>
+        <li className={e.localAtivo ? '' : 'desligada'}>
+          <label className="chave"><input type="checkbox" role="switch" checked={e.localAtivo} onChange={(x) => mudar({ localAtivo: x.target.checked })} /><span>Modelo local<span className="menor">Roda no seu servidor, sem custo por uso. {modeloApi ? 'Só vale quando a ação escolhida combina com o pedido.' : 'Sem modelo por API, ele dá a última palavra antes do atendente.'}</span></span></label>
+          {e.localAtivo && <><div className="dupla">
+            <label className="campo">Endereço<input required value={e.localUrl} onChange={(x) => mudar({ localUrl: x.target.value })} /></label>
+            <label className="campo">Nome do modelo<input required value={e.localModelo} onChange={(x) => mudar({ localModelo: x.target.value })} /></label>
+          </div><button type="button" className="botao fantasma" disabled={!!ocupado} onClick={() => void agir('testar')}>{ocupado === 'testar' ? 'Testando, pode levar um minuto…' : 'Testar modelo local'}</button></>}
+        </li>
+        <li className={modeloApi ? '' : 'desligada'}><div><strong>Modelo por API</strong><span className="menor">{modeloApi ? `${modeloApi}. Cobrado por uso, só para o que sobrou.` : <>Falta configurar. <a href="#api">Preencher abaixo</a></>}</span></div></li>
+        <li><div><strong>Atendente</strong><span className="menor">Recebe a conversa com um resumo quando nenhuma etapa resolve, ou na hora em casos como batida e roubo.</span></div></li>
+      </ol>
+      {aviso && <p className={`faixa ${aviso.ok ? 'certo' : 'alerta'}`} role={aviso.ok ? 'status' : 'alert'}>{aviso.texto}</p>}
+      <div className="linha-acoes"><button className="botao" disabled={!!ocupado}>{ocupado === 'salvar' ? 'Salvando…' : 'Salvar etapas'}</button></div>
+    </form>
   );
 }

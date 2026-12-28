@@ -77,15 +77,15 @@ export class Processador {
 
     let t: Turno;
     try {
-      const [aguardando, proposta, acordo, turnos, modelo] = await Promise.all([
+      const [aguardando, proposta, acordo, turnos, etapas] = await Promise.all([
         codigoAtivo(banco, c.id), propostaAberta(banco, c.id), c.associado_id ? temAcordoAtivo(banco, c.associado_id) : false,
-        banco.query('SELECT count(*)::int AS n FROM turnos WHERE conversa_id=$1', [c.id]), this.s.modelo()]);
+        banco.query('SELECT count(*)::int AS n FROM turnos WHERE conversa_id=$1', [c.id]), this.s.etapas()]);
       if (turnos.rows[0].n >= MAX_TURNOS) {
-        t = { ...VAZIO, falas: [{ texto: 'Já conversamos bastante e ainda não resolvi. Uma pessoa vai continuar daqui.' }], passar: { motivo: 'reclamacao', resumo: 'Conversa longa sem solução com o assistente.' } };
+        t = { ...VAZIO, etapa: 'regras', falas: [{ texto: 'Já conversamos bastante e ainda não resolvi. Uma pessoa vai continuar daqui.' }], passar: { motivo: 'reclamacao', resumo: 'Conversa longa sem solução com o assistente.' } };
       } else {
         const situacao = await carregarSituacao(consulta, { associadoId: c.associado_id, nome: c.associado_nome, veiculos: c.veiculos,
           aguardandoCodigo: aguardando, propostaAberta: !!proposta, acordoAtivo: acordo });
-        t = await rodarTurno({ historico: linhas as Historico[], situacao, modelo, consulta, segundaVia: segundaViaDoDia(this.s) });
+        t = await rodarTurno({ historico: linhas as Historico[], situacao, etapas, consulta, segundaVia: segundaViaDoDia(this.s) });
       }
     } catch (e) {
       log.erro('turno_falhou', { conversa: c.id, erro: e });
@@ -102,9 +102,9 @@ export class Processador {
       const minha = atual.trava === c.trava && atual.status === 'bot';
       const novas = !!(await b.query('SELECT 1 FROM mensagens WHERE conversa_id=$1 AND id>$2 AND pendente LIMIT 1', [c.id, ate])).rowCount;
       const descartar = !minha || (novas && atual.descartes < MAX_DESCARTES);
-      await b.query(`INSERT INTO turnos (conversa_id, modelo, tokens_entrada, tokens_saida, tokens_cache, custo_usd, ia_ms, espera_ms, ferramentas, guarda, erro, descartado)
-        VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)`, [c.id, t.modelo, t.uso.entrada + t.uso.cacheLido + t.uso.cacheEscrito, t.uso.saida, t.uso.cacheLido, t.custoUsd,
-        t.iaMs, descartar ? null : Date.now() - desde, JSON.stringify(t.ferramentas), t.guarda, t.erro ?? null, descartar]);
+      await b.query(`INSERT INTO turnos (conversa_id, modelo, tokens_entrada, tokens_saida, tokens_cache, custo_usd, ia_ms, espera_ms, ferramentas, guarda, erro, descartado, etapa, tentativas)
+        VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14)`, [c.id, t.modelo, t.uso.entrada + t.uso.cacheLido + t.uso.cacheEscrito, t.uso.saida, t.uso.cacheLido, t.custoUsd,
+        t.iaMs, descartar ? null : Date.now() - desde, JSON.stringify(t.ferramentas), t.guarda, t.erro ?? null, descartar, t.etapa, JSON.stringify(t.tentativas)]);
       if (!minha) { await b.query('UPDATE conversas SET trava=NULL WHERE id=$1 AND trava=$2', [c.id, c.trava]); return; }
       if (descartar) { await b.query('UPDATE conversas SET trava=NULL, descartes=descartes+1 WHERE id=$1', [c.id]); return; }
 
@@ -124,4 +124,4 @@ export class Processador {
     }
   }
 }
-const VAZIO: Turno = { falas: [], modelo: 'sem-ia', uso: { entrada: 0, saida: 0, cacheLido: 0, cacheEscrito: 0 }, custoUsd: 0, iaMs: 0, ferramentas: [], guarda: [] };
+const VAZIO: Turno = { etapa: 'reserva', tentativas: [], falas: [], modelo: 'sem-ia', uso: { entrada: 0, saida: 0, cacheLido: 0, cacheEscrito: 0 }, custoUsd: 0, iaMs: 0, ferramentas: [], guarda: [] };

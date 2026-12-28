@@ -193,7 +193,8 @@ Os originais ficam em `conhecimento/originais` para conferência.
 | ERP lento | Aviso aos 6 segundos. Limite de 10,5 segundos por chamada |
 | ERP falha uma vez | Consultas têm 3 tentativas. Acordo, nenhuma repetição |
 | ERP caído | Depois de 6 falhas, para de chamar por 10 segundos. O assistente diz que não consegue consultar e nunca estima valor |
-| IA fora do ar | Modo reserva por palavras-chave |
+| Modelo local lento ou fora do ar | A etapa é pulada e o pedido vai para a API. O sistema testa o modelo de tempos em tempos e volta a usá-lo sozinho |
+| API fora do ar | Vale a resposta do modelo local, se passou na guarda. Sem ela, palavras-chave ou atendente |
 | Servidor reinicia no meio | A trava expira em 90 segundos e outra instância assume |
 
 **Escala (cálculo, sem teste de carga).** 30% de 4 mil dá 1.200 conversas por dia. Em 10 horas são 120 por hora, e 600 no pico de 5 vezes. Com 5 turnos cada, dá menos de 1 turno por segundo. A 7 segundos por turno, são cerca de 6 ao mesmo tempo, e cada instância aguenta 40. Os 120 mil associados ficam no ERP: aqui só há conversas.

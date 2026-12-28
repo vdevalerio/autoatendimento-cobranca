@@ -2,11 +2,11 @@ import { randomBytes, randomUUID } from 'node:crypto';
 import { transacao, type Banco, type Executor } from '../banco.ts';
 import { type Cartao, paraCanal } from '../agente/cartoes.ts';
 import type { ConsultaErp } from '../erp/consulta.ts';
-import type { ModeloIa } from '../ia/tipos.ts';
+import type { Etapas } from '../ia/config.ts';
 import { canalPorId, dividir } from '../canais/registro.ts';
 import { hmac, iguais } from '../segredos.ts';
 
-export interface Servicos { banco: Banco; consulta: ConsultaErp; modelo: () => Promise<ModeloIa | null> }
+export interface Servicos { banco: Banco; consulta: ConsultaErp; etapas: () => Promise<Etapas> }
 
 export type Status = 'bot' | 'fila' | 'humano' | 'encerrada';
 export interface Conversa {

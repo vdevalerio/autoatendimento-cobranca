@@ -9,6 +9,7 @@ import type { Servicos } from '../server/conversa/conversa.ts';
 import { ClienteErp } from '../server/erp/cliente.ts';
 import { ConsultaErp } from '../server/erp/consulta.ts';
 import { criarApp } from '../server/http/app.ts';
+import type { Etapas } from '../server/ia/config.ts';
 import type { ModeloIa, PedidoIa, RespostaIa } from '../server/ia/tipos.ts';
 import { silenciarLog } from '../server/log.ts';
 import { criarSimulador, type Comportamento } from '../simulador/servidor.ts';
@@ -30,12 +31,14 @@ export async function subir(erp: Partial<Comportamento> = {}) {
   const ia = { roteiro: (() => ({ texto: 'Certo.' })) as Roteiro };
   const modelo: ModeloIa = { id: 'falso', precos: { entrada: 1, saida: 1 },
     gerar: async (p) => { pedidos.push(structuredClone(p)); return { texto: '', chamadas: [], uso: USO, ...(await ia.roteiro(p)) }; } };
-  const servicos: Servicos = { banco, consulta: new ConsultaErp(new ClienteErp(url)), modelo: async () => modelo };
+  // Só a API por padrão: cada teste liga a etapa que quer ver.
+  const etapas: Etapas = { regras: false, local: null, api: modelo };
+  const servicos: Servicos = { banco, consulta: new ConsultaErp(new ClienteErp(url)), etapas: async () => etapas };
   const processador = new Processador(servicos);
   const entregador = new Entregador(banco, 20);
   const app = await criarApp(servicos);
   processador.iniciar(); entregador.iniciar();
-  return { app, banco, sim, ia, pedidos, servicos, processador,
+  return { app, banco, sim, ia, etapas, modelo, pedidos, servicos, processador,
     async derrubar() {
       await processador.parar(); await entregador.parar(); await app.close(); await sim.app.close();
       await banco.query(`DROP SCHEMA ${esquema} CASCADE`); await banco.end();

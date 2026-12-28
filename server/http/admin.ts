@@ -2,7 +2,8 @@ import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import { config } from '../config.ts';
 import type { Servicos } from '../conversa/conversa.ts';
-import { ErroConfig, lerConfigPublica, modeloParaTeste, PRECOS, salvarConfig } from '../ia/config.ts';
+import { ErroConfig, lerConfigPublica, lerEtapas, modeloParaTeste, PRECOS, salvarConfig, salvarEtapas, validarUrlLocal } from '../ia/config.ts';
+import { LIMITE_LOCAL_MS, modeloLocal } from '../ia/local.ts';
 import { custoUsd } from '../ia/tipos.ts';
 import { limpar, log } from '../log.ts';
 import { exigir } from './sessao.ts';
@@ -12,6 +13,8 @@ const Config = z.object({
   modelo: z.string().trim().min(1).max(120), chave: z.string().trim().max(500).optional().transform((c) => c || undefined),
   precoEntrada: z.number().min(0).max(1000), precoSaida: z.number().min(0).max(1000),
 });
+
+const EtapasEntrada = z.object({ regras: z.boolean(), localAtivo: z.boolean(), localUrl: z.string().trim().min(1).max(300), localModelo: z.string().trim().min(1).max(120) });
 
 /** O erro do provedor pode repetir parte da chave: traduzimos os casos comuns e limpamos o resto. */
 function explicar(e: unknown, chave?: string): string {
@@ -27,7 +30,7 @@ function explicar(e: unknown, chave?: string): string {
 
 export function rotasAdmin(app: FastifyInstance, s: Servicos): void {
   const b = s.banco;
-  app.get('/api/admin/ia', async (req) => { await exigir(b, req, 'ia.configurar'); return { atual: (await lerConfigPublica(b)) ?? null, precos: PRECOS }; });
+  app.get('/api/admin/ia', async (req) => { await exigir(b, req, 'ia.configurar'); return { atual: (await lerConfigPublica(b)) ?? null, precos: PRECOS, etapas: await lerEtapas(b) }; });
 
   app.put('/api/admin/ia', async (req, r) => {
     const eu = await exigir(b, req, 'ia.configurar');
@@ -35,6 +38,27 @@ export function rotasAdmin(app: FastifyInstance, s: Servicos): void {
     try { await salvarConfig(b, d); } catch (e) { if (e instanceof ErroConfig) return r.code(400).send({ erro: e.message }); throw e; }
     log.info('config_ia_alterada', { por: eu.id, provedor: d.provedor, modelo: d.modelo, trocouChave: !!d.chave });
     return { atual: await lerConfigPublica(b) };
+  });
+
+  app.put('/api/admin/etapas', async (req, r) => {
+    const eu = await exigir(b, req, 'ia.configurar');
+    const d = EtapasEntrada.parse(req.body);
+    try { await salvarEtapas(b, d); } catch (e) { if (e instanceof ErroConfig) return r.code(400).send({ erro: e.message }); throw e; }
+    log.info('etapas_alteradas', { por: eu.id, regras: d.regras, local: d.localAtivo, modelo: d.localModelo });
+    void s.etapas().catch(() => {}); // liga e já carrega o modelo local
+    return { etapas: await lerEtapas(b) };
+  });
+
+  /** Usa o prompt de verdade e mede a segunda resposta: a primeira inclui carregar o modelo do disco. */
+  app.post('/api/admin/etapas/testar', async (req) => {
+    await exigir(b, req, 'ia.configurar');
+    const d = EtapasEntrada.parse(req.body);
+    try { validarUrlLocal(d.localUrl); } catch (e) { return { ok: false, mensagem: explicar(e) }; }
+    const ms = await modeloLocal({ url: d.localUrl, modelo: d.localModelo, unico: false }).aquecer();
+    if (ms === null) return { ok: false, mensagem: 'O modelo local não respondeu. Confira se o servidor está ligado e se o modelo foi baixado.' };
+    const seg = (ms / 1000).toFixed(1).replace('.', ',');
+    return ms <= LIMITE_LOCAL_MS ? { ok: true, mensagem: `Funcionando: respondeu em ${seg} s.` }
+      : { ok: false, mensagem: `Respondeu em ${seg} s, acima do limite de ${LIMITE_LOCAL_MS / 1000} s. Com um modelo por API configurado, esta etapa seria pulada. Use um modelo menor ou uma placa de vídeo.` };
   });
 
   /** Testa o que o assistente usa de verdade: responder em português e chamar uma ferramenta. */
@@ -58,7 +82,7 @@ export function rotasAdmin(app: FastifyInstance, s: Servicos): void {
         count(*) FILTER (WHERE status='encerrada' AND passada_em IS NULL AND EXISTS (SELECT 1 FROM turnos t WHERE t.conversa_id=conversas.id))::int AS resolvidas,
         count(*) FILTER (WHERE passada_em IS NOT NULL)::int AS passadas, count(*) FILTER (WHERE status='fila')::int AS "naFila"
       FROM conversas WHERE criada_em>now()-interval '7 days'`)).rows[0];
-    const t = (await b.query(`SELECT count(*)::int AS turnos, COALESCE(sum(custo_usd),0)::float AS usd, count(*) FILTER (WHERE erro IS NOT NULL)::int AS "semIa",
+    const t = (await b.query(`SELECT count(*)::int AS turnos, COALESCE(sum(custo_usd),0)::float AS usd, count(*) FILTER (WHERE etapa='reserva' OR (etapa IS NULL AND erro IS NOT NULL))::int AS "semIa",
         count(*) FILTER (WHERE cardinality(guarda)>0)::int AS guarda,
         percentile_cont(0.5) WITHIN GROUP (ORDER BY espera_ms)::float AS p50, percentile_cont(0.95) WITHIN GROUP (ORDER BY espera_ms)::float AS p95
       FROM turnos WHERE criado_em>now()-interval '7 days'`)).rows[0];
@@ -67,6 +91,13 @@ export function rotasAdmin(app: FastifyInstance, s: Servicos): void {
       FROM generate_series((now() AT TIME ZONE 'America/Sao_Paulo')::date - 6, (now() AT TIME ZONE 'America/Sao_Paulo')::date, interval '1 day') d
       LEFT JOIN conversas c ON (c.criada_em AT TIME ZONE 'America/Sao_Paulo')::date = d::date GROUP BY d ORDER BY d`)).rows;
     const motivos = (await b.query(`SELECT motivo, count(*)::int AS n FROM conversas WHERE motivo IS NOT NULL AND passada_em>now()-interval '7 days' GROUP BY motivo ORDER BY n DESC, motivo LIMIT 6`)).rows;
-    return { ...c, ...t, porDia, motivos, custoPorResolvida: c.resolvidas ? (t.usd * config.cambio) / c.resolvidas : null, cambio: config.cambio };
+    // Quem deu cada resposta. A economia supõe que, sem as etapas gratuitas, cada pedido custaria a média de uma chamada à API.
+    const etapas = (await b.query(`SELECT etapa, count(*)::int AS n, percentile_cont(0.5) WITHIN GROUP (ORDER BY espera_ms)::float AS p50 FROM turnos
+      WHERE criado_em>now()-interval '7 days' AND NOT descartado AND etapa IS NOT NULL GROUP BY etapa`)).rows;
+    const e = (await b.query(`SELECT avg(custo_usd) FILTER (WHERE custo_usd>0)::float AS media,
+        count(*) FILTER (WHERE NOT descartado AND custo_usd=0 AND etapa IN ('regras','local') AND tentativas<>'[]')::int AS gratis
+      FROM turnos WHERE criado_em>now()-interval '7 days'`)).rows[0];
+    const economia = e.media ? e.media * e.gratis * config.cambio : null;
+    return { ...c, ...t, etapas, economia, porDia, motivos, custoPorResolvida: c.resolvidas ? (t.usd * config.cambio) / c.resolvidas : null, cambio: config.cambio };
   });
 }

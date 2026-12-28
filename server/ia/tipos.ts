@@ -6,7 +6,9 @@ export interface Ferramenta {
 export interface MensagemIa { papel: 'user' | 'assistant'; texto: string }
 export interface Uso { entrada: number; saida: number; cacheLido: number; cacheEscrito: number }
 export interface RespostaIa { texto: string; chamadas: { nome: string; args: unknown }[]; uso: Uso }
-export interface PedidoIa { sistema: string; ferramentas: Ferramenta[]; mensagens: MensagemIa[] }
+export interface PedidoIa { sistema: string; ferramentas: Ferramenta[]; mensagens: MensagemIa[];
+  /** Resposta em JSON neste formato, em vez de ferramentas. Só a etapa do modelo local usa. */
+  esquema?: Record<string, unknown> }
 
 /** Tudo que o agente sabe sobre o LLM. Trocar de provedor é trocar quem implementa isto. */
 export interface ModeloIa {

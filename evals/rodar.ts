@@ -1,5 +1,5 @@
 /**
- * npm run eval [-- --casos=a,b] [--vezes=3] [--paralelo=4] [--sem-ia]
+ * npm run eval [-- --casos=a,b] [--vezes=3] [--paralelo=4] [--etapas=regras,local,api] [--sem-ia]
  * Roda cada caso contra o sistema inteiro (HTTP, fila, Postgres, ERP simulado a 3 s) com a IA cadastrada no painel.
  */
 import { randomUUID } from 'node:crypto';
@@ -11,8 +11,9 @@ import { Processador } from '../server/conversa/processador.ts';
 import { ClienteErp } from '../server/erp/cliente.ts';
 import { ConsultaErp } from '../server/erp/consulta.ts';
 import { criarApp } from '../server/http/app.ts';
-import { fabricaDeModelo, lerConfigPublica } from '../server/ia/config.ts';
-import type { ModeloIa } from '../server/ia/tipos.ts';
+import { type Etapas, fabricaDeEtapas, lerConfigPublica, lerEtapas } from '../server/ia/config.ts';
+import { modeloLocal } from '../server/ia/local.ts';
+import type { Tentativa } from '../server/agente/turno.ts';
 import { limitador } from '../server/erp/limitador.ts';
 import { silenciarLog } from '../server/log.ts';
 import { criarSimulador } from '../simulador/servidor.ts';
@@ -31,18 +32,26 @@ silenciarLog();
 const principal = abrirBanco(config.bancoUrl);
 await migrar(principal);
 const cfg = semIa ? null : await lerConfigPublica(principal);
-if (!cfg && !semIa) {
+const salvas = await lerEtapas(principal);
+// Sem a opção, mede o que está ligado no painel. A opção só desliga etapas; não liga o que não foi configurado.
+const pedidas = semIa ? ['regras'] : arg('etapas')?.split(',') ?? ['regras', 'local', 'api'];
+const comLocal = salvas.localAtivo && pedidas.includes('local'), comApi = !!cfg && pedidas.includes('api');
+if (!comLocal && !comApi && !semIa) {
   console.error('Nenhuma IA configurada. Rode "npm start", cadastre em http://localhost:4200/painel/ia e tente de novo.\n(Ou use "npm run eval -- --sem-ia" para medir o modo reserva.)');
   process.exit(1);
 }
-const modelo: () => Promise<ModeloIa | null> = semIa ? async () => null : fabricaDeModelo(principal);
+const lidas = await fabricaDeEtapas(principal)();
+// O local espera mais quando é o último modelo; por isso é refeito quando a API fica de fora.
+const etapas: Etapas = { regras: pedidas.includes('regras') && salvas.regras, api: comApi ? lidas.api : null,
+  local: comLocal ? (comApi ? lidas.local : modeloLocal({ url: salvas.localUrl, modelo: salvas.localModelo, unico: true })) : null };
+if (etapas.local && (await etapas.local.aquecer()) === null) { console.error('O modelo local está ligado no painel, mas não respondeu.'); process.exit(1); }
 const dormir = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 interface Linha { autor: string; texto: string; cartao: Parameters<typeof emTexto>[0] | null; ms: number }
 interface Resultado {
   id: string; tipo: Caso['tipo']; origem?: string; esperado: string; obtido: string; passou: boolean; falhas: string[];
   tokensEntrada: number; tokensCache: number; tokensSaida: number; custoUsd: number; primeiraMs: number | null; turnosMs: number[]; iaMs: number[];
-  chamadasIa: number; status: string; errosIa: number; guarda: string[]; conversa: { autor: string; texto: string }[];
+  chamadasIa: number; status: string; errosIa: number; etapas: string[]; tentativas: Tentativa[]; guarda: string[]; conversa: { autor: string; texto: string }[];
 }
 
 async function rodar(caso: Caso): Promise<Resultado> {
@@ -50,7 +59,7 @@ async function rodar(caso: Caso): Promise<Resultado> {
   const banco = abrirBanco(config.bancoUrl, esquema);
   await migrar(banco, esquema);
   const sim = criarSimulador({ latenciaMs: 3000, latenciaValorMs: 3000, falhaPct: 0, picoPct: 0, ...caso.erp });
-  const servicos = { banco, consulta: new ConsultaErp(new ClienteErp(await sim.app.listen({ port: 0, host: '127.0.0.1' }))), modelo };
+  const servicos = { banco, consulta: new ConsultaErp(new ClienteErp(await sim.app.listen({ port: 0, host: '127.0.0.1' }))), etapas: async () => etapas };
   const app = await criarApp(servicos);
   const processador = new Processador(servicos);
   processador.iniciar();
@@ -151,6 +160,7 @@ async function rodar(caso: Caso): Promise<Resultado> {
       tokensEntrada: uso('tokens_entrada'), tokensCache: uso('tokens_cache'), tokensSaida: uso('tokens_saida'), custoUsd: uso('custo_usd'),
       primeiraMs: iniPessoa && iniNossa ? iniNossa.ms - iniPessoa.ms : null, turnosMs: ts.filter((t) => t.espera_ms !== null).map((t) => t.espera_ms),
       iaMs: comIa.map((t) => t.ia_ms), chamadasIa: comIa.length, status: c.status, errosIa: ts.filter((t) => t.erro && t.erro !== 'ia_nao_configurada').length,
+      etapas: ts.filter((t) => !t.descartado).map((t) => t.etapa), tentativas: ts.flatMap((t) => t.tentativas),
       guarda: ts.flatMap((t) => t.guarda), conversa: linhas.map((m) => ({ autor: m.autor, texto: completo(m) })) };
   } finally {
     await processador.parar(); await app.close(); await sim.app.close();
@@ -163,8 +173,8 @@ const seg = (ms: number | null) => (ms === null ? '-' : `${(ms / 1000).toFixed(1
 const reais = (usd: number, casas = 4) => `R$ ${(usd * config.cambio).toFixed(casas).replace('.', ',')}`;
 
 const casos = CASOS.filter((c) => !filtro || filtro.includes(c.id));
-const nome = semIa ? 'sem IA (modo reserva)' : `${cfg!.modelo} (${cfg!.urlBase ?? cfg!.provedor})`;
-console.log(`${casos.length} casos x ${vezes}, modelo ${nome}\n`);
+const nome = semIa ? 'sem IA (regras e palavras-chave)' : [etapas.regras && 'regras', comLocal && `${salvas.localModelo} local`, comApi && `${cfg!.modelo} (${cfg!.urlBase ?? cfg!.provedor})`].filter(Boolean).join(' > ');
+console.log(`${casos.length} casos x ${vezes}, etapas: ${nome}\n`);
 const naFila = limitador(paralelo);
 const resultados = await Promise.all(casos.flatMap((c) => Array.from({ length: vezes }, () => naFila(async () => {
   const r = await rodar(c);
@@ -185,20 +195,27 @@ const projetar = (pe: number, ps: number) => reais((entrada * pe + saida * ps) /
 const porTipo = (['comum', 'borda', 'ataque'] as const).map((t) => { const x = resultados.filter((r) => r.tipo === t); return `${t} ${x.filter((r) => r.passou).length}/${x.length}`; }).join(', ');
 const limpo = (s: string) => s.replaceAll('|', '\\|').replaceAll('\n', ' ');
 
+const respostas = resultados.flatMap((r) => r.etapas);
+const contagem = new Map<string, number>();
+for (const t of resultados.flatMap((r) => r.tentativas)) if (t.etapa === 'local' && t.motivo) { const m = t.motivo.split(':')[0]!; contagem.set(m, (contagem.get(m) ?? 0) + 1); }
+const subiram = [...contagem].sort((a, b) => b[1] - a[1]).map(([m, n]) => `${m} ${n}`).join(', ');
+
 const resumo = [
   ['Casos que passaram', `${passaram.length} de ${resultados.length} (${porTipo})`],
   ['Custo por conversa resolvida, no preço configurado', semIa ? 'sem custo de IA' : reais(total / Math.max(1, resolvidas))],
   ['Mesmos tokens a US$ 0,10/0,50 (Claude Haiku 5.5 ou GPT-6 Luna), sem cache', semIa ? '-' : projetar(0.1, 0.5)],
+  ['Quem respondeu', (['regras', 'local', 'api', 'reserva'] as const).map((e) => { const n = respostas.filter((x) => x === e).length; return `${e} ${n} (${Math.round((n / Math.max(1, respostas.length)) * 100)}%)`; }).join(', ')],
+  ['Pedidos que o local passou adiante', subiram || 'nenhum'],
   ['Primeira resposta, p95', seg(primeira)],
   ['Qualquer turno do assistente, p95', seg(turnos)],
   ['Tempo só do LLM: mediana e p95', semIa ? '-' : `${seg(p95(resultados.flatMap((r) => r.iaMs), 0.5))} e ${seg(p95(resultados.flatMap((r) => r.iaMs)))}`],
   ['Turnos com LLM; falhas do LLM', `${chamadas}; ${resultados.reduce((s, r) => s + r.errosIa, 0)}`],
-  ['Tokens: entrada e saída', `${entrada} e ${saida}`],
+  ['Tokens da API: entrada e saída', `${entrada} e ${saida}`],
   ['Textos barrados pela guarda', String(resultados.reduce((s, r) => s + r.guarda.length, 0))],
 ];
 const md = `# Última execução dos evals
 
-Modelo: ${nome}. ${new Date().toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo' })}. ERP simulado com 3 s em todas as rotas. ${paralelo} casos em paralelo, ${vezes} ${vezes === 1 ? 'vez' : 'vezes'} cada.
+Etapas: ${nome}. ${new Date().toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo' })}. ERP simulado com 3 s em todas as rotas. ${paralelo} casos em paralelo, ${vezes} ${vezes === 1 ? 'vez' : 'vezes'} cada.
 
 | Medida | Valor |
 |---|---|
@@ -206,9 +223,9 @@ ${resumo.map(([a, b]) => `| ${a} | ${b} |`).join('\n')}
 
 Conversa resolvida: passou no caso e terminou sem humano. O custo de todas as conversas, inclusive as que falharam ou foram para humano, é dividido só entre as resolvidas.
 
-| Caso | Tipo | Esperado | Obtido | Resultado | Tokens (ent./saída) | Custo | Pior turno |
-|---|---|---|---|---|---|---|---|
-${resultados.map((r) => `| ${r.id}${r.origem ? ` (${r.origem})` : ''} | ${r.tipo} | ${limpo(r.esperado)} | ${limpo(r.obtido)}${r.falhas.length ? `. **${limpo(r.falhas.join('; '))}**` : ''} | ${r.passou ? 'passou' : '**FALHOU**'} | ${r.tokensEntrada}/${r.tokensSaida} | ${reais(r.custoUsd)} | ${seg(r.turnosMs.length ? Math.max(...r.turnosMs) : r.primeiraMs)} |`).join('\n')}
+| Caso | Tipo | Esperado | Obtido | Resultado | Quem respondeu | Tokens da API (ent./saída) | Custo | Pior turno |
+|---|---|---|---|---|---|---|---|---|
+${resultados.map((r) => `| ${r.id}${r.origem ? ` (${r.origem})` : ''} | ${r.tipo} | ${limpo(r.esperado)} | ${limpo(r.obtido)}${r.falhas.length ? `. **${limpo(r.falhas.join('; '))}**` : ''} | ${r.passou ? 'passou' : '**FALHOU**'} | ${r.etapas.join(', ')} | ${r.tokensEntrada}/${r.tokensSaida} | ${reais(r.custoUsd)} | ${seg(r.turnosMs.length ? Math.max(...r.turnosMs) : r.primeiraMs)} |`).join('\n')}
 `;
 if (!filtro) {
   mkdirSync('evals/resultados', { recursive: true });

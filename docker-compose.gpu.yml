@@ -1,0 +1,4 @@
+# Usado pelo "make modelo-local" quando há placa NVIDIA e o nvidia-container-toolkit.
+services:
+  ollama:
+    deploy: { resources: { reservations: { devices: [{ driver: nvidia, count: all, capabilities: [gpu] }] } } }

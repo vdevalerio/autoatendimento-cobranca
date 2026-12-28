@@ -38,9 +38,22 @@ Para criar um perfil: entre como administrador, abra **Perfis de acesso**, cliqu
 
 ## Configurar a IA
 
+Cada pedido começa pela etapa mais barata e só sobe quando ela não resolve:
+
+1. **Regras fixas:** respondem na hora, quando entendem todas as palavras do pedido. Vêm ligadas.
+2. **Modelo local:** roda no seu servidor, sem custo por uso. Vem desligado.
+3. **Modelo por API:** OpenAI ou Anthropic, com a sua chave.
+4. **Atendente:** recebe a conversa com um resumo. Batida, roubo, comprovante e pedido de atendente vão direto para cá.
+
+### Modelo por API
+
 No painel, em **Inteligência artificial**, escolha OpenAI ou Anthropic, informe modelo e chave (URL base é opcional), use **Testar conexão** e salve. Vale na hora, sem reiniciar. Recomendado: `claude-haiku-5-5` ou `gpt-6-luna`. O preço dos modelos conhecidos já vem preenchido; para outro, informe o preço para o custo sair certo.
 
-Sem IA configurada o chat funciona em modo reserva, por palavras-chave.
+### Modelo local (opcional)
+
+`make modelo-local` sobe o Ollama no Docker e baixa o `qwen3:4b-instruct`. Depois, no painel, ligue **Modelo local**, use **Testar modelo local** e salve. Serve qualquer servidor com API compatível com a da OpenAI. Sem uma placa de vídeo ele tende a passar do limite de 4 segundos, e nesse caso o sistema pula a etapa sozinho.
+
+Sem nenhum modelo, as regras respondem o que entendem e o resto usa palavras-chave ou vai para um atendente.
 
 ## Canais
 
@@ -74,6 +87,7 @@ Os dados são fictícios. Mande o CPF no chat e pegue o código em `/simulador`.
 | `make testar` | testes, com o Postgres de verdade | `npm test` |
 | `make checar` | tipos e testes | `npm run typecheck && npm test` |
 | `make avaliar` | evals com a IA salva no painel | `npm run eval` |
+| `make modelo-local` | sobe o modelo local e baixa o que falta | ver o `Makefile` |
 | `make senhas` | mostra e-mail e senha dos dois acessos iniciais | ver o `.env` |
 | `make psql` | abre o banco | `docker compose exec postgres psql -U cobranca cobranca` |
 | `make parar` | para o Postgres e mantém os dados | `docker compose stop` |
@@ -84,7 +98,8 @@ O servidor para com Ctrl+C. Opções dos evals:
 ```bash
 make avaliar casos=quanto-devo       # npm run eval -- --casos=quanto-devo   (mostra a conversa inteira)
 make avaliar vezes=3 paralelo=8      # npm run eval -- --vezes=3 --paralelo=8
-make avaliar sem-ia=1                # npm run eval -- --sem-ia              (modo reserva, sem gastar tokens)
+make avaliar etapas=regras,local     # npm run eval -- --etapas=regras,local (só estas etapas)
+make avaliar sem-ia=1                # npm run eval -- --sem-ia              (regras e palavras-chave, sem modelo)
 ```
 
 ## Onde está cada coisa
@@ -92,10 +107,10 @@ make avaliar sem-ia=1                # npm run eval -- --sem-ia              (mo
 | Pasta | Conteúdo |
 |---|---|
 | `server/dominio` | regras puras: dinheiro em centavos, datas, CPF, política de parcelamento |
-| `server/agente` | um turno do assistente: prompt, ferramentas, guarda do texto, modo reserva |
+| `server/agente` | um turno do assistente: etapas, regras fixas, prompt, ferramentas, guarda do texto, modo reserva |
 | `server/conversa` | entrada de mensagens, fila, identidade, acordo, passagem para humano |
 | `server/canais` | contrato dos serviços de mensageria, WhatsApp e envio com repetição |
-| `server/ia`, `server/erp` | adaptadores do provedor de IA e do ERP |
+| `server/ia`, `server/erp` | adaptadores do provedor de IA, do modelo local e do ERP |
 | `server/acesso` | usuários, perfis, permissões e senhas |
 | `server/http` | rotas e sessões |
 | `simulador` | ERP do anexo A, com lentidão e falhas |

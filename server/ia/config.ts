@@ -1,6 +1,7 @@
 import type { Executor } from '../banco.ts';
 import { cifrar, decifrar } from '../segredos.ts';
 import { modeloAnthropic } from './anthropic.ts';
+import { modeloLocal, type ModeloLocal } from './local.ts';
 import { modeloOpenAi } from './openai.ts';
 import type { ModeloIa } from './tipos.ts';
 
@@ -70,7 +71,7 @@ export async function modeloParaTeste(b: Executor, d: DadosConfig): Promise<Mode
 }
 
 /** Lê do banco a cada turno (consulta barata) e reaproveita o cliente: trocar a config vale na hora, em todas as instâncias. */
-export function fabricaDeModelo(b: Executor): () => Promise<ModeloIa | null> {
+function fabricaDeModelo(b: Executor): () => Promise<ModeloIa | null> {
   let versao = '';
   let modelo: ModeloIa | null = null;
   return async () => {
@@ -82,5 +83,45 @@ export function fabricaDeModelo(b: Executor): () => Promise<ModeloIa | null> {
       versao = v;
     }
     return modelo;
+  };
+}
+
+export interface DadosEtapas { regras: boolean; localAtivo: boolean; localUrl: string; localModelo: string }
+/** Por onde um pedido passa antes do atendente. Etapa desligada ou sem configuração é pulada. */
+export interface Etapas { regras: boolean; local: ModeloLocal | null; api: ModeloIa | null }
+
+/** http sem criptografia só dentro da própria rede: é onde um servidor de modelo costuma rodar. */
+const REDE_INTERNA = /^(localhost|127\.\d+\.\d+\.\d+|\[::1\]|10\.\d+\.\d+\.\d+|192\.168\.\d+\.\d+|172\.(1[6-9]|2\d|3[01])\.\d+\.\d+|[a-z0-9_-]+|[a-z0-9-]+\.(local|internal))$/;
+export function validarUrlLocal(u: string): void {
+  let url: URL;
+  try { url = new URL(u); } catch { throw new ErroConfig('Endereço do modelo local inválido.'); }
+  if (url.protocol !== 'https:' && !(url.protocol === 'http:' && REDE_INTERNA.test(url.hostname))) {
+    throw new ErroConfig('O endereço do modelo local precisa ser da sua rede (http) ou usar https.');
+  }
+}
+
+export async function lerEtapas(b: Executor): Promise<DadosEtapas> {
+  const r = (await b.query('SELECT * FROM config_etapas')).rows[0];
+  return { regras: r.regras, localAtivo: r.local_ativo, localUrl: r.local_url, localModelo: r.local_modelo };
+}
+
+export async function salvarEtapas(b: Executor, d: DadosEtapas): Promise<void> {
+  if (d.localAtivo) validarUrlLocal(d.localUrl);
+  await b.query('UPDATE config_etapas SET regras=$1, local_ativo=$2, local_url=$3, local_modelo=$4, atualizada_em=now()', [d.regras, d.localAtivo, d.localUrl, d.localModelo]);
+}
+
+export function fabricaDeEtapas(b: Executor): () => Promise<Etapas> {
+  const lerApi = fabricaDeModelo(b);
+  let versao = '';
+  let local: ModeloLocal | null = null;
+  return async () => {
+    const [d, api] = await Promise.all([lerEtapas(b), lerApi()]);
+    const v = d.localAtivo ? `${d.localUrl} ${d.localModelo} ${!api}` : '';
+    if (v !== versao) {
+      versao = v;
+      local = d.localAtivo ? modeloLocal({ url: d.localUrl, modelo: d.localModelo, unico: !api }) : null;
+      void local?.aquecer(); // carregar leva segundos: começa já, sem segurar ninguém
+    }
+    return { regras: d.regras, local, api };
   };
 }

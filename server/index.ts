@@ -6,7 +6,7 @@ import { Processador } from './conversa/processador.ts';
 import { ClienteErp } from './erp/cliente.ts';
 import { ConsultaErp } from './erp/consulta.ts';
 import { criarApp } from './http/app.ts';
-import { fabricaDeModelo } from './ia/config.ts';
+import { fabricaDeEtapas } from './ia/config.ts';
 import { log } from './log.ts';
 
 const banco = abrirBanco(config.bancoUrl);
@@ -20,13 +20,14 @@ if (!erpUrl) {
   erpUrl = await criarSimulador().app.listen({ port: 0, host: '127.0.0.1' });
   log.info('simulador_erp', { url: erpUrl });
 }
-const servicos = { banco, consulta: new ConsultaErp(new ClienteErp(erpUrl)), modelo: fabricaDeModelo(banco) };
+const servicos = { banco, consulta: new ConsultaErp(new ClienteErp(erpUrl)), etapas: fabricaDeEtapas(banco) };
 const processador = new Processador(servicos);
 const entregador = new Entregador(banco);
 const app = await criarApp(servicos);
 await app.listen({ port: config.porta, host: config.host });
 processador.iniciar();
 entregador.iniciar();
+void servicos.etapas().catch(() => {}); // já começa a carregar o modelo local, se houver
 console.log(`\n  Associado   http://localhost:${config.porta}\n  Equipe      http://localhost:${config.porta}/equipe${config.demo ? `\n  Simulador   http://localhost:${config.porta}/simulador` : ''}\n`);
 
 let saindo = false;

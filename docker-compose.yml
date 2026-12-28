@@ -12,5 +12,13 @@ services:
       test: ["CMD-SHELL", "pg_isready -U cobranca"]
       interval: 1s
       retries: 30
+  # Etapa "modelo local", opcional: só sobe com "make modelo-local".
+  ollama:
+    image: ollama/ollama:latest
+    profiles: [local]
+    environment: { OLLAMA_CONTEXT_LENGTH: 8192, OLLAMA_KEEP_ALIVE: -1, OLLAMA_NUM_PARALLEL: 2 }
+    ports: ["127.0.0.1:11434:11434"]
+    volumes: [modelos:/root/.ollama]
 volumes:
+  modelos:
   dados:
