@@ -1,0 +1,27 @@
+# Uso de IA no desenvolvimento
+
+O projeto foi feito com o Claude Code (modelo Claude Opus 5.6), em uma sessão. O pedido inicial foi este:
+
+> estou fazendo um teste para vaga de desenvolvedor, o desafio está no repositório, leia e implemente
+
+A IA leu o enunciado, propôs o desenho, escreveu código, testes e documentos. O que segue são os pontos em que ela errou e o que revelou cada erro. Os prompts que fazem parte do produto estão em `server/agente/prompt.ts`.
+
+## Onde a IA errou
+
+Estes erros foram achados durante a própria sessão, por testes, evals e capturas de tela que a IA rodou.
+
+1. **`\b` não funciona com letra acentuada em JavaScript.** A guarda do texto tinha regras como `/\b(está|até|só)\b/`, que nunca casavam no fim da palavra. Negações como "só" e promessas como "está" passavam sem ser vistas. *Percebido por:* um teste unitário com frases reais falhou. *Correção:* `(?!\p{L})` com a flag `u`.
+
+2. **Preço do modelo assumido de memória.** Os primeiros cálculos usaram US$ 1/5 por milhão de tokens para o Haiku, preço da versão 4.5. *Percebido por:* conferência na página de preços da Anthropic. *Correção:* tabela em `server/ia/config.ts` com US$ 0,10/0,50 para o Haiku 5.5.
+
+3. **Valor no contexto fazia o modelo dispensar a ferramenta.** A situação enviada ao modelo trazia o valor original de cada boleto. Ele respondia "seu boleto é R$ 189,90", sem multa e juros. *Percebido por:* leitura das conversas que falharam nos evals. *Correção:* o valor saiu do contexto, e a guarda barra valor que não veio de um cartão.
+
+4. **Ação anunciada e não executada.** O modelo escrevia "envio a segunda via agora" sem chamar a ferramenta. *Percebido por:* evals que conferem o que chegou ao ERP, não só o texto. *Correção:* a guarda detecta o anúncio, pede de novo e, se repetir, usa as palavras-chave.
+
+5. **Eval aprovando resposta errada.** O assistente disse que a multa é de "2% por cada dia de atraso". Ela é cobrada uma vez só. O caso de teste passava, porque só procurava "2%". *Percebido por:* uma captura de tela feita para conferir outra coisa, o aviso de falta de conexão. *Correção:* regra na guarda, teste unitário e caso mais rigoroso.
+
+6. **Segundo "CONFIRMO" tratado como mensagem nova.** O acordo saía uma vez só, mas a repetição caía no assistente, que respondia fora de contexto. *Percebido por:* o caso `confirma-duas-vezes`. *Correção:* resposta própria para acordo em andamento ou já registrado.
+
+7. **Data e cobertura inventadas.** Uma pessoa sem débito recebeu uma data de próxima cobrança que não existe em lugar nenhum, e outra ouviu que a cobertura "foi suspensa". *Percebido por:* leitura das conversas dos evals. *Correção:* a guarda passou a conferir datas e afirmações sobre cobertura.
+
+8. **Correção que apagava informação.** Ao garantir por código a passagem para humano, o motivo genérico substituía o específico escolhido pelo modelo, e o atendente perdia a nota interna. *Percebido por:* um teste de integração que já existia. *Correção:* o motivo do modelo é mantido.
