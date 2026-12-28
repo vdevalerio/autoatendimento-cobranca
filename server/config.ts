@@ -1,0 +1,31 @@
+import { existsSync } from 'node:fs';
+
+if (existsSync('.env')) process.loadEnvFile('.env');
+
+function obrigatoria(nome: string): string {
+  const v = process.env[nome];
+  if (!v) throw new Error(`Variável ${nome} ausente. Rode "npm run setup" para criar o .env.`);
+  return v;
+}
+
+export const config = {
+  porta: Number(process.env.PORTA ?? 4200),
+  host: process.env.HOST ?? '127.0.0.1',
+  get bancoUrl() { return obrigatoria('DATABASE_URL'); },
+  /** Deriva as chaves de cifra, HMAC e cookie. Fica fora do banco: um dump sozinho não revela a chave da IA. */
+  get segredo() { return obrigatoria('APP_SECRET'); },
+  get senhaAdmin() { return obrigatoria('ADMIN_SENHA'); },
+  get senhaAtendente() { return obrigatoria('ATENDENTE_SENHA'); },
+  /** Sem ERP_URL, o servidor sobe o simulador junto. */
+  erpUrl: process.env.ERP_URL,
+  /** Mostra os SMS simulados numa tela. Precisa ser false em produção: quem vê o SMS passa pela identidade. */
+  demo: process.env.MODO_DEMO === 'true',
+  cambio: Number(process.env.CAMBIO_BRL ?? 5.8),
+  /** Nº de proxies confiáveis na frente; sem isso o limite por IP seria burlável por X-Forwarded-For. */
+  proxies: Number(process.env.PROXIES_CONFIAVEIS ?? 0),
+
+  esperaRajadaMs: 1200,
+  esperaSaudacaoMs: 3500,
+  avisoLentidaoMs: 6000,
+  inatividadeMin: 30,
+};
