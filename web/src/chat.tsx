@@ -2,12 +2,16 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Cartao } from '../../server/agente/cartoes.ts';
 import { api, ErroApi, hora, legivel } from './api.ts';
 import { CartaoVisual, type EstadoProposta } from './cartoes.tsx';
+import { Escudo } from './entrada.tsx';
+import { Rosto } from './mascote.tsx';
+import { Link } from './navegar.tsx';
+import { BotaoTema, Icone, type NomeIcone, usarFimAVista } from './pecas.tsx';
 
 interface Msg { id: number; idCliente: string | null; autor: 'associado' | 'assistente' | 'atendente' | 'sistema'; texto: string; cartao: Cartao | null; anexoId: string | null; em: string }
-interface Estado { status: 'bot' | 'fila' | 'humano' | 'encerrada'; atendente: string | null; primeiroNome: string | null; digitando: boolean; posicao: number | null; propostas: EstadoProposta[]; mensagens: Msg[] }
+export interface Estado { identificado: boolean; esperandoCodigo: boolean; status: 'bot' | 'fila' | 'humano' | 'encerrada'; atendente: string | null; primeiroNome: string | null; digitando: boolean; posicao: number | null; propostas: EstadoProposta[]; mensagens: Msg[] }
 interface Envio { id: string; texto: string; rotulo: string; anexo?: { tipo: string; base64: string }; falha?: string }
 
-const SUGESTOES = ['Quero a 2ª via do boleto', 'Quanto eu devo?', 'Quero parcelar', 'Já paguei e o boleto ainda aparece'];
+const SUGESTOES: [NomeIcone, string][] = [['boleto', 'Quero a 2ª via do boleto'], ['dinheiro', 'Quanto eu devo?'], ['parcelas', 'Quero parcelar'], ['certo', 'Já paguei e o boleto ainda aparece'], ['fone', 'Quero falar com um atendente']];
 const espera = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 export function Chat() {
@@ -65,7 +69,9 @@ export function Chat() {
     return () => { vivo = false; clearTimeout(timer); document.removeEventListener('visibilitychange', acordar); };
   }, [ativo, buscar]);
 
+  useEffect(() => { document.title = 'Conversa | Mensalidades'; }, []);
   useEffect(() => { api<{ demo: boolean }>('/api/demo').then((d) => setDemo(d.demo)).catch(() => {}); }, []);
+  usarFimAVista(fim, !!estado);
   useEffect(() => { fim.current?.scrollIntoView({ block: 'end' }); }, [mensagens.length, envios.length, estado?.digitando, estado?.status]);
 
   /** Mesmo id em toda tentativa: o servidor reconhece o reenvio e não responde duas vezes. */
@@ -115,27 +121,46 @@ export function Chat() {
   const status = estado?.status ?? 'bot';
   const vazia = !carregando && !mensagens.length && !envios.length;
   const digitando = status === 'bot' && (estado?.digitando || envios.some((e) => !e.falha));
+  // CPF e código não contam: enquanto a pessoa não disse o que quer, as opções ficam à mão
+  const semPedido = status === 'bot' && !digitando && !carregando && !envios.length && !mensagens.some((m) => m.autor === 'associado' && !/^\[(CPF informado|código)\]$/.test(m.texto));
+  const sugestoes = <div className="sugestoes">{SUGESTOES.map(([icone, s]) => <button type="button" key={s} onClick={() => mandar({ texto: s, rotulo: s })}><Icone nome={icone} />{s}</button>)}</div>;
+  const encerrar = () => api('/api/conversa/encerrar', { corpo: {} }).then(buscar).catch(() => setAviso('Não consegui encerrar. Tente de novo.'));
   return (
-    <div className="chat">
-      <header className="topo">
-        <div>
-          <h1>Mensalidades</h1>
-          <p>{status === 'humano' ? `Você está falando com ${estado?.atendente}` : status === 'fila' ? 'Esperando um atendente' : status === 'encerrada' ? 'Conversa encerrada' : 'Assistente virtual da associação'}</p>
-        </div>
-        {demo && <a href="/sms" target="_blank" rel="noreferrer">Ver SMS (teste)</a>}
-        {status === 'bot' && mensagens.length > 0 && <button type="button" className="discreto" onClick={() => api('/api/conversa/encerrar', { corpo: {} }).then(buscar).catch(() => setAviso('Não consegui encerrar. Tente de novo.'))}>Encerrar</button>}
-      </header>
-      {semRede && <p className="faixa alerta" role="alert">Sem conexão. Tentando de novo; suas mensagens estão guardadas aqui.</p>}
-      {status === 'fila' && <p className="faixa" role="status">{estado?.posicao === 1 ? 'Você é a próxima pessoa da fila.' : `Você é a ${estado?.posicao}ª pessoa da fila.`} Pode fechar e voltar: a conversa continua aqui.</p>}
-
-      <main className="mensagens" role="log" aria-live="polite" aria-busy={digitando}>
-        {vazia && (
-          <div className="inicio">
-            <h2>Como posso ajudar com suas mensalidades?</h2>
-            <p>Escreva do seu jeito ou escolha uma opção. Para ver seus dados, vou confirmar sua identidade com um código por SMS.</p>
-            <div className="sugestoes">{SUGESTOES.map((s) => <button type="button" key={s} onClick={() => mandar({ texto: s, rotulo: s })}>{s}</button>)}</div>
+    <div className="area-associado">
+      <aside className="lateral" aria-label="Sua conta">
+        <Link href="/" className="marca"><Escudo />Central de mensalidades</Link>
+        <section className={`identidade ${estado?.identificado ? 'ok' : ''}`}>
+          <Icone nome={estado?.identificado ? 'certo' : 'cadeado'} />
+          {estado?.identificado ? <div><strong>{estado.primeiroNome}</strong><p>Identidade confirmada nesta conversa.</p></div>
+            : <div><strong>Sem identificação</strong><p>Tiro dúvidas gerais. Para ver seus boletos, informe o CPF.</p></div>}
+        </section>
+        <section><h2>Atalhos</h2>{status === 'encerrada' ? <p className="menor">Comece outra conversa para usar.</p> : sugestoes}</section>
+        <section className="seguranca"><h2>Sua segurança</h2><p>Ninguém da associação pede o código do SMS por telefone. O acordo só vale depois que você confirma aqui.</p></section>
+      </aside>
+      <div className="chat">
+        <header className="topo">
+          <span className="retrato">{status === 'humano' ? <Icone nome="fone" /> : <Rosto />}</span>
+          <div>
+            <h1>{status === 'humano' ? estado?.atendente : 'Assistente'}</h1>
+            <p>{status === 'humano' ? 'Pessoa da nossa equipe' : status === 'fila' ? 'Na fila do atendimento' : status === 'encerrada' ? 'Conversa encerrada' : <><i className="ponto" />{estado?.identificado ? `Atendendo ${estado.primeiroNome}` : 'Online 24 horas'}</>}</p>
           </div>
-        )}
+          {demo && <a className="discreto" href="/sms" target="_blank" rel="noreferrer" aria-label="Ver SMS">SMS</a>}
+          <BotaoTema />
+          {status === 'bot' && mensagens.length > 0 && <button type="button" className="botao pequeno fantasma" onClick={encerrar}>Encerrar</button>}
+        </header>
+        {semRede && <p className="faixa alerta" role="alert">Sem conexão. Tentando de novo; suas mensagens estão guardadas aqui.</p>}
+        {status === 'fila' && <p className="faixa" role="status">{estado?.posicao === 1 ? 'Você é a próxima pessoa da fila.' : `Você é a ${estado?.posicao}ª pessoa da fila.`} Pode fechar e voltar: a conversa continua aqui.</p>}
+
+        <main className="mensagens" tabIndex={0} role="log" aria-live="polite" aria-busy={digitando}>
+          {carregando && <div className="esqueleto" role="status"><span className="oculto">Abrindo a conversa</span><i /><i /><i /></div>}
+          {vazia && (
+            <div className="inicio">
+              <Rosto />
+              <h2>Como posso ajudar com suas mensalidades?</h2>
+              <p>Escreva do seu jeito ou escolha uma opção. Para ver seus dados, vou confirmar sua identidade com um código por SMS.</p>
+              {sugestoes}
+            </div>
+          )}
         {mensagens.map((m, i) => (
           <div key={m.id} className={`msg ${m.autor} ${mensagens[i - 1]?.autor === m.autor ? 'junta' : ''}`}>
             {m.autor === 'atendente' && mensagens[i - 1]?.autor !== 'atendente' && <span className="quem">Atendente</span>}
@@ -153,6 +178,7 @@ export function Chat() {
           </div>
         ))}
         {digitando && <div className="msg assistente digitando"><span className="oculto">O assistente está digitando</span><i /><i /><i /></div>}
+        {semPedido && !vazia && sugestoes}
         <div ref={fim} />
       </main>
 
@@ -163,13 +189,14 @@ export function Chat() {
         <form className="rodape" onSubmit={(e) => { e.preventDefault(); enviarTexto(); }}>
           <input ref={arquivo} type="file" accept="image/jpeg,image/png,image/webp,application/pdf,audio/*" hidden onChange={(e) => { void anexar(e.target.files?.[0]); e.target.value = ''; }} />
           <button type="button" className="icone" aria-label="Enviar foto ou PDF" onClick={() => arquivo.current?.click()}>
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11.5l-8 8a5 5 0 01-7-7l8.5-8.5a3.3 3.3 0 014.7 4.7L9.8 17a1.7 1.7 0 01-2.4-2.4l7.4-7.4" /></svg>
+            <Icone nome="clipe" />
           </button>
           <textarea ref={campo} rows={1} value={texto} maxLength={2000} placeholder="Escreva sua mensagem" aria-label="Sua mensagem" onChange={(e) => setTexto(e.target.value)}
             onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); enviarTexto(); } }} />
-          <button type="submit" className="icone enviar" aria-label="Enviar" disabled={!texto.trim()}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h15M13 6l6 6-6 6" /></svg></button>
+          <button type="submit" className="icone enviar" aria-label="Enviar" disabled={!texto.trim()}><Icone nome="ir" /></button>
         </form>
       )}
+      </div>
     </div>
   );
 }

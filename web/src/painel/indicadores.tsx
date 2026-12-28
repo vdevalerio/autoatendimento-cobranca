@@ -1,0 +1,46 @@
+import { useCallback, useEffect, useState } from 'react';
+import { api } from '../api.ts';
+import { MOTIVO } from './atendimento.tsx';
+import type { PropsTela } from './casca.tsx';
+
+interface Metricas { conversas: number; resolvidas: number; passadas: number; naFila: number; turnos: number; semIa: number; guarda: number; p50: number | null; p95: number | null; custoPorResolvida: number | null; cambio: number;
+  porDia: { dia: string; conversas: number; passadas: number }[]; motivos: { motivo: string; n: number }[] }
+const seg = (ms: number | null) => (ms === null ? 'sem dados' : `${(ms / 1000).toLocaleString('pt-BR', { maximumFractionDigits: 1 })} s`);
+const dia = (d: string) => new Date(`${d}T12:00:00`).toLocaleDateString('pt-BR', { weekday: 'short', day: '2-digit' }).replace('.', '');
+
+export function Indicadores({ aoErro }: PropsTela) {
+  const [m, setM] = useState<Metricas | null>(null);
+  const [erro, setErro] = useState('');
+  const carregar = useCallback(() => api<Metricas>('/api/admin/metricas').then((x) => { setM(x); setErro(''); }, (e) => setErro(aoErro(e))), [aoErro]);
+  useEffect(() => { document.title = 'Indicadores'; void carregar(); const t = setInterval(carregar, 30_000); return () => clearInterval(t); }, [carregar]);
+  const topo = Math.max(1, ...(m?.porDia.map((d) => d.conversas) ?? []));
+  const maior = m?.motivos[0]?.n ?? 1;
+  const meta = (ok: boolean | null, texto: string) => <dd className={`meta ${ok === null ? '' : ok ? 'ok' : 'fora'}`}>{ok === null ? '' : ok ? 'Dentro da meta. ' : 'Fora da meta. '}{texto}</dd>;
+  return (
+    <main className="pagina larga" tabIndex={0}>
+      <header className="cabecalho"><div><h1>Indicadores</h1><p>Últimos 7 dias.</p></div></header>
+      {erro && <p className="faixa alerta" role="alert">{erro}</p>}
+      {!m ? !erro && <div className="esqueleto" role="status"><span className="oculto">Carregando</span><i /><i /><i /></div> : <>
+        <dl className="numeros">
+          <div><dt>Conversas</dt><dd>{m.conversas}</dd><dd className="meta">{m.naFila === 0 ? 'Ninguém na fila agora' : m.naFila === 1 ? '1 pessoa na fila agora' : `${m.naFila} pessoas na fila agora`}</dd></div>
+          <div><dt>Resolvidas sem humano</dt><dd>{m.resolvidas}</dd><dd className="meta">{m.passadas === 1 ? '1 passou' : `${m.passadas} passaram`} para a equipe</dd></div>
+          <div><dt>Tempo de resposta (p95)</dt><dd>{seg(m.p95)}</dd>{meta(m.p95 === null ? null : m.p95 <= 8000, `Limite de 8 s; mediana de ${seg(m.p50)}`)}</div>
+          <div><dt>Custo por resolvida</dt><dd>{m.custoPorResolvida === null ? 'sem dados' : m.custoPorResolvida.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: 4 })}</dd>{meta(m.custoPorResolvida === null ? null : m.custoPorResolvida <= 0.1, 'Limite de R$ 0,10')}</div>
+        </dl>
+        <div className="graficos">
+          <section className="bloco"><h2>Conversas por dia</h2>
+            <p className="legenda"><span><i className="so-ia" />Só com o assistente</span><span><i className="com-gente" />Passaram para a equipe</span></p>
+            <ol className="colunas">{m.porDia.map((d) => (
+              <li key={d.dia}><b>{d.conversas}</b><span className="oculto">conversas, {d.passadas} para a equipe,</span>
+                <span className="coluna" aria-hidden="true"><i className="so-ia" style={{ height: `${((d.conversas - d.passadas) / topo) * 100}%` }} /><i className="com-gente" style={{ height: `${(d.passadas / topo) * 100}%` }} /></span>
+                <span className="menor">{dia(d.dia)}</span></li>))}</ol>
+          </section>
+          <section className="bloco"><h2>Por que passam para a equipe</h2>
+            {m.motivos.length ? <ul className="barras">{m.motivos.map((x) => <li key={x.motivo}><span>{MOTIVO[x.motivo] ?? x.motivo}</span><b>{x.n}</b><i aria-hidden="true" style={{ width: `${(x.n / maior) * 100}%` }} /></li>)}</ul> : <p className="menor">Nenhuma conversa passou para a equipe no período.</p>}
+          </section>
+        </div>
+        <p className="menor">Resolvida: encerrada sem passar por humano. {m.guarda} de {m.turnos} respostas do modelo foram barradas pela conferência e {m.semIa} saíram do modo reserva. Câmbio usado: R$ {m.cambio.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}.</p>
+      </>}
+    </main>
+  );
+}

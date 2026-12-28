@@ -1,0 +1,60 @@
+# Pares de cor usados nas telas: nome texto fundo [mínimo]. Valores copiados dos tokens de web/src/estilo.css.
+claro:txt/bg #10242d #f3f6f7
+claro:txt/sup #10242d #ffffff
+claro:txt/sup-2 #10242d #eaf0f2
+claro:txt-2/bg #4d616b #f3f6f7
+claro:txt-2/sup #4d616b #ffffff
+claro:txt-2/sup-2 #4d616b #eaf0f2
+claro:acc/sup #0f5c75 #ffffff
+claro:acc/bg #0f5c75 #f3f6f7
+claro:acc/acc-suave #0f5c75 #dcecf1
+claro:txt/acc-suave #10242d #dcecf1
+claro:txt-2/acc-suave #4d616b #dcecf1
+claro:sobre-acc/acc #ffffff #0f5c75
+claro:sobre-acc/acc-h #ffffff #0a4a60
+claro:txt/ativo #10242d #ffffff
+claro:sup/err #ffffff #a3261b
+claro:err/sup #a3261b #ffffff
+claro:ok/sup #17633f #ffffff
+claro:ok/ok-f #17633f #e2f3ea
+claro:warn/warn-f #7a5200 #fff3cf
+claro:err/err-f #a3261b #fbe9e6
+claro:azul/azul-f #1f56a8 #e3edfb
+claro:violeta/violeta-f #6a3fa8 #efe7fb
+claro:verde/verde-f #17633f #e2f3ea
+claro:ambar/ambar-f #7a5200 #fff0c7
+claro:rosa/rosa-f #a02a5f #fbe6ef
+claro:cinza/cinza-f #46565e #e4eaed
+claro:borda/sup #7b9099 #ffffff 3
+claro:borda/bg #7b9099 #f3f6f7 3
+escuro:txt/bg #e6eff2 #0b181e
+escuro:txt/sup #e6eff2 #122229
+escuro:txt/sup-2 #e6eff2 #1a2e37
+escuro:txt-2/bg #9db2bb #0b181e
+escuro:txt-2/sup #9db2bb #122229
+escuro:txt-2/sup-2 #9db2bb #1a2e37
+escuro:acc/sup #5cb8d6 #122229
+escuro:acc/bg #5cb8d6 #0b181e
+escuro:acc/acc-suave #5cb8d6 #17404f
+escuro:txt/acc-suave #e6eff2 #17404f
+escuro:txt-2/acc-suave #9db2bb #17404f
+escuro:sobre-acc/acc #06222c #5cb8d6
+escuro:sobre-acc/acc-h #06222c #7ccae3
+escuro:txt/ativo #e6eff2 #2d4854
+escuro:sup/err #122229 #ffa79c
+escuro:err/sup #ffa79c #122229
+escuro:ok/sup #7fd6a8 #122229
+escuro:ok/ok-f #7fd6a8 #14352a
+escuro:warn/warn-f #ffd36b #3a2f12
+escuro:err/err-f #ffa79c #43211e
+escuro:azul/azul-f #9cc3ff #1c3150
+escuro:violeta/violeta-f #cbb2ff #33264f
+escuro:verde/verde-f #8fdcb2 #16382b
+escuro:ambar/ambar-f #ffd36b #3d3113
+escuro:rosa/rosa-f #ffabcf #4a1f34
+escuro:cinza/cinza-f #c0ced4 #2a3c45
+escuro:borda/sup #6b858f #122229 3
+escuro:borda/bg #6b858f #0b181e 3
+cena:texto/1 #f2fafc #11617b
+cena:texto/2 #f2fafc #0b465a
+cena:texto/mesa #f2fafc #08313f

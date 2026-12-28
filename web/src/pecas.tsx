@@ -1,0 +1,63 @@
+import { type ReactNode, type RefObject, useEffect, useRef, useState } from 'react';
+
+const TRACOS = {
+  atendimento: 'M4 5h16v11H9l-5 4z M8 9h8 M8 12.5h5', indicadores: 'M4 20h16 M7 20v-7 M12 20V5 M17 20v-10', ia: 'M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z M19 16v4 M17 18h4',
+  equipe: 'M9 11a3.5 3.5 0 100-7 3.5 3.5 0 000 7z M2.5 20c0-3.6 2.9-6 6.5-6s6.5 2.4 6.5 6 M16 4.3a3.5 3.5 0 010 6.4 M18 14.4c2.2.9 3.5 2.9 3.5 5.6', perfis: 'M12 3l7 2.5v5.5c0 4.6-2.9 8-7 10-4.1-2-7-5.4-7-10V5.5z M9 12l2.2 2.2L15.2 10',
+  sair: 'M10 4H5v16h5 M14 8l4 4-4 4 M18 12H9', chave: 'M8 20a4 4 0 100-8 4 4 0 000 8z M10.8 13.2L20 4 M15.5 8.5l3 3 M18 6l2.5 2.5', tema: 'M20 14.5A8.5 8.5 0 019.5 4a8.5 8.5 0 1010.5 10.5z', mais: 'M12 5v14 M5 12h14', editar: 'M4 20h4L19 9l-4-4L4 16z',
+  copiar: 'M9 9h11v11H9z M5 15H4V4h11v1', lixo: 'M5 7h14 M9 7V4h6v3 M7 7l1 13h8l1-13', voltar: 'M15 5l-7 7 7 7', ir: 'M4 12h15 M13 6l6 6-6 6', clipe: 'M20 11.5l-8 8a5 5 0 01-7-7l8.5-8.5a3.3 3.3 0 014.7 4.7L9.8 17a1.7 1.7 0 01-2.4-2.4l7.4-7.4',
+  certo: 'M5 12.5l4.5 4.5L19 7.5', cadeado: 'M6 11h12v9H6z M8.5 11V8a3.5 3.5 0 017 0v3', busca: 'M11 18a7 7 0 100-14 7 7 0 000 14z M16 16l4.5 4.5', olho: 'M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z M12 14.8a2.8 2.8 0 100-5.6 2.8 2.8 0 000 5.6z',
+  pausa: 'M8 5v14 M16 5v14', tocar: 'M7 4.5l12 7.5-12 7.5z', pessoa: 'M12 12a4 4 0 100-8 4 4 0 000 8z M4.5 20.5c0-4 3.3-6.5 7.5-6.5s7.5 2.5 7.5 6.5', boleto: 'M4 5v14 M8 5v14 M11 5v14 M15 5v14 M18 5v14 M20.5 5v14', dinheiro: 'M3 6.5h18v11H3z M12 14.8a2.8 2.8 0 100-5.6 2.8 2.8 0 000 5.6z', parcelas: 'M5 5h14v15H5z M5 9.5h14 M9 3v4 M15 3v4', fone: 'M4 15v-3a8 8 0 0116 0v3 M4 14h3.5v6H4z M16.5 14H20v6h-3.5z', celular: 'M7 3h10v18H7z M11 18h2',
+} as const;
+export type NomeIcone = keyof typeof TRACOS;
+export const Icone = ({ nome }: { nome: NomeIcone }) => <svg className="ic" viewBox="0 0 24 24" aria-hidden="true"><path d={TRACOS[nome]} /></svg>;
+
+export const iniciais = (n: string) => n.trim().split(/\s+/).filter((_, i, a) => i === 0 || i === a.length - 1).map((p) => p[0]!.toUpperCase()).join('');
+export const Avatar = ({ nome, cor = 'cinza' }: { nome: string | null; cor?: string }) => <span className={`avatar cor-${cor}`} aria-hidden="true">{nome ? iniciais(nome) : '?'}</span>;
+export const Selo = ({ cor, children }: { cor: string; children: ReactNode }) => <span className={`perfil cor-${cor}`}>{children}</span>;
+
+export function Modal({ titulo, aoFechar, children, largo }: { titulo: string; aoFechar: () => void; children: ReactNode; largo?: boolean }) {
+  const ref = useRef<HTMLDialogElement>(null);
+  useEffect(() => { const d = ref.current!; if (!d.open) d.showModal(); return () => d.close(); }, []);
+  return (
+    <dialog ref={ref} className={`modal ${largo ? 'largo' : ''}`} aria-label={titulo} onCancel={(e) => { e.preventDefault(); aoFechar(); }}>
+      <header><h2>{titulo}</h2><button type="button" className="icone" aria-label="Fechar" onClick={aoFechar}><svg className="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12 M18 6L6 18" /></svg></button></header>
+      {children}
+    </dialog>
+  );
+}
+
+export function CampoSenha({ rotulo, nome, novo, aoFocar }: { rotulo: string; nome: string; novo?: boolean; aoFocar?: (dentro: boolean) => void }) {
+  const [ver, setVer] = useState(false);
+  return (
+    <label className="campo">{rotulo}
+      <span className="com-botao">
+        <input name={nome} type={ver ? 'text' : 'password'} required minLength={novo ? 10 : undefined} autoComplete={novo ? 'new-password' : 'current-password'} onFocus={() => aoFocar?.(!ver)} onBlur={() => aoFocar?.(false)} />
+        <button type="button" className="icone" aria-label={ver ? 'Esconder senha' : 'Mostrar senha'} aria-pressed={ver} onClick={() => setVer(!ver)}><Icone nome="olho" /></button>
+      </span>
+    </label>
+  );
+}
+
+type Tema = 'claro' | 'escuro' | null;
+const lerTema = () => { try { return localStorage.getItem('tema') as Tema; } catch { return null; } };
+export function aplicarTema(t: Tema = lerTema()): void {
+  if (t) document.documentElement.dataset.theme = t === 'escuro' ? 'dark' : 'light'; else delete document.documentElement.dataset.theme;
+}
+export function BotaoTema() {
+  const escuro = () => (document.documentElement.dataset.theme ?? (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')) === 'dark';
+  const [d, setD] = useState(escuro);
+  return <button type="button" className="icone" aria-label={d ? 'Usar tema claro' : 'Usar tema escuro'} onClick={() => { const t = d ? 'claro' : 'escuro'; try { localStorage.setItem('tema', t); } catch { /* navegação privada */ } aplicarTema(t); setD(!d); }}><Icone nome="tema" /></button>;
+}
+
+/** Mantém o fim da conversa à vista quando a área encolhe, como ao abrir o teclado do celular, sem puxar quem rolou para ler. */
+export function usarFimAVista(dentro: RefObject<HTMLElement | null>, chave: unknown) {
+  useEffect(() => {
+    const area = dentro.current?.parentElement;
+    if (!area) return;
+    let noFim = true;
+    const olhar = () => { noFim = area.scrollHeight - area.scrollTop - area.clientHeight < 60; };
+    const o = new ResizeObserver(() => { if (noFim) area.scrollTop = area.scrollHeight; });
+    area.addEventListener('scroll', olhar, { passive: true }); o.observe(area);
+    return () => { area.removeEventListener('scroll', olhar); o.disconnect(); };
+  }, [dentro, chave]);
+}
