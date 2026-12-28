@@ -1,3 +1,4 @@
+import { semearUsuarios } from './acesso/usuarios.ts';
 import { abrirBanco, migrar } from './banco.ts';
 import { config } from './config.ts';
 import { Processador } from './conversa/processador.ts';
@@ -10,6 +11,7 @@ import { log } from './log.ts';
 const banco = abrirBanco(config.bancoUrl);
 banco.on('error', (e) => log.erro('banco', { erro: e }));
 await migrar(banco);
+await semearUsuarios(banco, config.senhaAdmin, config.senhaAtendente);
 
 let erpUrl = config.erpUrl;
 if (!erpUrl) {
@@ -22,7 +24,7 @@ const processador = new Processador(servicos);
 const app = await criarApp(servicos);
 await app.listen({ port: config.porta, host: config.host });
 processador.iniciar();
-console.log(`\n  Associado   http://localhost:${config.porta}\n  Atendente   http://localhost:${config.porta}/atendente\n  Admin (IA)  http://localhost:${config.porta}/admin${config.demo ? `\n  SMS (demo)  http://localhost:${config.porta}/sms` : ''}\n`);
+console.log(`\n  Associado   http://localhost:${config.porta}\n  Equipe      http://localhost:${config.porta}/equipe${config.demo ? `\n  SMS (demo)  http://localhost:${config.porta}/sms` : ''}\n`);
 
 let saindo = false;
 for (const sinal of ['SIGINT', 'SIGTERM'] as const) {

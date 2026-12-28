@@ -5,7 +5,7 @@ import type { Servicos } from '../conversa/conversa.ts';
 import { ErroConfig, lerConfigPublica, modeloParaTeste, PRECOS, salvarConfig } from '../ia/config.ts';
 import { custoUsd } from '../ia/tipos.ts';
 import { limpar, log } from '../log.ts';
-import { sessao } from './sessao.ts';
+import { exigir } from './sessao.ts';
 
 const Config = z.object({
   provedor: z.enum(['anthropic', 'openai']), urlBase: z.string().trim().max(300).transform((u) => u || null).nullable().default(null),
@@ -27,19 +27,19 @@ function explicar(e: unknown, chave?: string): string {
 
 export function rotasAdmin(app: FastifyInstance, s: Servicos): void {
   const b = s.banco;
-  app.get('/api/admin/ia', async (req) => { sessao(req, 'admin'); return { atual: (await lerConfigPublica(b)) ?? null, precos: PRECOS }; });
+  app.get('/api/admin/ia', async (req) => { await exigir(b, req, 'ia.configurar'); return { atual: (await lerConfigPublica(b)) ?? null, precos: PRECOS }; });
 
   app.put('/api/admin/ia', async (req, r) => {
-    const { nome } = sessao(req, 'admin');
+    const eu = await exigir(b, req, 'ia.configurar');
     const d = Config.parse(req.body);
     try { await salvarConfig(b, d); } catch (e) { if (e instanceof ErroConfig) return r.code(400).send({ erro: e.message }); throw e; }
-    log.info('config_ia_alterada', { por: nome, provedor: d.provedor, modelo: d.modelo, trocouChave: !!d.chave });
+    log.info('config_ia_alterada', { por: eu.id, provedor: d.provedor, modelo: d.modelo, trocouChave: !!d.chave });
     return { atual: await lerConfigPublica(b) };
   });
 
   /** Testa o que o assistente usa de verdade: responder em português e chamar uma ferramenta. */
   app.post('/api/admin/ia/testar', async (req) => {
-    sessao(req, 'admin');
+    await exigir(b, req, 'ia.configurar');
     const d = Config.parse(req.body);
     const inicio = Date.now();
     try {
@@ -53,7 +53,7 @@ export function rotasAdmin(app: FastifyInstance, s: Servicos): void {
   });
 
   app.get('/api/admin/metricas', async (req) => {
-    sessao(req, 'admin');
+    await exigir(b, req, 'indicadores.ver');
     const c = (await b.query(`SELECT count(*)::int AS conversas,
         count(*) FILTER (WHERE status='encerrada' AND passada_em IS NULL AND EXISTS (SELECT 1 FROM turnos t WHERE t.conversa_id=conversas.id))::int AS resolvidas,
         count(*) FILTER (WHERE passada_em IS NOT NULL)::int AS passadas, count(*) FILTER (WHERE status='fila')::int AS "naFila"
@@ -62,6 +62,11 @@ export function rotasAdmin(app: FastifyInstance, s: Servicos): void {
         count(*) FILTER (WHERE cardinality(guarda)>0)::int AS guarda,
         percentile_cont(0.5) WITHIN GROUP (ORDER BY espera_ms)::float AS p50, percentile_cont(0.95) WITHIN GROUP (ORDER BY espera_ms)::float AS p95
       FROM turnos WHERE criado_em>now()-interval '7 days'`)).rows[0];
-    return { ...c, ...t, custoPorResolvida: c.resolvidas ? (t.usd * config.cambio) / c.resolvidas : null, cambio: config.cambio };
+    // dia no fuso de quem lê o painel; dias sem conversa aparecem com zero
+    const porDia = (await b.query(`SELECT to_char(d, 'YYYY-MM-DD') AS dia, count(c.id)::int AS conversas, count(c.passada_em)::int AS passadas
+      FROM generate_series((now() AT TIME ZONE 'America/Sao_Paulo')::date - 6, (now() AT TIME ZONE 'America/Sao_Paulo')::date, interval '1 day') d
+      LEFT JOIN conversas c ON (c.criada_em AT TIME ZONE 'America/Sao_Paulo')::date = d::date GROUP BY d ORDER BY d`)).rows;
+    const motivos = (await b.query(`SELECT motivo, count(*)::int AS n FROM conversas WHERE motivo IS NOT NULL AND passada_em>now()-interval '7 days' GROUP BY motivo ORDER BY n DESC, motivo LIMIT 6`)).rows;
+    return { ...c, ...t, porDia, motivos, custoPorResolvida: c.resolvidas ? (t.usd * config.cambio) / c.resolvidas : null, cambio: config.cambio };
   });
 }

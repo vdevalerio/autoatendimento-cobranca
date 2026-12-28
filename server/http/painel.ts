@@ -2,20 +2,20 @@ import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import type { Servicos } from '../conversa/conversa.ts';
 import * as painel from '../conversa/painel.ts';
-import { sessao } from './sessao.ts';
+import { exigir } from './sessao.ts';
 
 const Id = z.object({ id: z.uuid() });
 
 export function rotasPainel(app: FastifyInstance, s: Servicos): void {
   const b = s.banco;
-  app.get('/api/painel/conversas', async (req) => { const { nome } = sessao(req, 'atendente'); return { eu: nome, conversas: await painel.listar(b) }; });
-  app.get('/api/painel/conversas/:id', async (req) => { sessao(req, 'atendente'); return painel.detalhe(b, Id.parse(req.params).id); });
-  app.get('/api/painel/conversas/:id/debitos', async (req) => { sessao(req, 'atendente'); return painel.debitos(s, Id.parse(req.params).id); });
+  app.get('/api/painel/conversas', async (req) => { await exigir(b, req, 'conversas.ver'); return { conversas: await painel.listar(b) }; });
+  app.get('/api/painel/conversas/:id', async (req) => { await exigir(b, req, 'conversas.ver'); return painel.detalhe(b, Id.parse(req.params).id); });
+  app.get('/api/painel/conversas/:id/debitos', async (req) => { await exigir(b, req, 'conversas.ver'); return painel.debitos(s, Id.parse(req.params).id); });
 
-  const acao = (nome: string, f: (id: string, atendente: string, corpo: unknown) => Promise<void>) =>
+  const acao = (nome: string, f: (id: string, quem: painel.Quem, corpo: unknown) => Promise<void>) =>
     app.post(`/api/painel/conversas/:id/${nome}`, async (req) => {
-      const { nome: atendente } = sessao(req, 'atendente');
-      await f(Id.parse(req.params).id, atendente, req.body);
+      const eu = await exigir(b, req, 'conversas.atender');
+      await f(Id.parse(req.params).id, eu, req.body);
       return { ok: true };
     });
   acao('assumir', (id, a) => painel.assumir(b, id, a));

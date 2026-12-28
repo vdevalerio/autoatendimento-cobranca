@@ -64,7 +64,12 @@ export async function receber(s: Servicos, conversaId: string, m: Recebida): Pro
     }
     if (codigo) {
       const ok = await verificarCodigo(b, c, codigo[1]! + codigo[2]!);
-      if (ok && c.status === 'bot') await responderEm(0); // responde agora o que a pessoa pediu antes de se identificar
+      if (ok && c.status === 'bot') {
+        // responde agora o que a pessoa pediu antes de se identificar; quem entrou só com CPF e código ainda não pediu nada
+        const ditas = (await b.query(`SELECT texto FROM mensagens WHERE conversa_id=$1 AND autor='associado'`, [c.id])).rows as { texto: string }[];
+        const pediu = ditas.some((m) => !/^\[(CPF informado|código)\]$/.test(m.texto) && !soSaudacao(m.texto));
+        if (pediu) await responderEm(0); else await dizer(b, c.id, 'assistente', 'O que você precisa hoje?');
+      }
       return false;
     }
     if (c.status !== 'bot') return false;

@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import type { FastifyInstance } from 'fastify';
+import { semearUsuarios } from '../server/acesso/usuarios.ts';
 import { abrirBanco, migrar } from '../server/banco.ts';
 import { config } from '../server/config.ts';
 import { Processador } from '../server/conversa/processador.ts';
@@ -21,6 +22,7 @@ export async function subir(erp: Partial<Comportamento> = {}) {
   const esquema = `teste_${randomUUID().slice(0, 8)}`;
   const banco = abrirBanco(config.bancoUrl, esquema);
   await migrar(banco, esquema);
+  await semearUsuarios(banco, config.senhaAdmin, config.senhaAtendente);
   const sim = criarSimulador({ latenciaMs: 5, latenciaValorMs: 5, falhaPct: 0, picoPct: 0, ...erp });
   const url = await sim.app.listen({ port: 0, host: '127.0.0.1' });
   const pedidos: PedidoIa[] = [];
@@ -68,4 +70,12 @@ export class Cliente {
     return /\d{6}/.exec(t)![0];
   }
   async identificar(cpf: string) { await this.mandar(cpf); await this.mandar(await this.codigo()); await this.esperar(/Identidade confirmada/); }
+}
+
+/** Entra pela rota de verdade e devolve um "navegador" com a sessão. */
+export async function entrar(app: FastifyInstance, email: string, senha: string) {
+  const r = await app.inject({ method: 'POST', url: '/api/entrar', payload: { email, senha } });
+  if (r.statusCode !== 200) throw new Error(`entrar ${email}: ${r.statusCode} ${r.body}`);
+  const cookie = String(r.headers['set-cookie']).split(';')[0]!;
+  return (method: 'GET' | 'POST' | 'PUT' | 'DELETE', url: string, payload?: object) => app.inject({ method, url, payload, headers: { cookie } });
 }

@@ -5,8 +5,9 @@ import { transacao } from '../banco.ts';
 import { confirmarProposta } from '../conversa/acordos.ts';
 import { criarConversa, encerrar, ErroPedido, lerConversa, type Servicos, tokenConfere } from '../conversa/conversa.ts';
 import { receber } from '../conversa/entrada.ts';
+import { codigoAtivo } from '../conversa/identidade.ts';
 import { log } from '../log.ts';
-import { lerCookie, limitePorIp, porCookie, sessao } from './sessao.ts';
+import { exigir, lerCookie, limitePorIp, porCookie } from './sessao.ts';
 
 const Mensagem = z.object({
   id: z.uuid(), texto: z.string().max(2000).default(''),
@@ -43,12 +44,13 @@ export function rotasAssociado(app: FastifyInstance, s: Servicos): void {
     const id = await minha(req);
     const desde = Number(req.query.desde) || 0;
     const c = await lerConversa(b, id);
-    const [ms, ps, fila] = await Promise.all([
+    const [ms, ps, codigo, fila] = await Promise.all([
       b.query('SELECT id::int, id_cliente AS "idCliente", autor, texto, cartao, anexo_id AS "anexoId", criada_em AS em FROM mensagens WHERE conversa_id=$1 AND id>$2 ORDER BY id LIMIT 500', [id, desde]),
       b.query('SELECT id, estado, expira_em AS "expiraEm" FROM propostas WHERE conversa_id=$1', [id]),
+      !c.associado_id && codigoAtivo(b, id),
       c.status === 'fila' ? b.query(`SELECT count(*)::int AS n FROM conversas WHERE status='fila' AND passada_em<=$1`, [c.passada_em]) : null,
     ]);
-    return { status: c.status, atendente: c.atendente, primeiroNome: c.associado_nome?.split(' ')[0] ?? null, digitando: c.status === 'bot' && c.processar_em !== null,
+    return { status: c.status, atendente: c.atendente, primeiroNome: c.associado_nome?.split(' ')[0] ?? null, identificado: !!c.associado_id, esperandoCodigo: codigo, digitando: c.status === 'bot' && c.processar_em !== null,
       posicao: fila ? Math.max(1, fila.rows[0].n) : null, propostas: ps.rows, mensagens: ms.rows };
   });
 
@@ -82,7 +84,7 @@ export function rotasAssociado(app: FastifyInstance, s: Servicos): void {
   app.get<{ Params: { id: string } }>('/api/anexos/:id', async (req, r: FastifyReply) => {
     const a = (await b.query('SELECT conversa_id, tipo, dados FROM anexos WHERE id=$1', [z.uuid().parse(req.params.id)])).rows[0];
     let pode = false;
-    try { sessao(req, 'atendente'); pode = !!a; } catch { pode = !!a && (await minha(req)) === a.conversa_id; }
+    try { await exigir(b, req, 'conversas.ver'); pode = !!a; } catch { pode = !!a && (await minha(req)) === a.conversa_id; }
     if (!pode) throw new ErroPedido(404, 'Arquivo não encontrado.');
     return r.type(a.tipo).header('content-disposition', a.tipo === 'application/pdf' ? 'attachment; filename="anexo.pdf"' : 'inline').header('cache-control', 'private, no-store').send(a.dados);
   });

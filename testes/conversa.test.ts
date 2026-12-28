@@ -31,6 +31,14 @@ test('CPF e código nunca são gravados nem chegam ao modelo; depois do código 
   for (const segredo of ['98765432100', '987.654.321-00', codigo]) expect(tudo).not.toContain(segredo);
 });
 
+test('quem entra só com CPF e código, sem pedir nada, não gasta modelo nem vai para a fila', async () => {
+  const c = await novo();
+  await c.identificar(JOANA);
+  await c.esperar(/O que você precisa hoje/);
+  expect((await a.banco.query('SELECT status, processar_em FROM conversas WHERE id=$1', [c.id])).rows[0]).toEqual({ status: 'bot', processar_em: null });
+  expect(a.pedidos).toHaveLength(0);
+});
+
 test('CPF que existe e que não existe recebem a mesma resposta', async () => {
   const [x, y] = [await novo(), await novo()];
   await x.mandar(MARCOS); await y.mandar('529.982.247-25');

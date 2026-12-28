@@ -10,7 +10,7 @@ export interface Servicos { banco: Banco; consulta: ConsultaErp; modelo: () => P
 export type Status = 'bot' | 'fila' | 'humano' | 'encerrada';
 export interface Conversa {
   id: string; status: Status; associado_id: string | null; associado_nome: string | null; veiculos: { placa: string; modelo: string }[];
-  motivo: string | null; resumo: string | null; passada_em: Date | null; atendente: string | null; criada_em: Date; atividade_em: Date;
+  motivo: string | null; resumo: string | null; passada_em: Date | null; atendente: string | null; atendente_id: string | null; criada_em: Date; atividade_em: Date;
   processar_em: Date | null; trava: string | null; descartes: number; encerrada_por: string | null;
 }
 export type Autor = 'associado' | 'assistente' | 'atendente' | 'sistema';

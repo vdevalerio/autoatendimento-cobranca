@@ -17,9 +17,18 @@ rodar('docker', ['compose', 'up', '-d', '--wait']);
 
 const { config } = await import('../server/config.ts');
 const { abrirBanco, migrar } = await import('../server/banco.ts');
+const { EMAIL_ADMIN, EMAIL_ATENDENTE, semearUsuarios } = await import('../server/acesso/usuarios.ts');
 const banco = abrirBanco(config.bancoUrl);
 await migrar(banco);
+await semearUsuarios(banco, config.senhaAdmin, config.senhaAtendente);
 await banco.end();
 rodar('npm', ['run', 'build']);
 
-console.log(`\nPronto. Rode: npm start\n\n  Senha do admin:      ${config.senhaAdmin}\n  Senha do atendente:  ${config.senhaAtendente}\n  (ficam no arquivo .env)\n`);
+console.log(`
+Pronto. Rode: npm start
+
+  Entrada da equipe: http://localhost:${config.porta}/equipe
+  Administrador  ${EMAIL_ADMIN}  ${config.senhaAdmin}
+  Atendente      ${EMAIL_ATENDENTE}  ${config.senhaAtendente}
+  (senhas iniciais, guardadas no .env; valem até alguém trocar no painel)
+`);

@@ -7,8 +7,11 @@ import { dizer, encerrar, ErroPedido, lerConversa, type Servicos } from './conve
 const COMUNICADO = readFileSync(new URL('../../conhecimento/originais/C5-comunicado-14-INTERNO.md', import.meta.url), 'utf8')
   .split('\n').filter((l) => l && !l.startsWith('<!--') && !l.startsWith('#')).join(' ');
 
+/** O nome é o que o associado vê; quem vale para conferir o dono é o id. */
+export interface Quem { id: string; nome: string }
+
 export async function listar(b: Banco) {
-  return (await b.query(`SELECT c.id, c.status, c.associado_nome AS nome, c.motivo, c.atendente, c.passada_em AS "passadaEm",
+  return (await b.query(`SELECT c.id, c.status, c.associado_nome AS nome, c.motivo, c.atendente, c.atendente_id AS "atendenteId", c.passada_em AS "passadaEm",
       m.texto AS ultima, m.autor AS "ultimoAutor", m.criada_em AS "ultimaEm"
     FROM conversas c LEFT JOIN LATERAL (SELECT texto, autor, criada_em FROM mensagens WHERE conversa_id=c.id AND autor<>'sistema' ORDER BY id DESC LIMIT 1) m ON true
     WHERE c.status IN ('fila','humano') ORDER BY c.passada_em LIMIT 200`)).rows;
@@ -24,7 +27,7 @@ export async function detalhe(b: Banco, id: string) {
   ]);
   return {
     id: c.id, status: c.status, nome: c.associado_nome, identificado: !!c.associado_id, veiculos: c.veiculos, motivo: c.motivo, resumo: c.resumo,
-    passadaEm: c.passada_em, atendente: c.atendente, mensagens: mensagens.rows, propostas: propostas.rows,
+    passadaEm: c.passada_em, atendente: c.atendente, atendenteId: c.atendente_id, mensagens: mensagens.rows, propostas: propostas.rows,
     ferramentas: turnos.rows.flatMap((t) => (t.ferramentas as { nome: string }[]).map((f) => f.nome)),
     notaInterna: ['desconto', 'cancelamento'].includes(c.motivo ?? '') ? COMUNICADO : null,
   };
@@ -39,37 +42,41 @@ export async function debitos(s: Servicos, id: string) {
     original: b.valorOriginal, total: await s.consulta.valor(b.id).then((v) => v.total, () => null) })));
 }
 
-export async function assumir(b: Banco, id: string, atendente: string): Promise<void> {
+export async function assumir(b: Banco, id: string, quem: Quem): Promise<void> {
   await transacao(b, async (t) => {
+    // Com trava: quem perde o acesso neste instante não fica com uma conversa que ninguém mais poderia assumir.
+    const pode = await t.query(`SELECT 1 FROM usuarios u JOIN perfis p ON p.id=u.perfil_id
+      WHERE u.id=$1 AND u.ativo AND (p.protegido OR 'conversas.atender'=ANY(p.permissoes)) FOR SHARE OF u, p`, [quem.id]);
+    if (!pode.rowCount) throw new ErroPedido(403, 'Seu perfil não tem acesso a isto.');
     // Dois atendentes clicando juntos: só um UPDATE encontra a conversa na fila.
-    const r = await t.query(`UPDATE conversas SET status='humano', atendente=$2, assumida_em=now() WHERE id=$1 AND status='fila'`, [id, atendente]);
+    const r = await t.query(`UPDATE conversas SET status='humano', atendente=$2, atendente_id=$3, assumida_em=now() WHERE id=$1 AND status='fila'`, [id, quem.nome, quem.id]);
     if (!r.rowCount) throw new ErroPedido(409, 'Outra pessoa já assumiu esta conversa.');
-    await dizer(t, id, 'sistema', `${atendente} assumiu o atendimento.`);
+    await dizer(t, id, 'sistema', `${quem.nome} assumiu o atendimento.`);
   });
 }
 
-async function comMinha<T>(b: Banco, id: string, atendente: string, f: (t: Parameters<Parameters<typeof transacao<T>>[1]>[0]) => Promise<T>): Promise<T> {
+async function comMinha<T>(b: Banco, id: string, quem: Quem, f: (t: Parameters<Parameters<typeof transacao<T>>[1]>[0]) => Promise<T>): Promise<T> {
   return transacao(b, async (t) => {
     const c = await lerConversa(t, id, true);
-    if (c.status !== 'humano' || c.atendente !== atendente) throw new ErroPedido(409, 'Esta conversa não está com você.');
+    if (c.status !== 'humano' || c.atendente_id !== quem.id) throw new ErroPedido(409, 'Esta conversa não está com você.');
     return f(t);
   });
 }
 
-export const responder = (b: Banco, id: string, atendente: string, texto: string) => comMinha(b, id, atendente, async (t) => {
+export const responder = (b: Banco, id: string, quem: Quem, texto: string) => comMinha(b, id, quem, async (t) => {
   await dizer(t, id, 'atendente', texto);
   await t.query('UPDATE conversas SET atividade_em=now() WHERE id=$1', [id]);
 });
-export const devolver = (b: Banco, id: string, atendente: string) => comMinha(b, id, atendente, async (t) => {
-  await t.query(`UPDATE conversas SET status='bot', atendente=NULL, atividade_em=now() WHERE id=$1`, [id]);
+export const devolver = (b: Banco, id: string, quem: Quem) => comMinha(b, id, quem, async (t) => {
+  await t.query(`UPDATE conversas SET status='bot', atendente=NULL, atendente_id=NULL, atividade_em=now() WHERE id=$1`, [id]);
   await dizer(t, id, 'sistema', 'O atendente devolveu a conversa ao assistente virtual. Pode continuar escrevendo aqui.');
 });
-export const finalizar = (b: Banco, id: string, atendente: string) => comMinha(b, id, atendente, async (t) => {
+export const finalizar = (b: Banco, id: string, quem: Quem) => comMinha(b, id, quem, async (t) => {
   await encerrar(t, id, 'atendente', 'Atendimento encerrado. Quando precisar, é só começar outra conversa.');
 });
 
 /** Fecha a dúvida de um acordo incerto depois que o atendente conferiu no ERP. */
-export const resolverAcordo = (b: Banco, id: string, atendente: string, propostaId: string, acordoId: string | null) => comMinha(b, id, atendente, async (t) => {
+export const resolverAcordo = (b: Banco, id: string, quem: Quem, propostaId: string, acordoId: string | null) => comMinha(b, id, quem, async (t) => {
   const r = await t.query(`UPDATE propostas SET estado=$3, acordo_id=$4 WHERE id=$1 AND conversa_id=$2 AND estado='incerta'`,
     [propostaId, id, acordoId ? 'registrada' : 'recusada', acordoId]);
   if (!r.rowCount) throw new ErroPedido(409, 'Este acordo não está mais em dúvida.');

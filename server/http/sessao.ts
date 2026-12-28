@@ -1,6 +1,8 @@
 import type { FastifyReply, FastifyRequest } from 'fastify';
+import type { Permissao } from '../acesso/permissoes.ts';
+import { daSessao, type Eu } from '../acesso/usuarios.ts';
+import type { Banco } from '../banco.ts';
 import { ErroPedido } from '../conversa/conversa.ts';
-import { hmac, iguais } from '../segredos.ts';
 
 export function lerCookie(req: FastifyRequest, nome: string): string | null {
   for (const parte of (req.headers.cookie ?? '').split(';')) {
@@ -18,32 +20,33 @@ export function porCookie(req: FastifyRequest, r: FastifyReply, nome: string, va
   r.header('set-cookie', antigos ? [antigos as string, novo].flat() : novo);
 }
 
-export type Papel = 'admin' | 'atendente';
-export interface Sessao { papel: Papel; nome: string; expira: number }
-const DURACAO_S = 8 * 3600;
-
-export function abrirSessao(req: FastifyRequest, r: FastifyReply, papel: Papel, nome: string): void {
-  const dados = Buffer.from(JSON.stringify({ papel, nome, expira: Date.now() + DURACAO_S * 1000 } satisfies Sessao)).toString('base64url');
-  porCookie(req, r, papel, `${dados}.${hmac('sessao', dados)}`, DURACAO_S);
+/** Quem está logado. Não olha permissão: serve para /api/eu e para a troca de senha obrigatória. */
+export async function logado(b: Banco, req: FastifyRequest): Promise<Eu> {
+  const eu = await daSessao(b, lerCookie(req, 'equipe'));
+  if (!eu) throw new ErroPedido(401, 'Entre para continuar.');
+  return eu;
 }
-
-export function sessao(req: FastifyRequest, papel: Papel): Sessao {
-  const [dados, assinatura] = (lerCookie(req, papel) ?? '').split('.');
-  if (dados && assinatura && iguais(assinatura, hmac('sessao', dados))) {
-    const s = JSON.parse(Buffer.from(dados, 'base64url').toString()) as Sessao;
-    if (s.papel === papel && s.expira > Date.now()) return s;
-  }
-  throw new ErroPedido(401, 'Entre para continuar.');
+/** Basta ter uma das permissões. A tela esconde o que não pode, mas quem protege é isto aqui. */
+export async function exigir(b: Banco, req: FastifyRequest, ...uma: Permissao[]): Promise<Eu> {
+  const eu = await logado(b, req);
+  if (eu.trocarSenha) throw new ErroPedido(403, 'Troque a senha temporária antes de continuar.');
+  if (!uma.some((p) => eu.permissoes.includes(p))) throw new ErroPedido(403, 'Seu perfil não tem acesso a isto.');
+  return eu;
 }
 
 /** Limite simples em memória, por instância. Com várias instâncias, isto vai para o balanceador (ver CORTES.md). */
-export function limitePorIp(max: number, janelaMs: number) {
+export function limitador(max: number, janelaMs: number) {
   const usos = new Map<string, { n: number; ate: number }>();
-  return (req: FastifyRequest) => {
-    const agora = Date.now();
-    if (usos.size > 50_000) for (const [k, v] of usos) if (v.ate < agora) usos.delete(k);
-    const u = usos.get(req.ip);
-    if (!u || u.ate < agora) { usos.set(req.ip, { n: 1, ate: agora + janelaMs }); return; }
-    if (++u.n > max) throw new ErroPedido(429, 'Muitas tentativas. Espere alguns minutos.');
+  return {
+    contar(chave: string) {
+      const agora = Date.now();
+      if (usos.size > 50_000) for (const [k, v] of usos) if (v.ate < agora) usos.delete(k);
+      const u = usos.get(chave);
+      if (!u || u.ate < agora) { usos.set(chave, { n: 1, ate: agora + janelaMs }); return; }
+      if (++u.n > max) throw new ErroPedido(429, 'Muitas tentativas. Espere alguns minutos.');
+    },
+    devolver(chave: string) { const u = usos.get(chave); if (u) u.n--; },
+    zerar(chave: string) { usos.delete(chave); },
   };
 }
+export function limitePorIp(max: number, janelaMs: number) { const l = limitador(max, janelaMs); return (req: FastifyRequest) => l.contar(req.ip); }

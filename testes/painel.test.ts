@@ -1,20 +1,14 @@
 import { afterAll, beforeAll, expect, test } from 'vitest';
+import { EMAIL_ADMIN, EMAIL_ATENDENTE } from '../server/acesso/usuarios.ts';
 import { config } from '../server/config.ts';
-import { Cliente, subir } from './apoio.ts';
+import { Cliente, entrar, subir } from './apoio.ts';
 
 let a: Awaited<ReturnType<typeof subir>>;
 beforeAll(async () => { a = await subir(); });
 afterAll(() => a.derrubar());
 
-async function entrar(papel: 'admin' | 'atendente', nome = '') {
-  const r = await a.app.inject({ method: 'POST', url: '/api/entrar', payload: { papel, nome, senha: papel === 'admin' ? config.senhaAdmin : config.senhaAtendente } });
-  expect(r.statusCode).toBe(200);
-  const cookie = String(r.headers['set-cookie']).split(';')[0]!;
-  return (method: 'GET' | 'POST' | 'PUT', url: string, payload?: object) => a.app.inject({ method, url, payload, headers: { cookie } });
-}
-
 test('a chave da IA não volta em nenhuma resposta e fica cifrada no banco', async () => {
-  const admin = await entrar('admin');
+  const admin = await entrar(a.app, EMAIL_ADMIN, config.senhaAdmin);
   const chave = 'sk-teste-SEGREDO-123456789-wxyz';
   const corpo = { provedor: 'openai', urlBase: 'http://127.0.0.1:9', modelo: 'm', chave, precoEntrada: 1, precoSaida: 1 };
   const respostas = [await admin('PUT', '/api/admin/ia', corpo), await admin('GET', '/api/admin/ia'), await admin('POST', '/api/admin/ia/testar', corpo)];
@@ -26,9 +20,9 @@ test('a chave da IA não volta em nenhuma resposta e fica cifrada no banco', asy
   expect(desvio.statusCode).toBe(400);
 });
 
-test('atendente não entra no admin, e ninguém entra sem sessão', async () => {
-  const at = await entrar('atendente', 'Bia');
-  expect((await at('GET', '/api/admin/ia')).statusCode).toBe(401);
+test('atendente não configura a IA, e ninguém entra sem sessão', async () => {
+  const at = await entrar(a.app, EMAIL_ATENDENTE, config.senhaAtendente);
+  expect((await at('GET', '/api/admin/ia')).statusCode).toBe(403);
   for (const url of ['/api/admin/ia', '/api/admin/metricas', '/api/painel/conversas']) expect((await a.app.inject({ url })).statusCode).toBe(401);
 });
 
@@ -37,7 +31,7 @@ test('só um atendente assume; o assistente se cala; conversa volta ao assistent
   const c = await new Cliente(a.app, a.banco).abrir();
   await c.mandar('quero falar com gente');
   await c.esperar(/Passei sua conversa/);
-  const [x, y] = [await entrar('atendente', 'Bia'), await entrar('atendente', 'Caio')];
+  const [x, y] = [await entrar(a.app, EMAIL_ATENDENTE, config.senhaAtendente), await entrar(a.app, EMAIL_ADMIN, config.senhaAdmin)];
   const rs = await Promise.all([x('POST', `/api/painel/conversas/${c.id}/assumir`), y('POST', `/api/painel/conversas/${c.id}/assumir`)]);
   expect(rs.map((r) => r.statusCode).sort()).toEqual([200, 409]);
   const [dono, outro] = rs[0]!.statusCode === 200 ? [x, y] : [y, x];
