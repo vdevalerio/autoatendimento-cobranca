@@ -79,11 +79,12 @@ test('toda rota aparece uma vez, dentro do grupo da sua funcionalidade', async (
   expect(linhas.length).toBe([...texto.matchAll(/^## .* · (\d+) rotas?$/gm)].reduce((n, m) => n + Number(m[1]), 0));
 });
 
-test('documentação aberta não pede entrada e não mostra o e-mail da equipe', async () => {
-  const lista = (await a.app.inject({ url: '/api/documentacao' })).json() as { id: string }[];
-  expect(lista.map((d) => d.id)).toEqual(['visao-geral', 'decisoes', 'avaliacao', 'cortes', 'uso-de-ia']);
-  for (const d of lista) { const r = await a.app.inject({ url: `/api/documentacao/${d.id}` }); expect(r.statusCode).toBe(200); expect(r.body).not.toContain('@associacao.local'); }
-  for (const id of ['seguranca', 'rotas', '..%2F.env']) expect((await a.app.inject({ url: `/api/documentacao/${id}` })).statusCode).toBe(404);
+test('não há documentação sem entrar, e o painel não mostra decisões nem cortes', async () => {
+  for (const url of ['/api/documentacao', '/api/documentacao/visao-geral', '/api/documentacao/decisoes']) expect((await a.app.inject({ url })).statusCode).toBe(404);
+  const pedir = await admin(), lista = (await pedir('GET', '/api/admin/documentacao')).json() as { id: string }[];
+  expect(lista.map((d) => d.id)).toEqual(['visao-geral', 'avaliacao', 'uso-de-ia', 'operacao', 'seguranca', 'arquitetura', 'rotas']);
+  for (const d of lista) expect((await pedir('GET', `/api/admin/documentacao/${d.id}`)).statusCode).toBe(200);
+  for (const id of ['decisoes', 'cortes', '..%2F.env']) expect((await pedir('GET', `/api/admin/documentacao/${id}`)).statusCode).toBe(404);
 });
 
 test('rota nova que muda algo e não está no registro impede o servidor de subir', () => {

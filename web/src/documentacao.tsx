@@ -1,11 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { api } from './api.ts';
-import { Escudo } from './entrada.tsx';
 import { ancora, blocos, secoes, texto, titulos } from './markdown.tsx';
 import { ir, Link, useCaminho } from './navegar.tsx';
 import type { PropsTela } from './painel/casca.tsx';
 import { Falha } from './pecas.tsx';
-import { BotaoTema } from './tema.tsx';
 
 interface Item { id: string; titulo: string; arquivo: string }
 interface Aberto { id: string; titulo: string; texto: string }
@@ -14,10 +12,9 @@ const MIN_SECOES = 3;
 /** A partir daqui o documento é de consulta: abre recolhido, para a lista de seções caber na tela. */
 const MUITAS = 8;
 const abrirAte = (id: string) => { const e = id && document.getElementById(decodeURIComponent(id)); for (let d = e && e.closest('details'); d; d = d.parentElement?.closest('details') ?? null) d.open = true; return e; };
-const mensagem = (e: unknown) => (e as Error).message;
 
-/** Índice à esquerda, texto à direita. A mesma peça serve à página pública e à do administrador. */
-function Leitor({ fonte, base, id, aoErro = mensagem }: { fonte: string; base: string; id: string; aoErro?: (e: unknown) => string }) {
+/** Índice à esquerda, texto à direita. */
+function Leitor({ fonte, base, id, aoErro }: { fonte: string; base: string; id: string; aoErro: PropsTela['aoErro'] }) {
   const [lista, setLista] = useState<Item[] | null>(null);
   const [doc, setDoc] = useState<Aberto | null>(null);
   const [erro, setErro] = useState('');
@@ -68,20 +65,11 @@ function Leitor({ fonte, base, id, aoErro = mensagem }: { fonte: string; base: s
 }
 
 const idDe = (caminho: string, base: string) => { try { return decodeURIComponent(caminho.slice(base.length + 1)); } catch { return ''; } };
-export function DocumentacaoPublica() {
-  const id = idDe(useCaminho(), '/documentacao');
-  return (
-    <div className="pagina-publica">
-      <header><Link href="/" className="marca"><Escudo /><span>Documentação do projeto</span></Link><span className="lado"><BotaoTema /><Link className="botao pequeno fantasma" href="/">Entrar</Link></span></header>
-      <main className="pagina"><Leitor fonte="/api/documentacao" base="/documentacao" id={id} /></main>
-    </div>
-  );
-}
 export function DocumentacaoInterna({ aoErro }: PropsTela) {
   const id = idDe(useCaminho(), '/painel/documentacao');
   return (
     <main className="pagina">
-      <header className="cabecalho"><div><p>Documentação interna: só o perfil Administrador abre esta área. A parte aberta a todos está em <Link href="/documentacao">Documentação do projeto</Link>.</p></div></header>
+      <header className="cabecalho"><div><p>Documentação interna: só o perfil Administrador abre esta área.</p></div></header>
       <Leitor fonte="/api/admin/documentacao" base="/painel/documentacao" id={id} aoErro={aoErro} />
     </main>
   );

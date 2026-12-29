@@ -1,7 +1,7 @@
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import type { Servicos } from '../conversa/conversa.ts';
-import { abrirInterno, abrirPublico, indiceInterno, indicePublico } from '../documentacao.ts';
+import { abrirInterno, indiceInterno } from '../documentacao.ts';
 import { listarNotificacoes, marcarLidas } from '../notificacoes.ts';
 import { listarRegistros, type RotaDoSistema } from '../registro.ts';
 import { exigir } from './sessao.ts';
@@ -28,8 +28,6 @@ export function rotasSistema(app: FastifyInstance, s: Servicos, rotas: RotaDoSis
     return listarRegistros(b, z.object({ de: Dia, ate: Dia, quem: z.enum(['equipe', 'associado', 'sistema', 'desconhecido']).optional() }).parse(req.query));
   });
 
-  app.get('/api/documentacao', indicePublico);
-  app.get('/api/documentacao/:id', (req) => abrirPublico(Doc.parse(req.params).id));
   app.get('/api/admin/documentacao', async (req) => { await exigir(b, req, 'documentacao.interna'); return indiceInterno(); });
   app.get('/api/admin/documentacao/:id', async (req) => { await exigir(b, req, 'documentacao.interna'); return abrirInterno(Doc.parse(req.params).id, rotas); });
 }

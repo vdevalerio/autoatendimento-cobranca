@@ -155,7 +155,6 @@ export function Entrada() {
       <main className="acesso">
         <div className="canto"><BotaoTema /></div>
         <Entrar demo={demo} reagir={reagir} />
-        <p className="pe-acesso"><Link href="/documentacao">Documentação do projeto</Link></p>
       </main>
     </div>
   );

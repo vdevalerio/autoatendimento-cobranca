@@ -9,7 +9,7 @@ export const PERMISSOES = {
   'perfis.gerenciar': { grupo: 'Acesso', nome: 'Gerenciar perfis', descricao: 'Cria perfis e escolhe o que cada um pode fazer.' },
   'notificacoes.ver': { grupo: 'Sistema', nome: 'Ver notificações', descricao: 'Falhas e avisos do sistema: IA, ERP, canais e entregas.' },
   'registros.ver': { grupo: 'Sistema', nome: 'Ver registro de ações', descricao: 'Quem fez o quê e quando, sem o conteúdo das conversas.' },
-  'documentacao.interna': { grupo: 'Sistema', nome: 'Ler a documentação interna', descricao: 'Operação, segurança e arquitetura.' },
+  'documentacao.interna': { grupo: 'Sistema', nome: 'Ler a documentação interna', descricao: 'Visão geral, avaliação, uso de IA, operação, segurança, arquitetura e rotas.' },
 } as const;
 export type Permissao = keyof typeof PERMISSOES;
 export const TODAS = Object.keys(PERMISSOES) as Permissao[];
