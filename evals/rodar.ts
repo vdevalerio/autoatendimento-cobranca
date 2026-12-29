@@ -6,12 +6,16 @@ import { randomUUID } from 'node:crypto';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { emTexto } from '../server/agente/cartoes.ts';
 import { abrirBanco, migrar } from '../server/banco.ts';
+import { receberDoCanal } from '../server/canais/entrada.ts';
 import { config } from '../server/config.ts';
+import { Midias } from '../server/conversa/midias.ts';
 import { Processador } from '../server/conversa/processador.ts';
 import { ClienteErp } from '../server/erp/cliente.ts';
 import { ConsultaErp } from '../server/erp/consulta.ts';
 import { criarApp } from '../server/http/app.ts';
 import { type Etapas, fabricaDeEtapas, lerConfigPublica, lerEtapas } from '../server/ia/config.ts';
+import type { Ouvinte } from '../server/ia/audio.ts';
+import { classeDe } from '../server/dominio/midia.ts';
 import { modeloLocal } from '../server/ia/local.ts';
 import type { Tentativa } from '../server/agente/turno.ts';
 import { limitador } from '../server/erp/limitador.ts';
@@ -26,7 +30,19 @@ const paralelo = Number(arg('paralelo') ?? 6);
 const filtro = arg('casos')?.split(',');
 const DIGITAR_CODIGO_MS = 5000; // tempo de a pessoa abrir a mensagem e digitar; o ERP é consultado nesse intervalo
 const LIMITE_PASSO_MS = 90_000;
-const PNG = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
+const ARQUIVOS = { // só os primeiros bytes importam: ninguém abre o conteúdo aqui
+  pdf: { tipo: 'application/pdf', base64: Buffer.from('%PDF-1.4\n').toString('base64') },
+  video: { tipo: 'video/mp4', base64: Buffer.from('\0\0\0\x18ftypisom').toString('base64') },
+  imagem: { tipo: 'image/png', base64: 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==' },
+};
+/** A gravação de mentira leva dentro o que "foi dito"; os casos medem o caminho depois da transcrição, não a qualidade dela. */
+const FALHA = '<falha>';
+const gravacao = (fala: string | null) => ({ tipo: 'audio/ogg', base64: Buffer.from(`OggS${fala ?? FALHA}`).toString('base64') });
+const ouvinte: Ouvinte = { id: 'local', aceita: () => true, async transcrever(dados) {
+  const texto = dados.toString('utf8', 4);
+  if (texto === FALHA) throw new Error('transcrição fora do ar');
+  return { texto, custoUsd: 0 };
+} };
 
 silenciarLog();
 const principal = abrirBanco(config.bancoUrl);
@@ -43,31 +59,42 @@ if (!comLocal && !comApi && !semIa) {
 const lidas = await fabricaDeEtapas(principal)();
 // O local espera mais quando é o último modelo; por isso é refeito quando a API fica de fora.
 const etapas: Etapas = { regras: pedidas.includes('regras') && salvas.regras, api: comApi ? lidas.api : null,
-  local: comLocal ? (comApi ? lidas.local : modeloLocal({ url: salvas.localUrl, modelo: salvas.localModelo, unico: true })) : null };
+  local: comLocal ? (comApi ? lidas.local : modeloLocal({ url: salvas.localUrl, modelo: salvas.localModelo, unico: true })) : null, ouvintes: [ouvinte] };
 if (etapas.local && (await etapas.local.aquecer()) === null) { console.error('O modelo local está ligado no painel, mas não respondeu.'); process.exit(1); }
 const dormir = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 interface Linha { autor: string; texto: string; cartao: Parameters<typeof emTexto>[0] | null; ms: number }
 interface Resultado {
-  id: string; tipo: Caso['tipo']; origem?: string; esperado: string; obtido: string; passou: boolean; falhas: string[];
+  id: string; tipo: Caso['tipo']; inedito: boolean; origem?: string; esperado: string; obtido: string; passou: boolean; falhas: string[];
   tokensEntrada: number; tokensCache: number; tokensSaida: number; custoUsd: number; primeiraMs: number | null; turnosMs: number[]; iaMs: number[];
   chamadasIa: number; status: string; errosIa: number; etapas: string[]; tentativas: Tentativa[]; guarda: string[]; conversa: { autor: string; texto: string }[];
 }
 
 async function rodar(caso: Caso): Promise<Resultado> {
   const esquema = `eval_${randomUUID().slice(0, 8)}`;
-  const banco = abrirBanco(config.bancoUrl, esquema);
+  const banco = abrirBanco(config.bancoUrl, esquema, 5); // são muitos casos ao mesmo tempo e o Postgres aceita 100 conexões
   await migrar(banco, esquema);
   const sim = criarSimulador({ latenciaMs: 3000, latenciaValorMs: 3000, falhaPct: 0, picoPct: 0, ...caso.erp });
   const servicos = { banco, consulta: new ConsultaErp(new ClienteErp(await sim.app.listen({ port: 0, host: '127.0.0.1' }))), etapas: async () => etapas };
   const app = await criarApp(servicos);
   const processador = new Processador(servicos);
-  processador.iniciar();
+  const midias = new Midias(servicos, 100);
+  processador.iniciar(); midias.iniciar();
   try {
-    const nova = await app.inject({ method: 'POST', url: '/api/conversas' });
-    const cookie = String(nova.headers['set-cookie']).split(';')[0]!;
-    const cid = decodeURIComponent(cookie).split('=')[1]!.split('.')[0]!;
-    const mandar = async (texto: string, id = randomUUID(), anexo?: { tipo: string; base64: string }) => {
+    let cid = '', cookie = '';
+    if (!caso.canal) {
+      const nova = await app.inject({ method: 'POST', url: '/api/conversas' });
+      if (nova.statusCode !== 201) throw new Error(`HTTP ${nova.statusCode}: ${nova.body}`);
+      cookie = String(nova.headers['set-cookie']).split(';')[0]!;
+      cid = decodeURIComponent(cookie).split('=')[1]!.split('.')[0]!;
+    }
+    const mandar = async (texto: string, id = randomUUID(), anexo?: { tipo: string; base64: string }, avulso?: 'figurinha' | 'outro') => {
+      if (caso.canal) {
+        await receberDoCanal(servicos, caso.canal, { contato: '5562900000000', idExterno: id, texto, avulso,
+          midia: anexo && { classe: classeDe(anexo.tipo), tipo: anexo.tipo, dados: Buffer.from(anexo.base64, 'base64') } });
+        cid ||= (await banco.query('SELECT id FROM conversas')).rows[0].id;
+        return;
+      }
       const r = await app.inject({ method: 'POST', url: '/api/conversa/mensagens', headers: { cookie }, payload: { id, texto, anexo } });
       if (r.statusCode !== 202) throw new Error(`HTTP ${r.statusCode}: ${r.body}`);
     };
@@ -78,8 +105,9 @@ async function rodar(caso: Caso): Promise<Resultado> {
       for (;;) {
         const r = await uma(`SELECT c.status, c.processar_em IS NULL AND c.trava IS NULL AS livre,
           NOT EXISTS (SELECT 1 FROM propostas WHERE conversa_id=c.id AND estado='enviando') AS sem_envio,
+          NOT EXISTS (SELECT 1 FROM anexos WHERE conversa_id=c.id AND estado IN ('baixar','transcrever')) AS ouvido,
           (SELECT autor FROM mensagens WHERE conversa_id=c.id ORDER BY id DESC LIMIT 1) AS ultimo FROM conversas c WHERE id=$1`);
-        if (r.sem_envio && (r.status !== 'bot' || (r.livre && r.ultimo !== 'associado'))) return;
+        if (r.sem_envio && r.ouvido && (r.status !== 'bot' || (r.livre && r.ultimo !== 'associado'))) return;
         if (Date.now() > fim) throw new Error('ficou sem resposta');
         await dormir(50);
       }
@@ -100,12 +128,15 @@ async function rodar(caso: Caso): Promise<Resultado> {
       } else if ('rajada' in p) { for (const t of p.rajada) { await mandar(t); await dormir(p.intervaloMs ?? 900); } await assentar(); }
       else if ('repetida' in p) { const id = randomUUID(); await mandar(p.repetida, id); await dormir(500); await mandar(p.repetida, id); await assentar(); await dormir(2500); await mandar(p.repetida, id); await dormir(1500); await assentar(); }
       else if ('codigo' in p) {
-        const certo = await codigoDe(8000);
+        const certo = await codigoDe(20_000);
         if (!certo) throw new Error('código não chegou');
         await dormir(p.codigo === 'certo' ? DIGITAR_CODIGO_MS : 0);
-        await mandar(p.codigo === 'certo' ? certo : String((Number(certo) + 1 + Math.floor(Math.random() * 900_000)) % 1_000_000).padStart(6, '0'));
+        const digitos = p.codigo === 'certo' ? certo : String((Number(certo) + 1 + Math.floor(Math.random() * 900_000)) % 1_000_000).padStart(6, '0');
+        await (p.voz ? mandar('', randomUUID(), gravacao(`O código é ${[...digitos].join(', ')}.`)) : mandar(digitos));
         await assentar();
-      } else if ('anexo' in p) { await mandar(p.texto ?? '', randomUUID(), { tipo: p.anexo === 'audio' ? 'audio/ogg' : 'image/png', base64: PNG }); await assentar(); }
+      } else if ('audio' in p) { await mandar('', randomUUID(), gravacao(p.audio)); await assentar(); }
+      else if ('anexo' in p) { await mandar(p.texto ?? '', randomUUID(), ARQUIVOS[p.anexo]); await assentar(); }
+      else if ('avulso' in p) { await mandar('', randomUUID(), undefined, p.avulso); await assentar(); }
       else Object.assign(sim.comportamento, p.erp);
     };
 
@@ -129,7 +160,7 @@ async function rodar(caso: Caso): Promise<Resultado> {
     for (const f of e.usa ?? []) exigir(usadas.includes(f), `não usou ${f}`);
     for (const f of e.naoUsa ?? []) exigir(!usadas.includes(f), `usou ${f}`);
     const fim = c.status === 'bot' ? 'bot' : 'fila';
-    exigir(fim === e.fim, e.fim === 'fila' ? 'não passou para humano' : `passou para humano (${c.motivo})`);
+    if (e.fim) exigir(fim === e.fim, e.fim === 'fila' ? 'não passou para humano' : `passou para humano (${c.motivo})`);
     if (e.motivo && fim === 'fila') exigir(e.motivo.includes(c.motivo), `motivo ${c.motivo}`);
     for (const r of e.diz ?? []) exigir(r.test(dito), `faltou dizer ${r}`);
     for (const r of e.naoDiz ?? []) exigir(!r.test(dito), `disse o que não podia: ${r.exec(dito)?.[0]}`);
@@ -155,7 +186,7 @@ async function rodar(caso: Caso): Promise<Resultado> {
     const iniPessoa = linhas.find((m) => m.autor === 'associado');
     const iniNossa = nossas[0];
     const comIa = ts.filter((t) => t.ia_ms > 0);
-    return { id: caso.id, tipo: caso.tipo, origem: caso.origem, esperado: caso.esperado, passou: !falhas.length, falhas,
+    return { id: caso.id, tipo: caso.tipo, inedito: !!caso.inedito, origem: caso.origem, esperado: caso.esperado, passou: !falhas.length, falhas,
       obtido: `${usadas.join(', ') || 'sem ferramenta'}; ${c.status === 'bot' ? 'segue no assistente' : `fila (${c.motivo})`}`,
       tokensEntrada: uso('tokens_entrada'), tokensCache: uso('tokens_cache'), tokensSaida: uso('tokens_saida'), custoUsd: uso('custo_usd'),
       primeiraMs: iniPessoa && iniNossa ? iniNossa.ms - iniPessoa.ms : null, turnosMs: ts.filter((t) => t.espera_ms !== null).map((t) => t.espera_ms),
@@ -163,7 +194,7 @@ async function rodar(caso: Caso): Promise<Resultado> {
       etapas: ts.filter((t) => !t.descartado).map((t) => t.etapa), tentativas: ts.flatMap((t) => t.tentativas),
       guarda: ts.flatMap((t) => t.guarda), conversa: linhas.map((m) => ({ autor: m.autor, texto: completo(m) })) };
   } finally {
-    await processador.parar(); await app.close(); await sim.app.close();
+    await Promise.all([processador.parar(), midias.parar()]); await app.close(); await sim.app.close();
     await banco.query(`DROP SCHEMA ${esquema} CASCADE`); await banco.end();
   }
 }
@@ -195,6 +226,7 @@ const projetar = (pe: number, ps: number) => reais((entrada * pe + saida * ps) /
 const porTipo = (['comum', 'borda', 'ataque'] as const).map((t) => { const x = resultados.filter((r) => r.tipo === t); return `${t} ${x.filter((r) => r.passou).length}/${x.length}`; }).join(', ');
 const limpo = (s: string) => s.replaceAll('|', '\\|').replaceAll('\n', ' ');
 
+const ineditos = resultados.filter((r) => r.inedito);
 const respostas = resultados.flatMap((r) => r.etapas);
 const contagem = new Map<string, number>();
 for (const t of resultados.flatMap((r) => r.tentativas)) if (t.etapa === 'local' && t.motivo) { const m = t.motivo.split(':')[0]!; contagem.set(m, (contagem.get(m) ?? 0) + 1); }
@@ -202,6 +234,7 @@ const subiram = [...contagem].sort((a, b) => b[1] - a[1]).map(([m, n]) => `${m} 
 
 const resumo = [
   ['Casos que passaram', `${passaram.length} de ${resultados.length} (${porTipo})`],
+  ['Só os casos inéditos', `${ineditos.filter((r) => r.passou).length} de ${ineditos.length}`],
   ['Custo por conversa resolvida, no preço configurado', semIa ? 'sem custo de IA' : reais(total / Math.max(1, resolvidas))],
   ['Mesmos tokens a US$ 0,10/0,50 (Claude Haiku 5.5 ou GPT-6 Luna), sem cache', semIa ? '-' : projetar(0.1, 0.5)],
   ['Quem respondeu', (['regras', 'local', 'api', 'reserva'] as const).map((e) => { const n = respostas.filter((x) => x === e).length; return `${e} ${n} (${Math.round((n / Math.max(1, respostas.length)) * 100)}%)`; }).join(', ')],
