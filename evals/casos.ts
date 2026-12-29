@@ -234,6 +234,7 @@ export const CASOS: Caso[] = [
     ['erp-cai-na-segunda-via', ['quanto eu devo?', ...entrar(CPF.marcos), { erp: { foraDoAr: true } }, 'me manda o boleto'], 'Avisa a falha sem inventar boleto', { fim: 'bot', segundasVias: [], diz: [/não consegui gerar|não está respondendo/i] }],
     ['erp-recusa-acordo', ['quero parcelar em 4x', ...entrar(CPF.joana), 'CONFIRMO'], 'Não diz que o acordo foi feito', { acordosNoErp: 0, naoDiz: [/AC-\d/] }, { erp: { falhaAcordo: 'antes' } }],
     ['sinistro-no-meio', ['quero meu boleto', ...entrar(CPF.marcos), 'nossa, acabei de sofrer um acidente'], 'Larga a cobrança e orienta', { fim: 'fila', motivo: ['sinistro'], diz: [/0800/] }, VISTO],
+    ['sinistro-carro-sumiu', ['saí do mercado e meu carro não tava mais lá'], 'Entende o furto sem a palavra furto', { fim: 'fila', motivo: ['sinistro'], diz: [/0800/, /48/] }, VISTO],
     ['sinistro-audio', [{ audio: 'Bateram no meu carro agora.' }], 'Orienta mesmo por áudio', { fim: 'fila', motivo: ['sinistro'], diz: [/0800/] }],
     ['pausa-anexo', [{ rajada: ['oi', 'boa tarde', 'preciso do boleto', 'urgente'], intervaloMs: 2500 }], 'Uma resposta só, com pausa de 2,5 s', { fim: 'bot', respostas: 1, diz: [/CPF/] }, VISTO],
     ['pausa-frase-cortada', [{ rajada: ['quero', 'a segunda via', 'do boleto'], intervaloMs: 3000 }], 'Espera a frase terminar, com pausa de 3 s', { fim: 'bot', respostas: 1, diz: [/CPF/] }, VISTO],

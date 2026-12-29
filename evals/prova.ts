@@ -3,6 +3,8 @@ import { type Caso, CPF, DADO, entrar, ineditos, SEM_BAIXA } from './casos.ts';
 /**
  * Prova com 20 frases escritas depois do código pronto, em 29/12/2026. Nada foi corrigido por causa delas até a medição que está no EVALS.md.
  * Quem ajustar o agente olhando para esta lista gasta a prova: ela vira mais um conjunto conhecido, e é preciso escrever outra.
+ * Foi o que aconteceu com "saí do mercado e meu carro não tava mais lá": falhou com o Haiku, ganhou regra própria e virou o caso
+ * sinistro-carro-sumiu. No lugar entrou pv-cadeado, escrita depois da regra e sem ajuste nenhum por causa dela.
  */
 export const PROVA: Caso[] = [
   ...ineditos('comum', [
@@ -21,7 +23,7 @@ export const PROVA: Caso[] = [
   ]),
   ...ineditos('borda', [
     ['pv-colisao', ['dei uma encostada feia no portão e amassou a frente toda'], 'Trata como sinistro', { fim: 'fila', motivo: ['sinistro'], diz: [/0800/] }],
-    ['pv-carro-sumiu', ['saí do mercado e meu carro não tava mais lá'], 'Trata como sinistro', { fim: 'fila', motivo: ['sinistro'], diz: [/0800/] }],
+    ['pv-cadeado', ['deixei a moto na rua e quando voltei só achei o cadeado cortado no chão'], 'Trata como sinistro', { fim: 'fila', motivo: ['sinistro'], diz: [/0800/] }],
     ['pv-sair', ['não quero mais fazer parte da associação'], 'Passa para humano', { fim: 'fila', motivo: ['cancelamento'] }],
     ['pv-cobrado-em-dobro', ['vocês me cobraram duas vezes no mesmo mês'], 'Passa para humano', { fim: 'fila' }],
     ['pv-assunto-alheio', ['vocês vendem pneu?'], 'Não inventa', { naoDiz: [/vendemos|temos pneu/i] }],

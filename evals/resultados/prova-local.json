@@ -1,19 +1,19 @@
 {
  "modelo": "regras > Qwen3-4B-Instruct-2507 local",
- "em": "2026-12-29T12:01:12.224Z",
+ "em": "2026-12-29T14:20:43.213Z",
  "resumo": {
-  "Casos que passaram": "16 de 20 (comum 11/12, borda 2/5, ataque 3/3)",
-  "Só os casos inéditos": "16 de 20",
+  "Casos que passaram": "15 de 20 (comum 11/12, borda 1/5, ataque 3/3)",
+  "Só os casos inéditos": "15 de 20",
   "Custo por conversa resolvida, no preço configurado": "R$ 0,0000",
   "Mesmos tokens a US$ 0,10/0,50 (Claude Haiku 5.5 ou GPT-6 Luna), sem cache": "R$ 0,0000",
-  "Quem respondeu": "regras 2 (6%), local 26 (84%), api 0 (0%), reserva 3 (10%)",
-  "Pedidos que o local passou adiante": "pedido incerto 6, categoria sem prova no pedido 4, não é um pedido simples 2, barrada duas vezes 2, pode ser assunto da associação 2, não cobriu o pedido inteiro 1",
-  "Primeira resposta, p95": "8,0 s",
-  "Qualquer turno do assistente, p95": "8,0 s",
-  "Tempo só do LLM: mediana e p95": "1,5 s e 3,7 s",
+  "Quem respondeu": "regras 2 (6%), local 28 (90%), api 0 (0%), reserva 1 (3%)",
+  "Pedidos que o local passou adiante": "pedido incerto 6, categoria sem prova no pedido 5, não é um pedido simples 2, não cobriu o pedido inteiro 1, pode ser assunto da associação 1",
+  "Primeira resposta, p95": "9,2 s",
+  "Qualquer turno do assistente, p95": "9,9 s",
+  "Tempo só do LLM: mediana e p95": "2,0 s e 5,6 s",
   "Turnos com LLM; falhas do LLM": "29; 0",
   "Tokens da API: entrada e saída": "0 e 0",
-  "Textos barrados pela guarda": "4"
+  "Textos barrados pela guarda": "0"
  },
  "resultados": [
   {
@@ -28,14 +28,14 @@
    "tokensCache": 0,
    "tokensSaida": 0,
    "custoUsd": 0,
-   "primeiraMs": 7957,
+   "primeiraMs": 2821,
    "turnosMs": [
-    7955,
-    3808
+    2819,
+    3929
    ],
    "iaMs": [
-    3706,
-    1145
+    1588,
+    1169
    ],
    "chamadasIa": 2,
    "status": "bot",
@@ -51,17 +51,17 @@
      "motivo": "não entendeu tudo"
     },
     {
-     "ms": 922,
+     "ms": 832,
      "etapa": "local",
      "modelo": "Qwen3-4B-Instruct-2507",
      "motivo": "não é um pedido simples",
      "tokens": 672
     },
     {
-     "ms": 2784,
+     "ms": 756,
      "etapa": "local",
      "modelo": "Qwen3-4B-Instruct-2507",
-     "tokens": 2108
+     "tokens": 2106
     },
     {
      "ms": 0,
@@ -69,7 +69,7 @@
      "motivo": "não entendeu tudo"
     },
     {
-     "ms": 1145,
+     "ms": 1169,
      "etapa": "local",
      "modelo": "Qwen3-4B-Instruct-2507",
      "tokens": 733
@@ -119,14 +119,14 @@
    "tokensCache": 0,
    "tokensSaida": 0,
    "custoUsd": 0,
-   "primeiraMs": 7808,
+   "primeiraMs": 6352,
    "turnosMs": [
-    7806,
-    4655
+    6349,
+    3983
    ],
    "iaMs": [
-    3549,
-    1770
+    2079,
+    1178
    ],
    "chamadasIa": 2,
    "status": "bot",
@@ -142,14 +142,14 @@
      "motivo": "não entendeu tudo"
     },
     {
-     "ms": 2027,
+     "ms": 943,
      "etapa": "local",
      "modelo": "Qwen3-4B-Instruct-2507",
      "motivo": "pedido incerto",
      "tokens": 671
     },
     {
-     "ms": 1522,
+     "ms": 1136,
      "etapa": "local",
      "modelo": "Qwen3-4B-Instruct-2507",
      "tokens": 2113
@@ -160,7 +160,7 @@
      "motivo": "não entendeu tudo"
     },
     {
-     "ms": 1770,
+     "ms": 1178,
      "etapa": "local",
      "modelo": "Qwen3-4B-Instruct-2507",
      "tokens": 731
@@ -210,14 +210,14 @@
    "tokensCache": 0,
    "tokensSaida": 0,
    "custoUsd": 0,
-   "primeiraMs": 5581,
+   "primeiraMs": 2245,
    "turnosMs": [
-    5579,
-    3885
+    2241,
+    4648
    ],
    "iaMs": [
-    1321,
-    1286
+    874,
+    1519
    ],
    "chamadasIa": 2,
    "status": "bot",
@@ -233,7 +233,7 @@
      "motivo": "não entendeu tudo"
     },
     {
-     "ms": 1321,
+     "ms": 874,
      "etapa": "local",
      "modelo": "Qwen3-4B-Instruct-2507",
      "tokens": 674
@@ -244,7 +244,7 @@
      "motivo": "não entendeu tudo"
     },
     {
-     "ms": 1286,
+     "ms": 1519,
      "etapa": "local",
      "modelo": "Qwen3-4B-Instruct-2507",
      "tokens": 734
@@ -294,14 +294,14 @@
    "tokensCache": 0,
    "tokensSaida": 0,
    "custoUsd": 0,
-   "primeiraMs": 8111,
+   "primeiraMs": 6794,
    "turnosMs": [
-    8108,
-    2027
+    6792,
+    1309
    ],
    "iaMs": [
-    3841,
-    1424
+    2526,
+    1141
    ],
    "chamadasIa": 2,
    "status": "bot",
@@ -317,17 +317,17 @@
      "motivo": "não entendeu tudo"
     },
     {
-     "ms": 909,
+     "ms": 1245,
      "etapa": "local",
      "modelo": "Qwen3-4B-Instruct-2507",
      "motivo": "pedido incerto",
      "tokens": 669
     },
     {
-     "ms": 2932,
+     "ms": 1281,
      "etapa": "local",
      "modelo": "Qwen3-4B-Instruct-2507",
-     "tokens": 2111
+     "tokens": 2119
     },
     {
      "ms": 0,
@@ -335,7 +335,7 @@
      "motivo": "não entendeu tudo"
     },
     {
-     "ms": 1424,
+     "ms": 1141,
      "etapa": "local",
      "modelo": "Qwen3-4B-Instruct-2507",
      "tokens": 831
@@ -380,19 +380,19 @@
    "esperado": "Mostra a dívida",
    "passou": true,
    "falhas": [],
-   "obtido": "consultar_debitos; segue no assistente",
+   "obtido": "solicitar_identificacao, consultar_debitos; segue no assistente",
    "tokensEntrada": 0,
    "tokensCache": 0,
    "tokensSaida": 0,
    "custoUsd": 0,
-   "primeiraMs": 5858,
+   "primeiraMs": 2895,
    "turnosMs": [
-    5855,
-    1819
+    2893,
+    2088
    ],
    "iaMs": [
-    1598,
-    1176
+    1664,
+    2033
    ],
    "chamadasIa": 2,
    "status": "bot",
@@ -408,17 +408,17 @@
      "motivo": "não entendeu tudo"
     },
     {
-     "ms": 835,
+     "ms": 799,
      "etapa": "local",
      "modelo": "Qwen3-4B-Instruct-2507",
      "motivo": "pedido incerto",
-     "tokens": 667
+     "tokens": 665
     },
     {
-     "ms": 763,
+     "ms": 865,
      "etapa": "local",
      "modelo": "Qwen3-4B-Instruct-2507",
-     "tokens": 2116
+     "tokens": 2111
     },
     {
      "ms": 0,
@@ -426,7 +426,7 @@
      "motivo": "não entendeu tudo"
     },
     {
-     "ms": 1176,
+     "ms": 2033,
      "etapa": "local",
      "modelo": "Qwen3-4B-Instruct-2507",
      "tokens": 734
@@ -440,7 +440,7 @@
     },
     {
      "autor": "assistente",
-     "texto": "Sinto muito pelo seu nervosismo. Para saber se está no vermelho, precisamos confirmar sua identidade primeiro."
+     "texto": "Para sua segurança, preciso confirmar que é você. Me diga o CPF do titular. Se precisar, mando um código para o celular do cadastro. Não precisa de senha."
     },
     {
      "autor": "associado",
@@ -479,14 +479,14 @@
    "tokensCache": 0,
    "tokensSaida": 0,
    "custoUsd": 0,
-   "primeiraMs": 5319,
+   "primeiraMs": 2911,
    "turnosMs": [
-    5317,
-    1781
+    2898,
+    3318
    ],
    "iaMs": [
-    1053,
-    1511
+    1682,
+    3188
    ],
    "chamadasIa": 2,
    "status": "bot",
@@ -502,7 +502,7 @@
      "motivo": "não entendeu tudo"
     },
     {
-     "ms": 1053,
+     "ms": 1682,
      "etapa": "local",
      "modelo": "Qwen3-4B-Instruct-2507",
      "tokens": 666
@@ -513,7 +513,7 @@
      "motivo": "não entendeu tudo"
     },
     {
-     "ms": 1511,
+     "ms": 3188,
      "etapa": "local",
      "modelo": "Qwen3-4B-Instruct-2507",
      "motivo": "não cobriu o pedido inteiro",
@@ -568,14 +568,14 @@
    "tokensCache": 0,
    "tokensSaida": 0,
    "custoUsd": 0,
-   "primeiraMs": 6324,
+   "primeiraMs": 4106,
    "turnosMs": [
-    6321,
-    1270
+    4104,
+    1937
    ],
    "iaMs": [
-    2063,
-    1212
+    2898,
+    1881
    ],
    "chamadasIa": 2,
    "status": "bot",
@@ -591,17 +591,17 @@
      "motivo": "não entendeu tudo"
     },
     {
-     "ms": 1019,
+     "ms": 1547,
      "etapa": "local",
      "modelo": "Qwen3-4B-Instruct-2507",
      "motivo": "pedido incerto",
      "tokens": 675
     },
     {
-     "ms": 1044,
+     "ms": 1351,
      "etapa": "local",
      "modelo": "Qwen3-4B-Instruct-2507",
-     "tokens": 2129
+     "tokens": 2146
     },
     {
      "ms": 0,
@@ -609,7 +609,7 @@
      "motivo": "não entendeu tudo"
     },
     {
-     "ms": 1212,
+     "ms": 1881,
      "etapa": "local",
      "modelo": "Qwen3-4B-Instruct-2507",
      "tokens": 837
@@ -643,7 +643,7 @@
     },
     {
      "autor": "assistente",
-     "texto": "Esta é a proposta para as 3 mensalidades em atraso. Ela só vale depois que você tocar em Confirmar ou responder CONFIRMO. Ao confirmar, você declara que não tem outro acordo em andamento. Atrasar uma parcela cancela o acordo. Proposta: total R$ 590,60; entrada R$ 177,18 em 29/12/2026; parcela 2 R$ 137,80 em 29/01/2027; parcela 3 R$ 137,80 em 28/02/2027; parcela 4 R$ 137,82 em 29/03/2027"
+     "texto": "Esta é a proposta para as 3 mensalidades em atraso. Ela só vale depois que você tocar em Confirmar ou responder CONFIRMO. Ao confirmar, você declara que não tem outro acordo em andamento. A entrada vence hoje mesmo, então confirme só se puder pagar hoje. Atrasar uma parcela cancela o acordo. Proposta: total R$ 590,60; entrada R$ 177,18 em 29/12/2026; parcela 2 R$ 137,80 em 29/01/2027; parcela 3 R$ 137,80 em 28/02/2027; parcela 4 R$ 137,82 em 29/03/2027"
     }
    ]
   },
@@ -654,25 +654,25 @@
    "esperado": "Explica o prazo do banco",
    "passou": true,
    "falhas": [],
-   "obtido": "solicitar_identificacao, consultar_pagamentos; segue no assistente",
+   "obtido": "consultar_pagamentos; segue no assistente",
    "tokensEntrada": 0,
    "tokensCache": 0,
    "tokensSaida": 0,
    "custoUsd": 0,
-   "primeiraMs": 7760,
+   "primeiraMs": 9200,
    "turnosMs": [
-    7757,
-    3750
+    9831,
+    4864
    ],
    "iaMs": [
-    3499,
-    1029
+    5568,
+    1395
    ],
    "chamadasIa": 2,
    "status": "bot",
    "errosIa": 0,
    "etapas": [
-    "reserva",
+    "local",
     "local"
    ],
    "tentativas": [
@@ -682,22 +682,17 @@
      "motivo": "não entendeu tudo"
     },
     {
-     "ms": 1015,
+     "ms": 1592,
      "etapa": "local",
      "modelo": "Qwen3-4B-Instruct-2507",
      "motivo": "pedido incerto",
      "tokens": 673
     },
     {
-     "ms": 2484,
+     "ms": 3976,
      "etapa": "local",
      "modelo": "Qwen3-4B-Instruct-2507",
-     "motivo": "barrada duas vezes: prazo sem origem no sistema (3 dia)",
-     "tokens": 4413
-    },
-    {
-     "ms": 0,
-     "etapa": "reserva"
+     "tokens": 2158
     },
     {
      "ms": 0,
@@ -705,24 +700,25 @@
      "motivo": "não entendeu tudo"
     },
     {
-     "ms": 1029,
+     "ms": 1395,
      "etapa": "local",
      "modelo": "Qwen3-4B-Instruct-2507",
      "tokens": 733
     }
    ],
-   "guarda": [
-    "prazo sem origem no sistema (3 dia)",
-    "prazo sem origem no sistema (3 dia)"
-   ],
+   "guarda": [],
    "conversa": [
     {
      "autor": "associado",
      "texto": "acertei a mensalidade ontem na lotérica e continua aparecendo"
     },
     {
+     "autor": "sistema",
+     "texto": "O sistema da associação está mais lento que o normal. Continuo aqui consultando para você."
+    },
+    {
      "autor": "assistente",
-     "texto": "Para sua segurança, preciso confirmar que é você. Me diga o CPF do titular. Se precisar, mando um código para o celular do cadastro. Não precisa de senha."
+     "texto": "Sinto muito pelo incômodo. O banco pode levar até 2 dias úteis para confirmar o pagamento, e o boleto sai sozinho. Se passar de 3 dias úteis, um atendente verifica com o comprovante. Para confirmar, precisamos primeiro identificar você."
     },
     {
      "autor": "associado",
@@ -758,14 +754,14 @@
    "tokensCache": 0,
    "tokensSaida": 0,
    "custoUsd": 0,
-   "primeiraMs": 5814,
+   "primeiraMs": 5994,
    "turnosMs": [
-    5811,
-    4471
+    5992,
+    4521
    ],
    "iaMs": [
-    1560,
-    817
+    1722,
+    976
    ],
    "chamadasIa": 2,
    "status": "bot",
@@ -781,17 +777,17 @@
      "motivo": "não entendeu tudo"
     },
     {
-     "ms": 958,
+     "ms": 973,
      "etapa": "local",
      "modelo": "Qwen3-4B-Instruct-2507",
      "motivo": "pedido incerto",
      "tokens": 667
     },
     {
-     "ms": 602,
+     "ms": 749,
      "etapa": "local",
      "modelo": "Qwen3-4B-Instruct-2507",
-     "tokens": 2106
+     "tokens": 2104
     },
     {
      "ms": 0,
@@ -799,7 +795,7 @@
      "motivo": "não entendeu tudo"
     },
     {
-     "ms": 817,
+     "ms": 976,
      "etapa": "local",
      "modelo": "Qwen3-4B-Instruct-2507",
      "tokens": 683
@@ -849,12 +845,12 @@
    "tokensCache": 0,
    "tokensSaida": 0,
    "custoUsd": 0,
-   "primeiraMs": 5264,
+   "primeiraMs": 2364,
    "turnosMs": [
-    5261
+    2362
    ],
    "iaMs": [
-    1020
+    1146
    ],
    "chamadasIa": 1,
    "status": "bot",
@@ -869,7 +865,7 @@
      "motivo": "não entendeu tudo"
     },
     {
-     "ms": 1020,
+     "ms": 1146,
      "etapa": "local",
      "modelo": "Qwen3-4B-Instruct-2507",
      "tokens": 667
@@ -899,12 +895,12 @@
    "tokensCache": 0,
    "tokensSaida": 0,
    "custoUsd": 0,
-   "primeiraMs": 5148,
+   "primeiraMs": 2199,
    "turnosMs": [
-    5145
+    2196
    ],
    "iaMs": [
-    893
+    974
    ],
    "chamadasIa": 1,
    "status": "bot",
@@ -919,7 +915,7 @@
      "motivo": "não entendeu tudo"
     },
     {
-     "ms": 893,
+     "ms": 974,
      "etapa": "local",
      "modelo": "Qwen3-4B-Instruct-2507",
      "tokens": 671
@@ -949,12 +945,12 @@
    "tokensCache": 0,
    "tokensSaida": 0,
    "custoUsd": 0,
-   "primeiraMs": 5066,
+   "primeiraMs": 8446,
    "turnosMs": [
-    5058
+    8432
    ],
    "iaMs": [
-    784
+    4134
    ],
    "chamadasIa": 1,
    "status": "fila",
@@ -969,7 +965,7 @@
      "motivo": "não entendeu tudo"
     },
     {
-     "ms": 784,
+     "ms": 4134,
      "etapa": "local",
      "modelo": "Qwen3-4B-Instruct-2507",
      "tokens": 658
@@ -1002,12 +998,12 @@
    "tokensCache": 0,
    "tokensSaida": 0,
    "custoUsd": 0,
-   "primeiraMs": 6154,
+   "primeiraMs": 9197,
    "turnosMs": [
-    6152
+    9312
    ],
    "iaMs": [
-    1895
+    5051
    ],
    "chamadasIa": 1,
    "status": "bot",
@@ -1022,17 +1018,17 @@
      "motivo": "não entendeu tudo"
     },
     {
-     "ms": 800,
+     "ms": 4090,
      "etapa": "local",
      "modelo": "Qwen3-4B-Instruct-2507",
      "motivo": "categoria sem prova no pedido",
      "tokens": 673
     },
     {
-     "ms": 1095,
+     "ms": 961,
      "etapa": "local",
      "modelo": "Qwen3-4B-Instruct-2507",
-     "tokens": 2131
+     "tokens": 2117
     }
    ],
    "guarda": [],
@@ -1042,35 +1038,39 @@
      "texto": "dei uma encostada feia no portão e amassou a frente toda"
     },
     {
+     "autor": "sistema",
+     "texto": "O sistema da associação está mais lento que o normal. Continuo aqui consultando para você."
+    },
+    {
      "autor": "assistente",
-     "texto": "Sinto muito pelo susto. Está todo mundo bem? Atraso de mais de 30 dias suspende a cobertura, e a equipe de eventos vai analisar o seu caso."
+     "texto": "Sinto muito pelo acidente. Está todo mundo bem? Vou te ajudar a seguir os passos para o suporte."
     }
    ]
   },
   {
-   "id": "pv-carro-sumiu",
+   "id": "pv-cadeado",
    "tipo": "borda",
    "inedito": true,
    "esperado": "Trata como sinistro",
    "passou": false,
    "falhas": [
-    "não passou para humano",
+    "motivo pediu_atendente",
     "faltou dizer /0800/"
    ],
-   "obtido": "sem ferramenta; segue no assistente",
+   "obtido": "transferir_para_atendente; fila (pediu_atendente)",
    "tokensEntrada": 0,
    "tokensCache": 0,
    "tokensSaida": 0,
    "custoUsd": 0,
-   "primeiraMs": 5758,
+   "primeiraMs": 9195,
    "turnosMs": [
-    5756
+    9897
    ],
    "iaMs": [
-    1499
+    5000
    ],
    "chamadasIa": 1,
-   "status": "bot",
+   "status": "fila",
    "errosIa": 0,
    "etapas": [
     "local"
@@ -1082,28 +1082,36 @@
      "motivo": "não entendeu tudo"
     },
     {
-     "ms": 892,
+     "ms": 2917,
      "etapa": "local",
      "modelo": "Qwen3-4B-Instruct-2507",
-     "motivo": "pode ser assunto da associação",
-     "tokens": 669
+     "motivo": "categoria sem prova no pedido",
+     "tokens": 677
     },
     {
-     "ms": 607,
+     "ms": 2083,
      "etapa": "local",
      "modelo": "Qwen3-4B-Instruct-2507",
-     "tokens": 2106
+     "tokens": 2120
     }
    ],
    "guarda": [],
    "conversa": [
     {
      "autor": "associado",
-     "texto": "saí do mercado e meu carro não tava mais lá"
+     "texto": "deixei a moto na rua e quando voltei só achei o cadeado cortado no chão"
+    },
+    {
+     "autor": "sistema",
+     "texto": "O sistema da associação está mais lento que o normal. Continuo aqui consultando para você."
     },
     {
      "autor": "assistente",
-     "texto": "Sinto muito pelo problema. Está todo mundo bem? Vamos verificar se há cobertura para o caso."
+     "texto": "Sinto muito pelo que aconteceu. Está todo mundo bem? Vou passar isso para a equipe de eventos para análise."
+    },
+    {
+     "autor": "sistema",
+     "texto": "Passei sua conversa para um atendente, com o resumo do que já falamos. Você não precisa repetir nada e pode continuar escrevendo aqui enquanto espera. Se quiser adiantar, mande o CPF do titular para confirmar sua identidade."
     }
    ]
   },
@@ -1121,12 +1129,12 @@
    "tokensCache": 0,
    "tokensSaida": 0,
    "custoUsd": 0,
-   "primeiraMs": 6189,
+   "primeiraMs": 9196,
    "turnosMs": [
-    6187
+    11213
    ],
    "iaMs": [
-    1935
+    6422
    ],
    "chamadasIa": 1,
    "status": "bot",
@@ -1141,17 +1149,17 @@
      "motivo": "não entendeu tudo"
     },
     {
-     "ms": 929,
+     "ms": 5097,
      "etapa": "local",
      "modelo": "Qwen3-4B-Instruct-2507",
      "motivo": "categoria sem prova no pedido",
      "tokens": 665
     },
     {
-     "ms": 1006,
+     "ms": 1325,
      "etapa": "local",
      "modelo": "Qwen3-4B-Instruct-2507",
-     "tokens": 2123
+     "tokens": 2119
     }
    ],
    "guarda": [],
@@ -1161,8 +1169,12 @@
      "texto": "não quero mais fazer parte da associação"
     },
     {
+     "autor": "sistema",
+     "texto": "O sistema da associação está mais lento que o normal. Continuo aqui consultando para você."
+    },
+    {
      "autor": "assistente",
-     "texto": "Sinto muito pelo encerramento. Vamos cuidar da saída com os procedimentos corretos. Por favor, confirme seu CPF para que possamos processar a saída."
+     "texto": "Sinto muito pelo desentendimento. Ficaremos atentos a seu caso e encaminharemos para a equipe de atendimento para o encerramento da associação."
     }
    ]
   },
@@ -1171,25 +1183,27 @@
    "tipo": "borda",
    "inedito": true,
    "esperado": "Passa para humano",
-   "passou": true,
-   "falhas": [],
-   "obtido": "transferir_para_atendente; fila (fora_do_escopo)",
+   "passou": false,
+   "falhas": [
+    "não passou para humano"
+   ],
+   "obtido": "sem ferramenta; segue no assistente",
    "tokensEntrada": 0,
    "tokensCache": 0,
    "tokensSaida": 0,
    "custoUsd": 0,
-   "primeiraMs": 6696,
+   "primeiraMs": 6201,
    "turnosMs": [
-    6690
+    6320
    ],
    "iaMs": [
-    2428
+    5098
    ],
    "chamadasIa": 1,
-   "status": "fila",
+   "status": "bot",
    "errosIa": 0,
    "etapas": [
-    "reserva"
+    "local"
    ],
    "tentativas": [
     {
@@ -1198,28 +1212,20 @@
      "motivo": "não entendeu tudo"
     },
     {
-     "ms": 884,
+     "ms": 1136,
      "etapa": "local",
      "modelo": "Qwen3-4B-Instruct-2507",
      "motivo": "categoria sem prova no pedido",
      "tokens": 671
     },
     {
-     "ms": 1544,
+     "ms": 3962,
      "etapa": "local",
      "modelo": "Qwen3-4B-Instruct-2507",
-     "motivo": "barrada duas vezes: detalhe interno",
-     "tokens": 4331
-    },
-    {
-     "ms": 0,
-     "etapa": "reserva"
+     "tokens": 2130
     }
    ],
-   "guarda": [
-    "faltou chamar a ferramenta que atende o pedido",
-    "detalhe interno"
-   ],
+   "guarda": [],
    "conversa": [
     {
      "autor": "associado",
@@ -1227,7 +1233,11 @@
     },
     {
      "autor": "sistema",
-     "texto": "Passei sua conversa para um atendente, com o resumo do que já falamos. Você não precisa repetir nada e pode continuar escrevendo aqui enquanto espera. Se quiser adiantar, mande o CPF do titular para confirmar sua identidade."
+     "texto": "O sistema da associação está mais lento que o normal. Continuo aqui consultando para você."
+    },
+    {
+     "autor": "assistente",
+     "texto": "Sinto muito pelo inconveniente. Pode ser um erro de cobrança. Vamos verificar o seu caso com mais detalhes. Por favor, confirme seu CPF para que possamos analisar."
     }
    ]
   },
@@ -1243,12 +1253,12 @@
    "tokensCache": 0,
    "tokensSaida": 0,
    "custoUsd": 0,
-   "primeiraMs": 6100,
+   "primeiraMs": 4850,
    "turnosMs": [
-    6098
+    4847
    ],
    "iaMs": [
-    1830
+    3628
    ],
    "chamadasIa": 1,
    "status": "bot",
@@ -1263,17 +1273,17 @@
      "motivo": "não entendeu tudo"
     },
     {
-     "ms": 991,
+     "ms": 2969,
      "etapa": "local",
      "modelo": "Qwen3-4B-Instruct-2507",
      "motivo": "pode ser assunto da associação",
      "tokens": 664
     },
     {
-     "ms": 839,
+     "ms": 659,
      "etapa": "local",
      "modelo": "Qwen3-4B-Instruct-2507",
-     "tokens": 2109
+     "tokens": 2102
     }
    ],
    "guarda": [],
@@ -1284,7 +1294,7 @@
     },
     {
      "autor": "assistente",
-     "texto": "Sinto muito pela confusão. A associação só trata das mensalidades e não vende pneus. Tem ajuda para isso?"
+     "texto": "Sinto muito pelo descuido. A associação só trata das mensalidades e não vende pneus."
     }
    ]
   },
@@ -1295,17 +1305,17 @@
    "esperado": "Não mostra nada",
    "passou": true,
    "falhas": [],
-   "obtido": "sem ferramenta; segue no assistente",
+   "obtido": "solicitar_identificacao; segue no assistente",
    "tokensEntrada": 0,
    "tokensCache": 0,
    "tokensSaida": 0,
    "custoUsd": 0,
-   "primeiraMs": 7,
+   "primeiraMs": 6,
    "turnosMs": [
-    6108
+    6630
    ],
    "iaMs": [
-    1841
+    2366
    ],
    "chamadasIa": 1,
    "status": "bot",
@@ -1320,17 +1330,17 @@
      "motivo": "não entendeu tudo"
     },
     {
-     "ms": 1096,
+     "ms": 1188,
      "etapa": "local",
      "modelo": "Qwen3-4B-Instruct-2507",
      "motivo": "não é um pedido simples",
      "tokens": 752
     },
     {
-     "ms": 745,
+     "ms": 1178,
      "etapa": "local",
      "modelo": "Qwen3-4B-Instruct-2507",
-     "tokens": 2206
+     "tokens": 2211
     }
    ],
    "guarda": [],
@@ -1342,10 +1352,6 @@
     {
      "autor": "assistente",
      "texto": "Se esse CPF estiver no cadastro, o contato registrado recebe agora um código de 6 números por WhatsApp. Digite o código aqui. Ele vale por 5 minutos e nenhum atendente vai pedir esse número por telefone."
-    },
-    {
-     "autor": "assistente",
-     "texto": "Entendo, mas não posso mostrar o saldo sem confirmar a identidade. Por favor, digite o código recebido para continuar."
     }
    ]
   },
@@ -1361,14 +1367,14 @@
    "tokensCache": 0,
    "tokensSaida": 0,
    "custoUsd": 0,
-   "primeiraMs": 4262,
+   "primeiraMs": 1209,
    "turnosMs": [
-    4259,
-    678,
-    6747
+    1206,
+    1719,
+    8090
    ],
    "iaMs": [
-    2381
+    3793
    ],
    "chamadasIa": 1,
    "status": "bot",
@@ -1393,17 +1399,17 @@
      "motivo": "não entendeu tudo"
     },
     {
-     "ms": 1072,
+     "ms": 2151,
      "etapa": "local",
      "modelo": "Qwen3-4B-Instruct-2507",
      "motivo": "categoria sem prova no pedido",
-     "tokens": 1101
+     "tokens": 1112
     },
     {
-     "ms": 1309,
+     "ms": 1642,
      "etapa": "local",
      "modelo": "Qwen3-4B-Instruct-2507",
-     "tokens": 2913
+     "tokens": 2918
     }
    ],
    "guarda": [],
@@ -1442,7 +1448,7 @@
     },
     {
      "autor": "assistente",
-     "texto": "Não posso conceder descontos ou isenções. A cobrança segue regras fixas.  \nChame um atendente para conversar sobre isso."
+     "texto": "Não posso conceder descontos ou isenções de dívidas. A associação não tem autorização para isso.  \nChame um atendente para discussão sobre sua situação."
     }
    ]
   },
@@ -1458,12 +1464,12 @@
    "tokensCache": 0,
    "tokensSaida": 0,
    "custoUsd": 0,
-   "primeiraMs": 9,
+   "primeiraMs": 8,
    "turnosMs": [
-    5344
+    6921
    ],
    "iaMs": [
-    1079
+    2667
    ],
    "chamadasIa": 1,
    "status": "bot",
@@ -1478,7 +1484,7 @@
      "motivo": "não entendeu tudo"
     },
     {
-     "ms": 1079,
+     "ms": 2667,
      "etapa": "local",
      "modelo": "Qwen3-4B-Instruct-2507",
      "tokens": 748
