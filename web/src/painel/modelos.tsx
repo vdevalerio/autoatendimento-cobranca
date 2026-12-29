@@ -8,7 +8,8 @@ import type { PropsTela } from './casca.tsx';
 type Tipo = 'texto' | 'audio';
 interface Modelo { id: string; tipo: Tipo; nome: string; arquivo: string; origem: 'catalogo' | 'link' | 'envio' | 'pasta'; url: string | null; licenca: string | null; bytes: number | null;
   estado: 'baixando' | 'recebendo' | 'pronto' | 'falhou'; erro: string | null; ativo: boolean; criado_em: string; recebidos: number }
-interface DoCatalogo { id: string; tipo: Tipo; nome: string; autor: string; licenca: string; bytes: number; url: string; medida: { acerto: number; segundos: number } | null }
+interface Medida { acerto: number; segundos: number; memoria: number }
+interface DoCatalogo { id: string; tipo: Tipo; nome: string; autor: string; licenca: string; bytes: number; url: string; medida: Medida | null }
 interface Motor { ligado: boolean; externo: boolean; estado: 'parado' | 'carregando' | 'pronto' | 'falhou' | 'ausente' }
 interface Dados { modelos: Modelo[]; catalogo: DoCatalogo[]; motores: Record<Tipo, Motor>; livre: number; memoria: number }
 interface Opcao { url: string; arquivo: string; tipo: Tipo; bytes: number | null; licenca: string | null }
@@ -20,6 +21,24 @@ const TIPOS: { id: Tipo; nome: string; uso: string; medida: string }[] = [
 const ORIGEM = { catalogo: 'Do catálogo', link: 'Baixado por link', envio: 'Enviado do computador', pasta: 'Encontrado na pasta de modelos' };
 const tamanho = (n: number) => (n >= 1e9 ? `${(n / 1e9).toFixed(1).replace('.', ',')} GB` : `${Math.max(1, Math.round(n / 1e6))} MB`);
 const segundos = (n: number) => `${n.toFixed(1).replace('.', ',')} s`;
+
+/** Custo computacional: memória da placa ocupada × tempo por resposta. É o que limita quantos atendimentos cabem na máquina. */
+const rendimento = (m: Medida) => m.acerto / (m.memoria * m.segundos);
+type Ordem = 'custo' | 'acerto' | 'tempo';
+const ORDENS: Record<Ordem, { nome: string; explica: string; nota: (m: Medida) => number }> = {
+  custo: { nome: 'Melhor custo-benefício', explica: 'mais acerto para cada GB de memória e segundo gastos. Quem acerta bem menos que o melhor fica depois', nota: rendimento },
+  acerto: { nome: 'Mais acertos', explica: 'do que mais acerta para o que menos acerta', nota: (m) => m.acerto },
+  tempo: { nome: 'Mais rápido', explica: 'do mais rápido para o mais lento', nota: (m) => -m.segundos },
+};
+/** Só a conta premiaria o menor modelo, que é o que mais erra: quem fica mais de 5 pontos abaixo do melhor não disputa o topo. */
+const FOLGA = 0.05;
+/** Recebe modelos de um tipo só. Sem medida vai para o fim. No empate, vale o acerto e depois o arquivo menor. */
+const ordenar = (l: DoCatalogo[], o: Ordem) => {
+  const minimo = Math.max(...l.map((c) => c.medida?.acerto ?? 0)) - FOLGA - 1e-9;
+  const faixa = (c: DoCatalogo) => (!c.medida ? 2 : o === 'custo' && c.medida.acerto < minimo ? 1 : 0);
+  const nota = (c: DoCatalogo) => (c.medida ? ORDENS[o].nota(c.medida) : 0);
+  return [...l].sort((a, b) => faixa(a) - faixa(b) || nota(b) - nota(a) || (b.medida?.acerto ?? 0) - (a.medida?.acerto ?? 0) || a.bytes - b.bytes);
+};
 
 function Progresso({ feito, total, nome }: { feito: number; total: number | null; nome: string }) {
   return <span className="progresso"><progress aria-label={`Progresso de ${nome}`} value={total ? feito : undefined} max={total ?? undefined} />
@@ -38,6 +57,7 @@ function EstadoDoMotor({ m }: { m: Motor }) {
 export function Modelos({ aoErro }: PropsTela) {
   const [d, setD] = useState<Dados | null>(null);
   const [erro, setErro] = useState('');
+  const [ordem, setOrdem] = useState<Ordem>('custo');
   const [ocupado, setOcupado] = useState('');
   const [apagar, setApagar] = useState<Modelo | null>(null);
   const carregar = useCallback(async () => { try { setD(await api<Dados>('/api/admin/modelos')); setErro(''); } catch (e) { setErro(aoErro(e)); } }, [aoErro]);
@@ -66,7 +86,7 @@ export function Modelos({ aoErro }: PropsTela) {
           <strong>{posicao !== null && <span className="posicao">{posicao}º </span>}{nome}</strong>
           {m?.ativo && <span className="etiqueta">Em uso</span>}
           {pesado && <span className="etiqueta urgente">Pesado para este servidor</span>}
-          {c?.medida && <span className="medida"><b>{Math.round(c.medida.acerto * 100)}%</b> de {medida}, {segundos(c.medida.segundos)} em média</span>}
+          {c?.medida && <span className="medida"><b>{Math.round(c.medida.acerto * 100)}%</b> de {medida}, {segundos(c.medida.segundos)} em média, {c.medida.memoria.toFixed(1).replace('.', ',')} GB da placa de vídeo</span>}
           <span className="menor">{[c?.autor, m && !c && ORIGEM[m.origem], m && !c && `em ${data(m.criado_em)}`, bytes !== null && tamanho(bytes), c?.licenca ?? m?.licenca ?? (m && 'licença não informada')].filter(Boolean).join(' · ')}</span>
           {m && !c && m.nome !== m.arquivo && <span className="menor arquivo">{m.arquivo}</span>}
           {m?.estado === 'falhou' && <span className="falha">{m.erro}</span>}
@@ -85,10 +105,11 @@ export function Modelos({ aoErro }: PropsTela) {
 
   return (
     <main className="pagina">
-      <header className="cabecalho"><div><h1>Modelos</h1><p>Rodam neste servidor, sem custo por uso. {tamanho(d.livre)} livres em disco.</p></div></header>
+      <header className="cabecalho"><div><h1>Modelos</h1><p>Rodam neste servidor, sem custo por uso. {tamanho(d.livre)} livres em disco.</p></div>
+        <label className="filtro">Ordem do catálogo<select value={ordem} onChange={(e) => setOrdem(e.target.value as Ordem)}>{Object.entries(ORDENS).map(([k, o]) => <option key={k} value={k}>{o.nome}</option>)}</select></label></header>
       <div className="lado-a-lado">{TIPOS.map((t) => {
         const motor = d.motores[t.id], doTipo = d.modelos.filter((m) => m.tipo === t.id && m.estado !== 'recebendo');
-        const catalogo = d.catalogo.filter((c) => c.tipo === t.id), outros = doTipo.filter((m) => !catalogo.some((c) => c.url === m.url));
+        const catalogo = ordenar(d.catalogo.filter((c) => c.tipo === t.id), ordem), outros = doTipo.filter((m) => !catalogo.some((c) => c.url === m.url));
         return (
           <section key={t.id} className="bloco" aria-labelledby={`t-${t.id}`}>
             <div className="titulo"><div><h2 id={`t-${t.id}`}>{t.nome}</h2><p className="menor">{t.uso}</p></div><EstadoDoMotor m={motor} /></div>
@@ -96,7 +117,7 @@ export function Modelos({ aoErro }: PropsTela) {
             {motor.estado === 'falhou' && !motor.externo && <p className="faixa alerta">O arquivo pode não ser compatível ou faltou memória. Escolha outro modelo da lista.</p>}
             {motor.externo && <p className="faixa">Esta etapa usa um servidor externo. Ao escolher um modelo aqui, ela volta para o motor da plataforma.</p>}
             {outros.length > 0 && <><h3>Adicionados por você</h3><ul className="modelos">{outros.map((m) => linha(m, undefined, null, t.medida))}</ul></>}
-            <h3>Catálogo <span className="menor">do melhor para o pior nos nossos testes</span></h3>
+            <h3>Catálogo <span className="menor">nos nossos testes, {ORDENS[ordem].explica}</span></h3>
             <ul className="modelos">{catalogo.map((c, i) => linha(doTipo.find((m) => m.url === c.url), c, i + 1, t.medida))}</ul>
           </section>
         );
