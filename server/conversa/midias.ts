@@ -54,7 +54,8 @@ export class Midias {
       const tipo = tipoReal(dados, som ? 'audio/' : declarado);
       if (!tipo || (classeDe(tipo) === 'audio') !== som) throw new FalhaCanal('Formato não aceito.', true);
       if (dados.length > LIMITES[classeDe(tipo)]) throw new FalhaCanal('O arquivo passa do tamanho aceito.', true);
-      await this.s.banco.query('UPDATE anexos SET dados=$2, tipo=$3, estado=$4, ref=NULL, tentativas=0, proxima_em=now() WHERE id=$1', [a.id, dados, tipo, som ? 'transcrever' : 'pronto']);
+      // a trava pode ter vencido no meio: quem chega depois não desfaz o que o outro já guardou
+      await this.s.banco.query(`UPDATE anexos SET dados=$2, tipo=$3, estado=$4, ref=NULL, tentativas=0, proxima_em=now() WHERE id=$1 AND estado='baixar'`, [a.id, dados, tipo, som ? 'transcrever' : 'pronto']);
     } catch (e) {
       log.aviso('midia_nao_baixou', { conversa: a.conversa_id, tentativa: a.tentativas, motivo: e instanceof FalhaCanal ? e.message : 'Falha interna.' });
       if (!(e instanceof FalhaCanal && e.definitiva) && a.tentativas < MAX_DOWNLOADS) return this.repetir(a);
@@ -114,7 +115,7 @@ export class Midias {
     });
   }
   private async repetir(a: Anexo): Promise<void> {
-    await this.s.banco.query('UPDATE anexos SET proxima_em=now()+make_interval(secs=>$2) WHERE id=$1', [a.id, (this.esperaBaseMs / 1000) * 3 ** (a.tentativas - 1)]);
+    await this.s.banco.query('UPDATE anexos SET proxima_em=now()+make_interval(secs=>$2) WHERE id=$1 AND estado=$3', [a.id, (this.esperaBaseMs / 1000) * 3 ** (a.tentativas - 1), a.estado]);
   }
   private async desistir(a: Anexo, aviso: (c: Conversa) => string | null): Promise<void> {
     await transacao(this.s.banco, async (b) => {

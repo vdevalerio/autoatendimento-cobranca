@@ -204,3 +204,24 @@ test('dois entregadores ligados não mandam a mesma mensagem duas vezes', async 
   await outro.parar();
   expect(textos).toEqual(Array.from({ length: 30 }, (_, i) => String(i + 1))); // uma vez cada, e em ordem
 });
+
+test('download lento que perdeu a vez não troca o arquivo que o outro já guardou', async () => {
+  const [id] = await naFila(1);
+  await a.banco.query(`UPDATE conversas SET canal='whatsapp' WHERE id=$1`, [id]);
+  vi.spyOn(configCanais, 'dadosDe').mockResolvedValue({});
+  const png = (fim: string) => Buffer.concat([Buffer.from('89504e470d0a1a0a0000000d49484452', 'hex'), Buffer.from(fim)]);
+  let soltar = () => {}, pedidos = 0;
+  vi.spyOn(canalPorId('whatsapp')!, 'baixarMidia').mockImplementation(async () => {
+    if (++pedidos > 1) return { dados: png('segundo'), tipo: 'image/png' };
+    await new Promise<void>((r) => { soltar = r; });
+    return { dados: png('primeiro'), tipo: 'image/png' };
+  });
+  const { id: x } = (await q(`INSERT INTO anexos (id, conversa_id, tipo, ref, estado) VALUES (gen_random_uuid(),$1,'image/png','ref','baixar') RETURNING id`, [id]))[0];
+  const anexo = async () => (await q('SELECT * FROM anexos WHERE id=$1', [x]))[0];
+  await ate(async () => pedidos === 1);
+  await a.banco.query('UPDATE anexos SET proxima_em=now() WHERE id=$1', [x]); // a trava venceu
+  await ate(async () => (await anexo()).dados !== null);
+  soltar();
+  await pausa(150);
+  expect((await anexo()).dados.toString()).toContain('segundo');
+});
