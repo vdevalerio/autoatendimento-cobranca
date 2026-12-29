@@ -218,6 +218,7 @@ code { font-size: .92em; padding: .1em .35em; border-radius: 4px; background: va
 }
 
 /* Cartões da conversa */
+.contexto .quebra { overflow-wrap: anywhere; white-space: normal; }
 .cartao { width: 24rem; max-width: 100%; display: grid; gap: .55rem; margin-top: .6rem; padding-top: .6rem; border-top: 1px solid var(--linha); }
 .cartao th, .cartao td { padding: .4rem .4rem .4rem 0; border-bottom: 1px solid var(--linha); font-size: .92rem; } .cartao .valor { padding-right: 0; } .cartao tfoot th, .cartao tfoot td { border: 0; font-weight: 700; }
 .debitos li { padding: .5rem 0; border-bottom: 1px solid var(--linha); } .debitos li > div, .total { display: flex; justify-content: space-between; gap: .8rem; } .total { font-weight: 700; }

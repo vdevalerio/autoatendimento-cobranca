@@ -6,6 +6,7 @@ import { receberDoCanal } from '../canais/entrada.ts';
 import { canalPorId } from '../canais/registro.ts';
 import { Recusado } from '../canais/tipos.ts';
 import { config } from '../config.ts';
+import { fotografar } from '../ia/ocr.ts';
 import { ANEXO_DA_MENSAGEM, ErroPedido, type Servicos } from '../conversa/conversa.ts';
 import { classeDe, MAIOR_CORPO } from '../dominio/midia.ts';
 import { log } from '../log.ts';
@@ -103,6 +104,14 @@ export function rotasCanais(app: FastifyInstance, s: Servicos): void {
       const pdf = boleto && await armazem().ler(await emitirOriginal(armazem(), boleto));
       if (!pdf) throw new ErroPedido(404, 'Boleto não encontrado.');
       return enviarBoleto(r, pdf, `${boleto.id}.pdf`);
+    });
+    /** Comprovante de exemplo do boleto, em PDF ou como foto torta de celular. */
+    app.get<{ Params: { id: string }; Querystring: { foto?: string } }>('/api/demo/comprovantes/:id', async (req, r) => {
+      const [{ acharBoleto }, { desenharComprovante, pagoHoje }] = await Promise.all([import('../../simulador/dados.ts'), import('../../simulador/comprovante.ts')]);
+      const boleto = acharBoleto(req.params.id, new Set());
+      if (!boleto) throw new ErroPedido(404, 'Boleto não encontrado.');
+      const pdf = desenharComprovante(pagoHoje(boleto));
+      return req.query.foto ? r.type('image/jpeg').send(await fotografar(pdf)) : enviarBoleto(r, pdf, `comprovante-${boleto.id}.pdf`);
     });
   }
   app.post<PorId>('/api/demo/canais/:canal', { bodyLimit: MAIOR_CORPO }, async (req, r) => {

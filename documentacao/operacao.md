@@ -40,6 +40,23 @@ O arquivo `.env` guarda a configuração. O `npm run setup` cria o arquivo com s
 - Se o arquivo é idêntico a um do catálogo, ele é reconhecido e a tela não oferece baixar de novo.
 - **Apagar** tira o arquivo do disco. Se o modelo está em uso, a etapa dele desliga até você escolher outro.
 
+## Leitura de comprovantes
+
+Fica em **Inteligência artificial**, na seção *Comprovantes*, e já vem ligada. O leitor local usa a CPU e perto de 900 MB de memória enquanto trabalha, e fecha depois de 5 minutos sem uso. Na primeira foto, ele baixa 6 MB para `ocr/`, dentro da pasta de modelos. Sem internet nessa hora, os comprovantes em foto vão para um atendente; PDF com texto continua sendo lido.
+
+Quando a foto está ruim, a imagem vai para o modelo por API, se ele estiver ligado e couber no teto de custo da conversa. O modelo configurado precisa aceitar imagens; se não aceita, o comprovante vai para um atendente.
+
+| O que o sistema acha | O que acontece |
+|---|---|
+| Os dados batem com um boleto em aberto | Avisa que o banco confirma em até 2 dias úteis. |
+| O pagamento já consta no ERP | Avisa que não falta nada. |
+| É um agendamento, ou é o próprio boleto | Explica, sem chamar ninguém. |
+| Valor ou boleto não bate, falta dado, autenticação repetida, ou passou de 2 dias úteis sem constar | Vai para um atendente. |
+
+Feriados não entram na conta dos dias úteis: perto de um, o comprovante pode ir para um atendente antes da hora.
+
+Para testar, abra o simulador de mensagens. Na lista de clientes, cada boleto em aberto tem um comprovante de exemplo, em PDF ou foto.
+
 ## Boletos em PDF
 
 O ERP simulado cria, ao subir, o PDF de todos os boletos dos 60 clientes da base fictícia. Os outros associados simulados ganham o PDF quando pedem a 2ª via. Boleto vencido sai com multa, juros e vencimento novo; boleto a vencer sai igual ao original.

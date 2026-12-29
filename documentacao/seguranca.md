@@ -42,6 +42,17 @@ Os modelos só escolhem entre seis ferramentas. Quem confere e executa é códig
 
 As tentativas de manipulação que o sistema reconhece recebem resposta fixa, sem passar por modelo. Depois de três na mesma conversa, ela segue só com regras, palavras-chave e atendente. Se a mesma mensagem relata um acidente, fala de comprovante ou pede um atendente, a conversa vai para a equipe mesmo assim. Uma tentativa que não for reconhecida ainda encontra as travas acima.
 
+## Comprovantes
+
+- O arquivo vem de fora e pode ter sido editado. Ele nunca dá baixa: só evita que alguém confira à mão o que já bate.
+- O que está escrito nele não vira instrução. Nenhum modelo com ferramentas do atendimento recebe esse texto.
+- O modelo por API recebe primeiro só o texto, com nome, CPF e conta trocados por `#`.
+- Se a foto está ruim e a leitura local não basta, a imagem vai para o provedor, com nome, CPF e conta de quem pagou à vista. Vai uma cópia reduzida, sem os metadados da foto. Para nenhuma imagem sair do servidor, desligue *Modelo por API* na seção Comprovantes.
+- Imagem que não parece pagamento, ou que está legível e só não tem código de boleto, não é enviada.
+- Quem ainda não se identificou não fica sabendo se o comprovante bate com algum boleto.
+- O arquivo é aberto num processo separado, sem acesso às chaves nem à senha do banco.
+- O banco guarda o código do boleto, valor, data e autenticação. O texto lido não é guardado.
+
 ## O que fica cifrado
 
 As chaves de IA e as credenciais dos canais ficam no banco com AES-256-GCM. A chave da cifra vem do `APP_SECRET`, que fica fora do banco. O painel mostra no máximo os 4 últimos caracteres.

@@ -18,10 +18,10 @@ function pessoaDe(c: Cliente): Pessoa {
   const vencidos = c.boletos.filter((b) => !b.pago && b.vencimento < hoje).length;
   return { ...c, cpf, caso: CASOS.get(cpf) ?? (vencidos ? `${vencidos} ${vencidos > 1 ? 'boletos vencidos' : 'boleto vencido'}` : 'em dia') };
 }
-const colunas = (usar?: (celular: string) => void): Coluna<Pessoa>[] => [{ id: 'nome', titulo: 'Nome', valor: (p) => p.nome }, { id: 'cpf', titulo: 'CPF', valor: (p) => p.cpf, celula: (p) => <span className="cpf">{p.cpf}</span> }, { id: 'caso', titulo: 'Caso', valor: (p) => p.caso }, { id: 'veiculos', titulo: 'Veículos', valor: (p) => p.veiculos.join(', ') },
+const colunas = (usar?: (celular: string) => void, pagar?: (p: Pessoa, boleto: string, foto: boolean) => void): Coluna<Pessoa>[] => [{ id: 'nome', titulo: 'Nome', valor: (p) => p.nome }, { id: 'cpf', titulo: 'CPF', valor: (p) => p.cpf, celula: (p) => <span className="cpf">{p.cpf}</span> }, { id: 'caso', titulo: 'Caso', valor: (p) => p.caso }, { id: 'veiculos', titulo: 'Veículos', valor: (p) => p.veiculos.join(', ') },
   { id: 'celular', titulo: 'Celular do cadastro', valor: (p) => p.celular, celula: (p) => (usar ? <button type="button" className="ligacao cpf" aria-label={`Escrever do celular de ${p.nome}, ${p.celular}`} onClick={() => usar(p.celular)}>{p.celular}</button> : <span className="cpf">{p.celular}</span>) },
   { id: 'boletos', titulo: 'Boletos em PDF', valor: (p) => p.boletos.length, celula: (p) => (p.boletos.length ? <details className="boletos"><summary aria-label={`${p.boletos.length} boletos de ${p.nome}`}>{p.boletos.length} {p.boletos.length > 1 ? 'boletos' : 'boleto'}</summary>
-    <ul>{p.boletos.map((b) => <li key={b.id}><a href={`/api/demo/boletos/${b.id}`} target="_blank" rel="noreferrer noopener">{mes(b.competencia)}, {reais(b.valor)}</a> <span className="menor">{b.pago ? 'pago' : `vence ${data(b.vencimento)}`}</span></li>)}</ul></details> : '') }];
+    <ul>{p.boletos.map((b) => <li key={b.id}><a href={`/api/demo/boletos/${b.id}`} target="_blank" rel="noreferrer noopener">{mes(b.competencia)}, {reais(b.valor)}</a> <span className="menor">{b.pago ? 'pago' : `vence ${data(b.vencimento)}`}</span>{!b.pago && pagar && <span className="menor">. Mandar comprovante em <button type="button" className="ligacao" aria-label={`Mandar comprovante em PDF de ${mes(b.competencia)}, ${p.nome}`} onClick={() => pagar(p, b.id, false)}>PDF</button> ou <button type="button" className="ligacao" aria-label={`Mandar foto do comprovante de ${mes(b.competencia)}, ${p.nome}`} onClick={() => pagar(p, b.id, true)}>foto</button></span>}</li>)}</ul></details> : '') }];
 
 /** Faz o papel do celular do associado: conversa por um canal sem credencial e mostra os códigos. */
 export function Simulador() {
@@ -60,10 +60,18 @@ export function Simulador() {
 
   if (fora) return <main className="vazio-tela"><h1>O modo de demonstração está desligado</h1></main>;
   if (!canal) return <main className="vazio-tela"><p role="status">{erro || 'Abrindo…'}</p></main>;
-  const enviar = async (extra: { anexo?: Arquivo; avulso?: 'figurinha' } = {}) => {
+  const enviar = async (extra: { anexo?: Arquivo; avulso?: 'figurinha'; de?: string } = {}) => {
     setErro(''); setEnviando(true);
-    try { await api(`/api/demo/canais/${canal.id}`, { corpo: { id: crypto.randomUUID(), contato: contato.trim(), texto: extra.avulso ? '' : texto, ...extra }, limiteMs: extra.anexo ? LIMITE_ENVIO_MS : 8000 }); if (!extra.avulso) setTexto(''); } catch (e) { setErro((e as Error).message); }
+    try { await api(`/api/demo/canais/${canal.id}`, { corpo: { id: crypto.randomUUID(), contato: extra.de ?? contato.trim(), texto: extra.avulso || extra.de ? '' : texto, anexo: extra.anexo, avulso: extra.avulso }, limiteMs: extra.anexo ? LIMITE_ENVIO_MS : 8000 }); if (!extra.avulso && !extra.de) setTexto(''); } catch (e) { setErro((e as Error).message); }
     setEnviando(false);
+  };
+  const pagar = async (p: Pessoa, boleto: string, foto: boolean) => {
+    setErro(''); setContato(p.celular); caixa.current?.scrollIntoView({ block: 'center' });
+    try {
+      const r = await fetch(`/api/demo/comprovantes/${boleto}${foto ? '?foto=1' : ''}`);
+      if (!r.ok) throw new Error('Não deu para gerar o comprovante.');
+      await enviar({ de: p.celular, anexo: await lerArquivo(await r.blob(), foto ? 'comprovante.jpg' : 'comprovante.pdf') });
+    } catch (e) { setErro((e as Error).message); }
   };
   const semContato = contato.trim().length < 3;
   return (
@@ -85,7 +93,7 @@ export function Simulador() {
       <section className="bloco"><h2>Códigos de identidade</h2><p className="menor">Vão para o celular do cadastro, não para quem está escrevendo. Quem já escreve dele não recebe código.</p>
         <div className="aparelho" aria-live="polite">{codigos.length ? codigos.map((s) => <article key={s.id}><span className="menor">Para {s.destino}, {hora(s.em)}</span><p>{s.texto}</p></article>) : <p className="menor centro">Nenhum código ainda. Informe um CPF em qualquer conversa.</p>}</div></section>
       </div>
-      <section className="bloco sem-margem"><h2>Clientes fictícios</h2><p className="menor">Do celular do cadastro, o CPF basta. De outro número, a pessoa precisa do código. Escolha um celular para escrever dele. Os PDFs são os boletos originais; a 2ª via sai na conversa, com o valor atualizado.</p><Tabela titulo="Clientes fictícios" itens={pessoas} colunas={colunas(canal.ativo ? undefined : (n) => { setContato(n); caixa.current?.scrollIntoView({ block: 'center' }); })} chave={(p) => p.cpf} busca={(p) => [p.nome, p.cpf, p.cpf.replace(/\D/g, ''), p.celular, p.caso, ...p.veiculos].join(' ')} dicaBusca="Nome, CPF, celular, veículo ou caso" /></section>
+      <section className="bloco sem-margem"><h2>Clientes fictícios</h2><p className="menor">Do celular do cadastro, o CPF basta. De outro número, a pessoa precisa do código. Escolha um celular para escrever dele. Os PDFs são os boletos originais; a 2ª via sai na conversa, com o valor atualizado.</p><Tabela titulo="Clientes fictícios" itens={pessoas} colunas={colunas(canal.ativo ? undefined : (n) => { setContato(n); caixa.current?.scrollIntoView({ block: 'center' }); }, canal.ativo ? undefined : (p, boleto, foto) => void pagar(p, boleto, foto))} chave={(p) => p.cpf} busca={(p) => [p.nome, p.cpf, p.cpf.replace(/\D/g, ''), p.celular, p.caso, ...p.veiculos].join(' ')} dicaBusca="Nome, CPF, celular, veículo ou caso" /></section>
     </main>
   );
 }

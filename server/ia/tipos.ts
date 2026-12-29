@@ -3,7 +3,9 @@ export interface Ferramenta {
   descricao: string;
   parametros: { type: 'object'; properties: Record<string, unknown>; required: string[]; additionalProperties: false };
 }
-export interface MensagemIa { papel: 'user' | 'assistant'; texto: string }
+export interface MensagemIa { papel: 'user' | 'assistant'; texto: string;
+  /** JPEG em base64. Só a leitura de comprovante usa, e só em mensagem de 'user'. */
+  imagem?: string }
 export interface Uso { entrada: number; saida: number; cacheLido: number; cacheEscrito: number }
 export interface RespostaIa { texto: string; chamadas: { nome: string; args: unknown }[]; uso: Uso;
   /** Bateu no limite de tokens. O texto parou no meio e não pode ser mostrado. */

@@ -15,12 +15,18 @@ interface Historico { total: number; porPagina: number; canais: { id: string; no
 interface Detalhe {
   id: string; canal: string; canalNome: string; contato: string | null; status: string; nome: string | null; identificado: boolean; identificadoPor: 'codigo' | 'telefone' | null; veiculos: { placa: string; modelo: string }[]; motivo: string; resumo: string; passadaEm: string; encerradaEm: string | null; encerradaPor: string | null; atendente: string | null; atendenteId: string | null;
   mensagens: { id: string; autor: string; texto: string; cartao: Cartao | null; anexo: Anexo | null; em: string; entrega: 'falhou' | 'pendente' | null; erro: string | null }[];
-  propostas: { id: string; estado: EstadoProposta['estado']; plano: Plano; acordoId: string | null }[]; ferramentas: string[]; notaInterna: string | null;
+  propostas: { id: string; estado: EstadoProposta['estado']; plano: Plano; acordoId: string | null }[]; ferramentas: string[]; notaInterna: string | null; comprovantes: Comprovante[];
 }
+interface Comprovante { id: string; estado: 'ler' | 'conferir' | 'pronto'; lidoPor: 'pdf' | 'local' | 'api' | null; linha: string | null; valor: number | null; pagoEm: string | null; autenticacao: string | null; resultado: string | null }
 interface Debito { competencia: string; veiculo: string; vencimento: string; diasAtraso: number; original: number; total: number | null }
 
 export const MOTIVO: Record<string, string> = { pediu_atendente: 'Pediu atendente', comprovante: 'Enviou comprovante', sinistro: 'Sinistro', desconto: 'Pediu desconto', cancelamento: 'Quer cancelar',
   reclamacao: 'Reclamação', contestacao: 'Contesta cobrança', fora_do_escopo: 'Fora do escopo', falha_tecnica: 'Falha técnica', acordo_incerto: 'Acordo em dúvida', aberto_pela_equipe: 'Aberto pela equipe', midia: 'Mandou arquivo' };
+/** O que a conferência automática achou, e se pede atenção. */
+const CONFERENCIA: Record<string, [string, boolean]> = { confere: ['Os dados batem com o boleto. Falta o banco confirmar.', false], ja_consta: ['O pagamento já consta no ERP.', false], agendado: ['É um agendamento, ainda não foi pago.', true], boleto: ['É o próprio boleto, não um comprovante.', true],
+  atrasado: ['Pago há mais de 2 dias úteis e ainda não consta no ERP.', true], divergente: ['Não bate com nenhum boleto em aberto deste associado.', true], repetido: ['A mesma autenticação já apareceu em outro comprovante.', true],
+  incompleto: ['Faltou ler parte dos dados. Confira no arquivo.', true], ilegivel: ['Não deu para ler. Confira no arquivo.', true], sem_erp: ['O ERP não respondeu. Confira no arquivo.', true] };
+const LIDO_POR = { pdf: 'texto do PDF', local: 'leitura local da imagem', api: 'modelo por API' };
 const FERRAMENTA: Record<string, string> = { solicitar_identificacao: 'pediu identificação', consultar_debitos: 'mostrou débitos', enviar_segunda_via: 'gerou 2ª via', simular_parcelamento: 'simulou parcelamento',
   consultar_pagamentos: 'mostrou pagamentos', transferir_para_atendente: 'transferiu' };
 const URGENTE = ['sinistro', 'acordo_incerto'];
@@ -84,6 +90,15 @@ function Contexto({ d, meu, agir }: { d: Detalhe; meu: boolean; agir: (acao: str
           </div>}
         </section>
       )}
+      {d.comprovantes.map((c) => { const [frase, atencao] = CONFERENCIA[c.resultado ?? ''] ?? [c.estado === 'ler' ? 'Lendo o arquivo…' : 'Esperando a identidade para conferir.', false]; return (
+        <section key={c.id} className={atencao ? 'nota' : ''}><h2>Comprovante</h2><p>{frase}</p>
+          {(c.valor !== null || c.pagoEm || c.autenticacao || c.linha) && <table><tbody>
+            {c.valor !== null && <tr><th scope="row">Valor</th><td className="valor">{reais(c.valor)}</td></tr>}
+            {c.pagoEm && <tr><th scope="row">Data</th><td className="valor">{data(c.pagoEm)}</td></tr>}
+            {c.autenticacao && <tr><th scope="row">Autenticação</th><td className="valor quebra">{c.autenticacao}</td></tr>}
+            {c.linha && <tr><th scope="row">Código do boleto</th><td className="valor quebra">{c.linha}</td></tr>}
+          </tbody></table>}
+          {c.lidoPor && <p className="menor">Fonte: {LIDO_POR[c.lidoPor]}. O arquivo pode ter sido editado: a baixa depende do banco.</p>}</section>); })}
       {d.notaInterna && <section className="nota"><h2>Uso interno, não repassar</h2><p>{d.notaInterna}</p></section>}
       {d.identificado && !fechado && (
         <section><h2>Débitos agora</h2>

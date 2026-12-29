@@ -23,12 +23,13 @@ const EVENTOS: Record<string, Modelo> = {
   canal_origem_recusada: { nivel: 'aviso', titulo: 'Um aviso de canal foi recusado', texto: 'A assinatura não conferiu. Se você trocou a credencial no serviço, atualize aqui também.', tela: 'canais', de: 'canal' },
   midia_nao_baixou: { nivel: 'aviso', titulo: 'Um arquivo do associado não foi baixado', texto: 'O serviço de mensagens não entregou o arquivo.', tela: 'canais' },
   transcricao_falhou: { nivel: 'aviso', titulo: 'Um áudio não foi transcrito', texto: 'Confira a etapa de áudio em Inteligência artificial.', tela: 'ia', de: 'etapa' },
+  comprovante_nao_lido: { nivel: 'aviso', titulo: 'Um comprovante não foi lido', texto: 'O arquivo não abriu ou o leitor falhou. Depois de duas tentativas, a conversa vai para um atendente.', tela: 'ia' },
   entrada_recusada: { nivel: 'aviso', titulo: 'Senha errada na entrada do painel', texto: 'Várias seguidas podem ser alguém tentando adivinhar uma senha. Veja os horários em Registro de ações.', tela: 'registros' },
   acao_bloqueada: { nivel: 'erro', titulo: 'O sistema barrou uma ação não permitida', texto: 'Uma trava do código impediu um acesso ou um envio indevido ao ERP. Nada foi feito. Se veio de uma conversa, ela aparece em Registro de ações.', tela: 'registros' },
   registro_falhou: { nivel: 'erro', titulo: 'Uma ação não foi registrada', texto: 'A ação aconteceu, mas o registro dela falhou. Confira o banco de dados.', tela: 'registros' },
   http: { nivel: 'erro', titulo: 'Falha interna em um pedido', texto: 'O log do servidor tem o detalhe técnico.', de: 'rota' },
 };
-for (const e of ['turno', 'fila', 'manutencao', 'tarefa_falhou', 'midias', 'entregas', 'banco']) EVENTOS[e] = { nivel: 'erro', titulo: 'Uma tarefa interna falhou', texto: 'O sistema tenta de novo sozinho. O log do servidor tem o detalhe técnico.' };
+for (const e of ['turno', 'fila', 'manutencao', 'tarefa_falhou', 'midias', 'comprovantes', 'entregas', 'banco']) EVENTOS[e] = { nivel: 'erro', titulo: 'Uma tarefa interna falhou', texto: 'O sistema tenta de novo sozinho. O log do servidor tem o detalhe técnico.' };
 
 /** Grava as notificações a partir do log. Uma por vez, para o mesmo problema somar na mesma linha. */
 export function ligarNotificacoes(b: Banco): () => Promise<void> {

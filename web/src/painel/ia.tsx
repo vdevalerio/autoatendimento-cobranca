@@ -9,7 +9,7 @@ import { EscolherModelo, type ModeloApi, type Servico, usarCatalogo, usd } from 
 interface Atual { provedor: 'anthropic' | 'openai'; urlBase: string | null; modelo: string; chaveFinal: string; precoEntrada: number; precoSaida: number; atualizadaEm: string }
 type Precos = Record<string, { entrada: number; saida: number }>;
 interface Etapas { regras: boolean; localAtivo: boolean; localUrl: string | null; localModelo: string | null;
-  audioLocalAtivo: boolean; audioLocalUrl: string | null; audioLocalModelo: string | null; audioApiAtivo: boolean; audioApiModelo: string; audioApiPreco: number }
+  audioLocalAtivo: boolean; audioLocalUrl: string | null; audioLocalModelo: string | null; audioApiAtivo: boolean; audioApiModelo: string; audioApiPreco: number; comprovanteLocalAtivo: boolean; comprovanteApiAtivo: boolean }
 type Ativos = Record<'texto' | 'audio', string | null>;
 /** Modelo sugerido ao escolher o provedor pela primeira vez. Nos outros, a pessoa escolhe da lista. */
 const SUGERIDO: Record<string, string> = { anthropic: 'claude-haiku-5-5', openai: 'gpt-6-luna' };
@@ -130,6 +130,11 @@ function EtapasDoAtendimento({ salvas, ativos, aoSalvar, api: modeloApi, openai,
     try { const r = await api<{ ok: boolean; mensagem: string }>('/api/admin/audio/testar', { corpo: { ...e, qual }, limiteMs: 60_000 }); avisarResultado({ ok: r.ok, texto: r.mensagem }); } catch (x) { avisarResultado({ ok: false, texto: aoErro(x) }); }
     setOcupado('');
   };
+  const testarComprovante = async () => {
+    setOcupado('comprovante');
+    try { const r = await api<{ ok: boolean; mensagem: string }>('/api/admin/comprovante/testar', { corpo: {}, limiteMs: 130_000 }); avisarResultado({ ok: r.ok, texto: r.mensagem }); } catch (x) { avisarResultado({ ok: false, texto: aoErro(x) }); }
+    setOcupado('');
+  };
   const agir = async (qual: 'salvar' | 'testar') => {
     setOcupado(qual);
     try {
@@ -166,6 +171,18 @@ function EtapasDoAtendimento({ salvas, ativos, aoSalvar, api: modeloApi, openai,
             <label className="campo">Preço por minuto, em US$<input required inputMode="decimal" value={preco} onChange={(x) => { setPreco(x.target.value); mudar({ audioApiPreco: Number(x.target.value.replace(',', '.')) }); }} /></label>
           </div><button type="button" className="botao fantasma" disabled={!!ocupado} onClick={() => void testarAudio('api')}>{ocupado === 'audio-api' ? 'Testando…' : 'Testar transcrição por API'}</button></>}
         </li>
+      </ol>
+      <h2>Comprovantes</h2>
+      <p className="menor">O sistema lê o comprovante e compara com os boletos do associado. Nada recebe baixa: quem confirma o pagamento é o banco. O que não bate vai para um atendente.</p>
+      <ol className="etapas">
+        <li className={e.comprovanteLocalAtivo ? '' : 'desligada'}>
+          <label className="chave"><input type="checkbox" role="switch" checked={e.comprovanteLocalAtivo} onChange={(x) => mudar({ comprovanteLocalAtivo: x.target.checked })} /><span>Leitura local<span className="menor">Lê PDF e foto no seu servidor, sem custo por uso. Desligada, todo comprovante vai para um atendente.</span></span></label>
+          {e.comprovanteLocalAtivo && <button type="button" className="botao fantasma" disabled={!!ocupado} onClick={() => void testarComprovante()}>{ocupado === 'comprovante' ? 'Testando…' : 'Testar leitura local'}</button>}
+        </li>
+        <li className={e.comprovanteLocalAtivo && e.comprovanteApiAtivo && modeloApi ? '' : 'desligada'}>
+          <label className="chave"><input type="checkbox" role="switch" checked={e.comprovanteApiAtivo} disabled={!e.comprovanteLocalAtivo} onChange={(x) => mudar({ comprovanteApiAtivo: x.target.checked })} /><span>Modelo por API<span className="menor">{modeloApi ? 'Só quando a leitura local não basta. Se a foto está ruim, a imagem vai para o provedor, com os dados de quem pagou. O modelo precisa aceitar imagens.' : 'Só vale com um modelo por API configurado.'}</span></span></label>
+        </li>
+        <li><div><strong>Atendente</strong><span className="menor">Recebe o que não bate, o que foi pago há mais de 2 dias úteis e ainda não consta, e o que não deu para ler.</span></div></li>
       </ol>
       <div className="linha-acoes"><button className="botao" disabled={!!ocupado}>{ocupado === 'salvar' ? 'Salvando…' : 'Salvar etapas'}</button></div>
     </form>

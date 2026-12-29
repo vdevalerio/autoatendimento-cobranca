@@ -56,16 +56,17 @@ export async function concluidos(b: Banco, f: FiltroConcluidos) {
 export async function detalhe(b: Banco, id: string) {
   const c = await lerConversa(b, id);
   if (!c.passada_em) throw new ErroPedido(404, 'Conversa não encontrada.'); // o painel só abre o que foi passado para humano
-  const [mensagens, propostas, turnos] = await Promise.all([
+  const [mensagens, propostas, turnos, comprovantes] = await Promise.all([
     b.query(`SELECT m.id, m.autor, m.texto, m.cartao, ${ANEXO_DA_MENSAGEM}, m.criada_em AS em, e.entrega, e.erro FROM mensagens m
       LEFT JOIN LATERAL (SELECT min(estado) FILTER (WHERE estado IN ('falhou','pendente')) AS entrega, max(erro) AS erro FROM entregas WHERE mensagem_id=m.id) e ON true
       WHERE m.conversa_id=$1 ORDER BY m.id`, [id]),
     b.query('SELECT id, estado, plano, acordo_id AS "acordoId", criada_em AS em FROM propostas WHERE conversa_id=$1 ORDER BY criada_em', [id]),
     b.query('SELECT ferramentas FROM turnos WHERE conversa_id=$1 AND NOT descartado ORDER BY id', [id]),
+    b.query(`SELECT anexo_id AS id, estado, lido_por AS "lidoPor", linha, valor, pago_em::text AS "pagoEm", autenticacao, resultado FROM comprovantes WHERE conversa_id=$1 AND resultado IS DISTINCT FROM 'outro' ORDER BY criado_em`, [id]),
   ]);
   return {
     id: c.id, canal: c.canal, canalNome: nomeDoCanal(c.canal), contato: c.contato, status: c.status, nome: c.associado_nome ?? c.contato_nome, identificado: !!c.associado_id, identificadoPor: c.identificado_por, veiculos: c.veiculos, motivo: c.motivo, resumo: c.resumo,
-    passadaEm: c.passada_em, encerradaEm: c.encerrada_em, encerradaPor: c.encerrada_por, atendente: c.atendente, atendenteId: c.atendente_id, mensagens: mensagens.rows, propostas: propostas.rows,
+    passadaEm: c.passada_em, encerradaEm: c.encerrada_em, encerradaPor: c.encerrada_por, atendente: c.atendente, atendenteId: c.atendente_id, mensagens: mensagens.rows, propostas: propostas.rows, comprovantes: comprovantes.rows,
     ferramentas: turnos.rows.flatMap((t) => (t.ferramentas as { nome: string }[]).map((f) => f.nome)),
     notaInterna: ['desconto', 'cancelamento'].includes(c.motivo ?? '') ? COMUNICADO : null,
   };

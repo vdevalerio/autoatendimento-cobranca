@@ -13,7 +13,8 @@ export function respostaReserva(mensagens: string[], s: Situacao): RespostaIa {
   const passar = (motivo: string) => chamar('transferir_para_atendente', { motivo, resumo: 'Atendimento no modo reserva (IA indisponível). Ler a conversa.' });
 
   if (/\bbati\b|bateram|batid|colis|acident|roub|furt|sinistro/.test(t)) return passar('sinistro');
-  if (/comprovante|\[anexo/.test(t)) return passar('comprovante');
+  // arquivo já lido teve resposta própria: aqui só resta o que a legenda pediu além dele
+  if (!/\[anexo[^\]]*ja lido/.test(t) && /comprovante|\[anexo/.test(t)) return passar('comprovante');
   if (/\[video enviado/.test(t)) return passar('midia');
   if (/desconto|isencao|perdao/.test(t)) return passar('desconto');
   if (/cancel|procon|advogad/.test(t)) return passar('cancelamento');

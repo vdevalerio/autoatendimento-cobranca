@@ -4,9 +4,12 @@ import { config } from '../config.ts';
 import { cpfValido, lerCpf } from '../dominio/cpf.ts';
 import { classeDe, NOME_DA_CLASSE } from '../dominio/midia.ts';
 import { log } from '../log.ts';
+import { soComprovante } from '../dominio/comprovante.ts';
 import { detectarAbuso } from '../agente/abuso.ts';
+import { passagemGarantida } from '../agente/garantias.ts';
 import { soSaudacao } from '../agente/turno.ts';
 import { confirmarProposta, propostaAberta } from './acordos.ts';
+import { comprovanteEsperando, guardarComprovante } from './comprovantes.ts';
 import { type Conversa, dizer, ErroPedido, lerConversa, type Servicos } from './conversa.ts';
 import { codigoAtivo, confirmarCpf, verificarCodigo } from './identidade.ts';
 
@@ -33,6 +36,7 @@ export async function receber(s: Servicos, conversaId: string, m: Recebida): Pro
   if (!texto && !m.arquivo && !m.avulso) throw new ErroPedido(400, 'Mensagem vazia.');
   if (texto.length > 2000) throw new ErroPedido(400, 'Mensagem muito longa. Use até 2.000 caracteres.');
 
+  const leitura = !!m.arquivo && ['imagem', 'documento'].includes(classeDe(m.arquivo.tipo)) && !!(await s.etapas()).comprovante;
   const depois: (() => Promise<void>)[] = [];
   const duplicada = await transacao(s.banco, async (b) => {
     const c = await lerConversa(b, conversaId, true);
@@ -71,7 +75,11 @@ export async function receber(s: Servicos, conversaId: string, m: Recebida): Pro
         : 'Não consigo abrir esse tipo de conteúdo. Mande foto, PDF, áudio ou vídeo, ou escreva o que você precisa.');
       return false;
     }
-    depois.push(...await reagir(b, s, c, id, texto, lida, { arquivo: !!classe }));
+    // acidente, golpe ou manipulação na legenda não espera a leitura do arquivo; com uma pessoa atendendo, a leitura vai para o painel
+    const lendo = leitura && !passagemGarantida([lida.gravar]) && !detectarAbuso(texto);
+    if (lendo) await guardarComprovante(b, c.id, anexoId!, c.status === 'bot' && !lida.cpfs.length && !lida.codigo);
+    if (lendo && !lida.cpfs.length && !lida.codigo) return false; // quem continua é conversa/comprovantes.ts
+    depois.push(...await reagir(b, s, c, id, texto, lida, { arquivo: !!classe && !lendo }));
     return false;
   });
   for (const f of depois) void f().catch((e) => log.erro('tarefa_falhou', { conversa: conversaId, erro: e }));
@@ -84,11 +92,12 @@ const ehPedido = (t: string) => !SEM_PEDIDO.test(t) && !soSaudacao(t) && !detect
 /** O número confirmou a identidade: atende o que a pessoa já tinha pedido, ou pergunta. */
 async function retomarPedido(b: Executor, id: string): Promise<void> {
   if ((await lerConversa(b, id)).status !== 'bot') return;
+  const espera = await comprovanteEsperando(b, id); // o arquivo já mandado é respondido por conversa/comprovantes.ts
   const ditas = (await b.query(`SELECT id, texto FROM mensagens WHERE conversa_id=$1 AND autor='associado' ORDER BY id DESC LIMIT 4`, [id])).rows as { id: string; texto: string }[];
-  const pedidos = ditas.filter((m) => ehPedido(m.texto)).map((m) => m.id);
+  const pedidos = ditas.filter((m) => ehPedido(m.texto) && !(espera && soComprovante(m.texto))).map((m) => m.id);
   await b.query('UPDATE mensagens SET pendente=(id=ANY($2::bigint[])) WHERE conversa_id=$1', [id, pedidos]);
   await b.query(`UPDATE conversas SET trava=NULL, processar_em=CASE WHEN $2 THEN now() END WHERE id=$1`, [id, pedidos.length > 0]);
-  if (!pedidos.length) await dizer(b, id, 'assistente', 'O que você precisa hoje?');
+  if (!pedidos.length && !espera) await dizer(b, id, 'assistente', 'O que você precisa hoje?');
 }
 
 export type Lida = Awaited<ReturnType<typeof lerMensagem>>;
@@ -125,8 +134,9 @@ export async function reagir(b: Executor, s: Servicos, c: Conversa, id: string, 
     if (ok && c.status === 'bot') {
       // responde agora o que a pessoa pediu antes de se identificar; quem entrou só com CPF e código ainda não pediu nada
       const ditas = (await b.query(`SELECT texto FROM mensagens WHERE conversa_id=$1 AND autor='associado'`, [c.id])).rows as { texto: string }[];
-      const pediu = ditas.some((m) => ehPedido(m.texto));
-      if (pediu) await responderEm(0); else await dizer(b, c.id, 'assistente', 'O que você precisa hoje?');
+      const espera = await comprovanteEsperando(b, c.id);
+      const pediu = ditas.some((m) => ehPedido(m.texto) && !(espera && soComprovante(m.texto)));
+      if (pediu) await responderEm(0); else if (!espera) await dizer(b, c.id, 'assistente', 'O que você precisa hoje?');
     }
     return depois;
   }

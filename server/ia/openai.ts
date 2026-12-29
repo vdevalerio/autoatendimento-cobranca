@@ -18,7 +18,8 @@ export function modeloOpenAi(c: { chave: string; urlBase?: string | null; modelo
         model: c.modelo,
         ...(limiteNovo ? { max_completion_tokens: p.maxSaida ?? MAX_TOKENS } : { max_tokens: p.maxSaida ?? MAX_TOKENS }),
         ...(semRaciocinio && { reasoning_effort: 'none' as const }),
-        messages: [{ role: 'system', content: p.sistema }, ...p.mensagens.map((m) => ({ role: m.papel, content: m.texto }))],
+        messages: [{ role: 'system', content: p.sistema }, ...p.mensagens.map((m): OpenAI.ChatCompletionMessageParam => (m.imagem
+          ? { role: 'user', content: [{ type: 'image_url', image_url: { url: `data:image/jpeg;base64,${m.imagem}`, detail: 'high' } }, { type: 'text', text: m.texto }] } : { role: m.papel, content: m.texto }))],
         ...(p.esquema ? { temperature: 0, response_format: { type: 'json_schema' as const, json_schema: { name: 'pedido', strict: true, schema: p.esquema } } } : { tools: p.ferramentas.map((f) => ({ type: 'function' as const,
           function: { name: f.nome, description: f.descricao, parameters: f.parametros as unknown as Record<string, unknown> } })) }),
       });

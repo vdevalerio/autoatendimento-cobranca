@@ -7,6 +7,9 @@ import { ErroConfig, lerConfigPublica, lerEtapas, modeloParaTeste, ouvinteApi, o
 import { LIMITE_LOCAL_MS, modeloLocal } from '../ia/local.ts';
 import { custoUsd } from '../ia/tipos.ts';
 import { limpar, log } from '../log.ts';
+import { lerComprovante } from '../dominio/comprovante.ts';
+import { soDigitos } from '../dominio/cpf.ts';
+import { fotografar, lerArquivo } from '../ia/ocr.ts';
 import { buscar } from '../modelos/buscar.ts';
 import { modelosAtivos } from '../modelos/motores.ts';
 import { exigir } from './sessao.ts';
@@ -20,7 +23,7 @@ const Config = z.object({
 const Alvo = Config.pick({ provedor: true, urlBase: true, chave: true });
 
 const Externo = (max: number) => z.string().trim().max(max).transform((v) => v || null).nullable().default(null);
-const EtapasEntrada = z.object({ regras: z.boolean(), localAtivo: z.boolean(), localUrl: Externo(300), localModelo: Externo(120),
+const EtapasEntrada = z.object({ comprovanteLocalAtivo: z.boolean().default(true), comprovanteApiAtivo: z.boolean().default(true), regras: z.boolean(), localAtivo: z.boolean(), localUrl: Externo(300), localModelo: Externo(120),
   audioLocalAtivo: z.boolean(), audioLocalUrl: Externo(300), audioLocalModelo: Externo(120),
   audioApiAtivo: z.boolean(), audioApiModelo: z.string().trim().min(1).max(120), audioApiPreco: z.number().min(0).max(10) });
 
@@ -107,6 +110,19 @@ export function rotasAdmin(app: FastifyInstance, s: Servicos): void {
       if (!o) return { ok: false, mensagem: 'Cadastre antes um modelo por API do tipo OpenAI.' };
       await o.transcrever(silencio(), 'audio/wav');
       return { ok: true, mensagem: `Funcionando: respondeu em ${((Date.now() - inicio) / 1000).toFixed(1).replace('.', ',')} s.` };
+    } catch (e) { return { ok: false, mensagem: explicar(e) }; }
+  });
+
+  /** Lê a foto de um comprovante de exemplo e confere cada campo. Na primeira vez, inclui baixar os 6 MB do leitor. */
+  app.post('/api/admin/comprovante/testar', async (req) => {
+    await exigir(b, req, 'ia.configurar');
+    const inicio = Date.now();
+    try {
+      const [{ PERSONAS, boletosDe }, { desenharComprovante, pagoHoje }] = await Promise.all([import('../../simulador/dados.ts'), import('../../simulador/comprovante.ts')]);
+      const exemplo = pagoHoje(boletosDe(PERSONAS[0]!, new Set())[0]!);
+      const lido = lerComprovante((await lerArquivo(await fotografar(desenharComprovante(exemplo)), 'image/jpeg')).texto);
+      const certo = lido.linha === soDigitos(exemplo.linha) && lido.valor === Math.round(exemplo.valor * 100) && lido.pagoEm === exemplo.dia;
+      return { ok: certo, mensagem: certo ? `Funcionando: leu a foto de exemplo em ${((Date.now() - inicio) / 1000).toFixed(1).replace('.', ',')} s.` : 'O leitor abriu a foto de exemplo, mas não achou todos os dados.' };
     } catch (e) { return { ok: false, mensagem: explicar(e) }; }
   });
 

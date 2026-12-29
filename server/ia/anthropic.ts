@@ -13,7 +13,7 @@ export function modeloAnthropic(c: { chave: string; urlBase?: string | null; mod
         ...(comEsforco && { output_config: { effort: 'low' as const } }),
         system: [{ type: 'text', text: p.sistema, cache_control: { type: 'ephemeral' } }],
         tools: p.ferramentas.map((f): Anthropic.Tool => ({ name: f.nome, description: f.descricao, input_schema: f.parametros })),
-        messages: p.mensagens.map((m) => ({ role: m.papel, content: m.texto })),
+        messages: p.mensagens.map((m) => ({ role: m.papel, content: m.imagem ? [{ type: 'image' as const, source: { type: 'base64' as const, media_type: 'image/jpeg' as const, data: m.imagem } }, { type: 'text' as const, text: m.texto }] : m.texto })),
       }));
       const r = await chamar().catch((e: unknown) => {
         if (comEsforco && e instanceof Anthropic.BadRequestError && /effort|output_config/i.test(e.message)) {

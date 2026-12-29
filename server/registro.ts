@@ -8,12 +8,12 @@ export const ACOES = {
   'usuario.criar': 'Adicionou uma pessoa à equipe', 'usuario.editar': 'Editou uma pessoa da equipe', 'usuario.senha': 'Gerou nova senha para uma pessoa',
   'perfil.criar': 'Criou um perfil de acesso', 'perfil.editar': 'Editou um perfil de acesso', 'perfil.apagar': 'Apagou um perfil de acesso',
   'conversa.abrir': 'Abriu um chamado', 'conversa.responder': 'Respondeu ao associado', 'conversa.assumir': 'Assumiu a conversa', 'conversa.devolver': 'Devolveu a conversa ao assistente', 'conversa.encerrar': 'Encerrou o atendimento', 'acordo.resolver': 'Conferiu um acordo em dúvida',
-  'ia.configurar': 'Trocou a configuração da IA', 'ia.testar': 'Testou a conexão da IA', 'ia.catalogo': 'Buscou modelos e preços', 'etapas.configurar': 'Mudou as etapas do atendimento', 'etapas.testar': 'Testou o modelo local', 'audio.testar': 'Testou a transcrição de áudio',
+  'ia.configurar': 'Trocou a configuração da IA', 'ia.testar': 'Testou a conexão da IA', 'ia.catalogo': 'Buscou modelos e preços', 'etapas.configurar': 'Mudou as etapas do atendimento', 'etapas.testar': 'Testou o modelo local', 'comprovante.testar': 'Testou a leitura de comprovantes', 'audio.testar': 'Testou a transcrição de áudio',
   'modelo.baixar': 'Baixou um modelo local', 'modelo.enviar': 'Enviou um modelo local', 'modelo.usar': 'Passou a usar um modelo local', 'modelo.parar': 'Parou de usar um modelo local', 'modelo.tentar': 'Tentou baixar o modelo de novo', 'modelo.apagar': 'Apagou um modelo local',
   'canal.configurar': 'Mudou a configuração de um canal', 'canal.testar': 'Testou um canal',
   'seguranca.bloqueio': 'Barrou uma ação não permitida',
   /* * */ 'conversa.iniciada': 'Começou uma conversa', 'conversa.mensagem': 'Mandou uma mensagem', 'conversa.identificada': 'Comprovou a identidade', 'conversa.encerrada': 'Encerrou a conversa', 'acordo.confirmado': 'Confirmou um acordo',
-  /* * */ 'conversa.passada': 'Passou a conversa para a equipe', 'conversa.voltou_fila': 'Devolveu a conversa à fila', 'conversa.expirada': 'Encerrou a conversa por inatividade', 'codigo.gerado': 'Gerou um código de verificação', 'acordo.proposto': 'Propôs um acordo', 'acordo.registro': 'Enviou o acordo ao ERP', 'boleto.segunda_via': 'Gerou uma segunda via',
+  /* * */ 'conversa.passada': 'Passou a conversa para a equipe', 'conversa.voltou_fila': 'Devolveu a conversa à fila', 'conversa.expirada': 'Encerrou a conversa por inatividade', 'codigo.gerado': 'Gerou um código de verificação', 'acordo.proposto': 'Propôs um acordo', 'acordo.registro': 'Enviou o acordo ao ERP', 'boleto.segunda_via': 'Gerou uma segunda via', 'comprovante.conferido': 'Conferiu um comprovante',
 } as const;
 export type Acao = keyof typeof ACOES;
 type Regra = { acao: Acao; alvo?: 'usuario' | 'perfil' | 'conversa' | 'modelo' | 'canal' } | { livre: string };
@@ -28,7 +28,7 @@ const ROTAS: Record<string, Regra> = {
   'POST /api/painel/conversas/:id/assumir': { acao: 'conversa.assumir', alvo: 'conversa' }, 'POST /api/painel/conversas/:id/devolver': { acao: 'conversa.devolver', alvo: 'conversa' },
   'POST /api/painel/conversas/:id/encerrar': { acao: 'conversa.encerrar', alvo: 'conversa' }, 'POST /api/painel/conversas/:id/acordo': { acao: 'acordo.resolver', alvo: 'conversa' },
   'PUT /api/admin/ia': { acao: 'ia.configurar' }, 'POST /api/admin/ia/testar': { acao: 'ia.testar' }, 'POST /api/admin/ia/catalogo/buscar': { acao: 'ia.catalogo' },
-  'PUT /api/admin/etapas': { acao: 'etapas.configurar' }, 'POST /api/admin/etapas/testar': { acao: 'etapas.testar' }, 'POST /api/admin/audio/testar': { acao: 'audio.testar' },
+  'PUT /api/admin/etapas': { acao: 'etapas.configurar' }, 'POST /api/admin/etapas/testar': { acao: 'etapas.testar' }, 'POST /api/admin/audio/testar': { acao: 'audio.testar' }, 'POST /api/admin/comprovante/testar': { acao: 'comprovante.testar' },
   'POST /api/admin/modelos': { acao: 'modelo.baixar', alvo: 'modelo' }, 'POST /api/admin/modelos/enviar': { acao: 'modelo.enviar', alvo: 'modelo' },
   'POST /api/admin/modelos/:id/usar': { acao: 'modelo.usar', alvo: 'modelo' }, 'POST /api/admin/modelos/:id/parar': { acao: 'modelo.parar', alvo: 'modelo' }, 'POST /api/admin/modelos/:id/tentar': { acao: 'modelo.tentar', alvo: 'modelo' }, 'DELETE /api/admin/modelos/:id': { acao: 'modelo.apagar', alvo: 'modelo' },
   'PUT /api/admin/canais/:canal': { acao: 'canal.configurar', alvo: 'canal' }, 'POST /api/admin/canais/:canal/testar': { acao: 'canal.testar', alvo: 'canal' },

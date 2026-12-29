@@ -3,12 +3,14 @@ import { armazem } from './arquivos/armazem.ts';
 import { abrirBanco, migrar } from './banco.ts';
 import { Entregador } from './canais/entregador.ts';
 import { config } from './config.ts';
+import { Leitor } from './conversa/comprovantes.ts';
 import { Midias } from './conversa/midias.ts';
 import { Processador } from './conversa/processador.ts';
 import { ClienteErp } from './erp/cliente.ts';
 import { ConsultaErp } from './erp/consulta.ts';
 import { criarApp } from './http/app.ts';
 import { fabricaDeEtapas } from './ia/config.ts';
+import { pararLeitura } from './ia/ocr.ts';
 import { log } from './log.ts';
 import { ligarNotificacoes } from './notificacoes.ts';
 import { Deposito } from './modelos/deposito.ts';
@@ -31,11 +33,13 @@ const servicos = { banco, consulta: new ConsultaErp(new ClienteErp(erpUrl)), eta
 const processador = new Processador(servicos);
 const entregador = new Entregador(banco);
 const midias = new Midias(servicos);
+const leitor = new Leitor(servicos);
 const app = await criarApp(servicos);
 await app.listen({ port: config.porta, host: config.host });
 processador.iniciar();
 entregador.iniciar();
 midias.iniciar();
+leitor.iniciar();
 await servicos.deposito.iniciar();
 // Quando um modelo termina de carregar, ele já é aquecido aqui, e não no primeiro atendimento.
 const vigia = setInterval(() => void servicos.etapas().catch(() => {}), 3_000);
@@ -50,6 +54,8 @@ for (const sinal of ['SIGINT', 'SIGTERM'] as const) {
     await servicos.deposito.parar(); // o que baixou até aqui fica guardado
     await app.close();
     await midias.parar();
+    pararLeitura(); // antes de esperar o leitor: a leitura em andamento volta para a fila
+    await leitor.parar();
     await processador.parar(); // termina os turnos em andamento
     await entregador.parar();
     await pararNotificacoes();

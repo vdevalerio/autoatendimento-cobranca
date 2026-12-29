@@ -6,7 +6,7 @@ import type { Motivo } from './ferramentas.ts';
  */
 const GARANTIAS: [Motivo, RegExp][] = [
   ['sinistro', /\b(bati|capotei|colidi)\s+(com\s+)?(o|a|meu|minha|de)\b|\b(bateram|roubaram|furtaram|levaram)\s+(n?o|n?a|em|meu|minha|no meu|na minha)\s*(meu|minha)?\s*(carro|moto|ve[ií]culo|caminh)|(?<!\bse eu )\b(sofri|acabei de sofrer)\s+um\s+acidente|\bfui\s+(roubad|furtad|assaltad)[oa]\b/iu],
-  ['comprovante', /^\[Anexo enviado/u],
+  ['comprovante', /^\[Anexo enviado: [^\]]*conteúdo não lido\]/u],
   ['midia', /^\[Vídeo enviado/u],
   ['cancelamento', /(?<!não\s)(?<!nao\s)\b(quero|queria|vou|preciso|gostaria de|decidi)\s+(cancelar|sair\s+da\s+associa)/iu],
   ['reclamacao', /\b(meu advogado|minha advogada|procon|reclame aqui)\b|\bvou\s+(te\s+|lhe\s+)?(processar|entrar\s+(com|na)\s+(processo|justi[cç]a))/iu],

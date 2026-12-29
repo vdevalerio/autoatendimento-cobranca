@@ -38,7 +38,7 @@ const GRUPOS: [string, string[]][] = [
   ['Conversa do associado', ['conversa', 'conversas', 'anexos', 'boletos']],
   ['Atendimento da equipe', ['painel']],
   ['Equipe e perfis', ['usuarios', 'perfis']],
-  ['Inteligência artificial', ['admin/ia', 'admin/etapas', 'admin/audio']],
+  ['Inteligência artificial', ['admin/ia', 'admin/etapas', 'admin/audio', 'admin/comprovante']],
   ['Modelos locais', ['admin/modelos']],
   ['Canais', ['canais', 'admin/canais']],
   ['Acompanhamento do sistema', ['admin/metricas', 'notificacoes', 'registros', 'saude']],

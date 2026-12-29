@@ -18,6 +18,6 @@ export const hora = (d: string) => new Date(d).toLocaleTimeString('pt-BR', { hou
 const MESES = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
 export const mes = (c: string) => `${MESES[Number(c.slice(5, 7)) - 1]}/${c.slice(0, 4)}`;
 export const legivel = (t: string) => t.replace('[CPF informado]', 'CPF enviado').replace('[código]', 'Código enviado')
-  .replace(/\[Anexo enviado: (\w+), conteúdo não lido\]/, (_, tipo) => `${tipo === 'PDF' ? 'PDF' : 'Imagem'}`).replace('[Áudio enviado]', 'Áudio')
+  .replace(/\[Anexo enviado: (\w+), (?:conteúdo não lido|já lido pelo sistema)\]/, (_, tipo) => `${tipo === 'PDF' ? 'PDF' : 'Imagem'}`).replace('[Áudio enviado]', 'Áudio')
   .replace('[Vídeo enviado, conteúdo não visto]', 'Vídeo').replace('[Figurinha enviada]', 'Figurinha').replace('[Conteúdo enviado, não suportado]', 'Conteúdo não suportado')
   .replace(/\[Arquivo enviado pelo atendente: ([^\]]+)\]/, 'Arquivo: $1').replaceAll('[número ditado]', '(número ditado)');

@@ -5,6 +5,7 @@ import { cifrar, decifrar } from '../segredos.ts';
 import { modeloAnthropic } from './anthropic.ts';
 import { type Ouvinte, ouvinteOpenAi } from './audio.ts';
 import { modeloLocal, type ModeloLocal } from './local.ts';
+import { type Imagem, type Leitura, lerArquivo, prepararImagem } from './ocr.ts';
 import { modeloOpenAi } from './openai.ts';
 import type { ModeloIa } from './tipos.ts';
 
@@ -91,9 +92,12 @@ function fabricaDeModelo(b: Executor): () => Promise<ModeloIa | null> {
 
 /** Endereço nulo = o motor da plataforma, com o modelo em uso. Preenchido = servidor externo. */
 export interface DadosEtapas { regras: boolean; localAtivo: boolean; localUrl: string | null; localModelo: string | null;
-  audioLocalAtivo: boolean; audioLocalUrl: string | null; audioLocalModelo: string | null; audioApiAtivo: boolean; audioApiModelo: string; audioApiPreco: number }
+  audioLocalAtivo: boolean; audioLocalUrl: string | null; audioLocalModelo: string | null; audioApiAtivo: boolean; audioApiModelo: string; audioApiPreco: number;
+  comprovanteLocalAtivo: boolean; comprovanteApiAtivo: boolean }
 /** Por onde um pedido passa antes do atendente. Etapa desligada ou sem configuração é pulada. */
-export interface Etapas { regras: boolean; local: ModeloLocal | null; api: ModeloIa | null; ouvintes: Ouvinte[] }
+export interface Etapas { regras: boolean; local: ModeloLocal | null; api: ModeloIa | null; ouvintes: Ouvinte[];
+  /** Leitura do comprovante que a pessoa manda. Sem isto, o arquivo vai direto para um atendente. `api`: o modelo pago pode ajudar no que o OCR não resolveu. */
+  comprovante?: { ler: (dados: Buffer, tipo: string) => Promise<Leitura>; preparar?: (dados: Buffer, tipo: string) => Promise<Imagem>; api: boolean } }
 
 /** http sem criptografia só dentro da própria rede: é onde um servidor de modelo costuma rodar. */
 const REDE_INTERNA = /^(localhost|127\.\d+\.\d+\.\d+|\[::1\]|10\.\d+\.\d+\.\d+|192\.168\.\d+\.\d+|172\.(1[6-9]|2\d|3[01])\.\d+\.\d+|[a-z0-9_-]+|[a-z0-9-]+\.(local|internal))$/;
@@ -109,7 +113,8 @@ export async function lerEtapas(b: Executor): Promise<DadosEtapas> {
   const r = (await b.query('SELECT * FROM config_etapas')).rows[0];
   return { regras: r.regras, localAtivo: r.local_ativo, localUrl: r.local_url, localModelo: r.local_modelo,
     audioLocalAtivo: r.audio_local_ativo, audioLocalUrl: r.audio_local_url, audioLocalModelo: r.audio_local_modelo,
-    audioApiAtivo: r.audio_api_ativo, audioApiModelo: r.audio_api_modelo, audioApiPreco: Number(r.audio_api_preco) };
+    audioApiAtivo: r.audio_api_ativo, audioApiModelo: r.audio_api_modelo, audioApiPreco: Number(r.audio_api_preco),
+    comprovanteLocalAtivo: r.comprovante_local_ativo, comprovanteApiAtivo: r.comprovante_api_ativo };
 }
 
 /** O servidor que atende a etapa: externo, se configurado, ou o motor da plataforma. Nulo = nenhum modelo pronto para usar agora. */
@@ -133,8 +138,9 @@ export async function salvarEtapas(b: Executor, d: DadosEtapas): Promise<void> {
   }
   if (d.audioApiAtivo && (await lerConfigPublica(b))?.provedor !== 'openai') throw new ErroConfig('A transcrição por API usa a chave do modelo por API, que precisa ser do tipo OpenAI. A Anthropic não transcreve áudio.');
   await b.query(`UPDATE config_etapas SET regras=$1, local_ativo=$2, local_url=$3, local_modelo=$4, audio_local_ativo=$5, audio_local_url=$6, audio_local_modelo=$7,
-    audio_api_ativo=$8, audio_api_modelo=$9, audio_api_preco=$10, atualizada_em=now()`, [d.regras, d.localAtivo, d.localUrl, d.localModelo,
-    d.audioLocalAtivo, d.audioLocalUrl, d.audioLocalModelo, d.audioApiAtivo, d.audioApiModelo, d.audioApiPreco]);
+    audio_api_ativo=$8, audio_api_modelo=$9, audio_api_preco=$10, comprovante_local_ativo=$11, comprovante_api_ativo=$12, atualizada_em=now()`, [d.regras, d.localAtivo, d.localUrl, d.localModelo,
+    d.audioLocalAtivo, d.audioLocalUrl, d.audioLocalModelo, d.audioApiAtivo, d.audioApiModelo, d.audioApiPreco,
+    d.comprovanteLocalAtivo, d.comprovanteApiAtivo]);
   await sincronizar(b);
 }
 
@@ -160,6 +166,7 @@ export function fabricaDeEtapas(b: Executor): () => Promise<Etapas> {
       void local?.aquecer(); // carregar leva segundos: começa já, sem segurar ninguém
     }
     const pago = d.audioApiAtivo ? await ouvinteApi(b, d) : null;
-    return { regras: d.regras, local, api, ouvintes: [...(audio ? [ouvinteLocal(audio, !pago)] : []), ...(pago ? [pago] : [])] };
+    return { regras: d.regras, local, api, ouvintes: [...(audio ? [ouvinteLocal(audio, !pago)] : []), ...(pago ? [pago] : [])],
+      comprovante: d.comprovanteLocalAtivo ? { ler: lerArquivo, preparar: prepararImagem, api: d.comprovanteApiAtivo } : undefined };
   };
 }

@@ -13,14 +13,24 @@ Um processo Node atende a página, o painel e os canais. O Postgres guarda tudo,
 
 Se chega mensagem nova durante a preparação, a resposta pode ser descartada e refeita.
 
+## Caminho de um comprovante
+
+1. A foto ou o PDF entra numa fila própria, a tabela `comprovantes`. O assistente espera até 45 segundos pelo resultado.
+2. PDF com texto é lido direto. Foto e PDF escaneado passam por um leitor local (OCR), num processo separado.
+3. Se faltou o valor ou a data, o modelo por API recebe o texto, sem nome, CPF nem conta. A resposta dele só vale se estiver escrita no texto lido. Se a foto está ruim e isso não basta, ele recebe a imagem e preenche só o que falta. O código do boleto passa pelos dígitos verificadores.
+4. O código compara linha digitável, valor, data e autenticação com o ERP e com as 2ªs vias já geradas. Isso só acontece com a identidade confirmada.
+5. Se os dados batem, o associado é avisado de que o banco ainda vai confirmar. Se não batem, a conversa vai para um atendente, com o que foi lido.
+
+Nada nesse caminho dá baixa num boleto.
+
 ## Onde fica cada parte
 
 | Pasta | O que tem |
 |---|---|
 | `server/http` | Rotas e sessão. |
-| `server/conversa` | Fila, identidade, acordos, mídias e passagem para a equipe. |
+| `server/conversa` | Fila, identidade, acordos, mídias, conferência de comprovantes e passagem para a equipe. |
 | `server/agente` | Etapas da resposta, ferramentas, regras e conferência. |
-| `server/ia` | Provedores, modelo local, áudio e lista de preços. |
+| `server/ia` | Provedores, modelo local, áudio, leitura de comprovantes e lista de preços. |
 | `server/canais` | Um adaptador por serviço de mensagens, e a fila de entrega. |
 | `server/erp` | Cliente do ERP, com limite de chamadas e novas tentativas. |
 | `server/arquivos` | Onde os boletos em PDF ficam guardados. É o único lugar a mudar para usar uma nuvem. |
