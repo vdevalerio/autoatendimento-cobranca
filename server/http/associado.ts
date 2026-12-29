@@ -2,7 +2,7 @@ import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import { armazem } from '../arquivos/armazem.ts';
 import { transacao } from '../banco.ts';
-import { confirmarProposta } from '../conversa/acordos.ts';
+import { confirmarProposta, registrandoAcordo } from '../conversa/acordos.ts';
 import { ANEXO_DA_MENSAGEM, criarConversa, encerrar, ErroPedido, lerConversa, type Servicos, tokenConfere } from '../conversa/conversa.ts';
 import { receber } from '../conversa/entrada.ts';
 import { codigoAtivo } from '../conversa/identidade.ts';
@@ -66,7 +66,11 @@ export function rotasAssociado(app: FastifyInstance, s: Servicos): void {
 
   app.post('/api/conversa/encerrar', async (req) => {
     const id = await minha(req);
-    await transacao(b, async (t) => { await lerConversa(t, id, true); await encerrar(t, id, 'associado', 'Você encerrou a conversa. Quando precisar, é só começar outra.'); });
+    await transacao(b, async (t) => {
+      await lerConversa(t, id, true);
+      if (await registrandoAcordo(t, id)) throw new ErroPedido(409, 'Seu acordo está sendo registrado. Espere um instante para encerrar.');
+      await encerrar(t, id, 'associado', 'Você encerrou a conversa. Quando precisar, é só começar outra.');
+    });
     return { ok: true };
   });
 

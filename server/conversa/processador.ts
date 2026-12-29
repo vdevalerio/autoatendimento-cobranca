@@ -66,7 +66,7 @@ export class Processador {
     const lento = setTimeout(() => void transacao(banco, async (b) => {
       const r = await b.query('UPDATE conversas SET aviso_lentidao=true WHERE id=$1 AND trava=$2 AND NOT aviso_lentidao', [c.id, c.trava]);
       if (r.rowCount) await dizer(b, c.id, 'sistema', 'O sistema da associação está mais lento que o normal. Continuo aqui consultando para você.');
-    }).catch(() => {}), Math.max(0, config.avisoLentidaoMs - (Date.now() - desde)));
+    }).catch(() => {}), Math.max(0, config.avisoLentidaoMs - (Date.now() - c.processar_em!.getTime())));
 
     let t: Turno;
     try {

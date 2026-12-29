@@ -19,7 +19,7 @@ function Proposta({ c, estado, aoConfirmar }: { c: Extract<Cartao, { tipo: 'prop
   const [erro, setErro] = useState('');
   const vencida = new Date(c.expiraEm) < new Date();
   const situacao = estado?.estado ?? 'aberta';
-  const aviso = { aberta: vencida ? 'Proposta vencida. Peça um novo cálculo.' : '', enviando: 'Registrando o acordo…', registrada: 'Acordo registrado.',
+  const aviso = { aberta: vencida ? 'Proposta vencida. Peça um novo cálculo.' : '', enviando: 'Registrando o acordo…', registrada: 'Acordo registrado. Um atendente manda o boleto da entrada.',
     incerta: 'Um atendente vai conferir este registro. Não pague ainda.', recusada: 'Proposta não registrada.', substituida: 'Trocada por uma proposta mais nova.' }[situacao];
   return (
     <div className="cartao">

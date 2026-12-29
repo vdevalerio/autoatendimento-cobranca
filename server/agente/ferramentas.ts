@@ -9,7 +9,7 @@ import type { Cartao } from './cartoes.ts';
 import type { BoletoVisto, Situacao } from './situacao.ts';
 
 export const MOTIVOS = ['pediu_atendente', 'comprovante', 'sinistro', 'desconto', 'cancelamento', 'reclamacao',
-  'contestacao', 'fora_do_escopo', 'falha_tecnica', 'acordo_incerto', 'midia'] as const;
+  'contestacao', 'fora_do_escopo', 'falha_tecnica', 'acordo_incerto', 'midia', 'acordo_entrada'] as const;
 export type Motivo = (typeof MOTIVOS)[number];
 
 export interface Fala { texto: string; cartao?: Cartao }

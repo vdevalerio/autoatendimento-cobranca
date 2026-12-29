@@ -33,8 +33,11 @@ export const config = {
   /** Nº de proxies confiáveis na frente; sem isso o limite por IP seria burlável por X-Forwarded-For. */
   proxies: Number(process.env.PROXIES_CONFIAVEIS ?? 0),
 
-  esperaRajadaMs: 1200,
-  esperaSaudacaoMs: 3500,
-  avisoLentidaoMs: 6000,
+  /** Silêncio que o assistente espera antes de responder: as pessoas escrevem picado, com pausas de 2 a 4 s. */
+  esperaRajadaMs: 4200,
+  /** Quem não para de escrever é respondido depois disto, contado da primeira mensagem sem resposta. */
+  esperaMaximaMs: 12_000,
+  /** Contado do fim da espera, quando o assistente deveria começar a trabalhar. */
+  avisoLentidaoMs: 5000,
   inatividadeMin: 30,
 };

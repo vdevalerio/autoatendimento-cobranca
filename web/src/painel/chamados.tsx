@@ -21,7 +21,7 @@ interface Comprovante { id: string; estado: 'ler' | 'conferir' | 'pronto'; lidoP
 interface Debito { competencia: string; veiculo: string; vencimento: string; diasAtraso: number; original: number; total: number | null }
 
 export const MOTIVO: Record<string, string> = { pediu_atendente: 'Pediu atendente', comprovante: 'Enviou comprovante', sinistro: 'Sinistro', desconto: 'Pediu desconto', cancelamento: 'Quer cancelar',
-  reclamacao: 'Reclamação', contestacao: 'Contesta cobrança', fora_do_escopo: 'Fora do escopo', falha_tecnica: 'Falha técnica', acordo_incerto: 'Acordo em dúvida', aberto_pela_equipe: 'Aberto pela equipe', midia: 'Mandou arquivo' };
+  reclamacao: 'Reclamação', contestacao: 'Contesta cobrança', fora_do_escopo: 'Fora do escopo', falha_tecnica: 'Falha técnica', acordo_incerto: 'Acordo em dúvida', acordo_entrada: 'Enviar boleto da entrada', aberto_pela_equipe: 'Aberto pela equipe', midia: 'Mandou arquivo' };
 /** O que a conferência automática achou, e se pede atenção. */
 const CONFERENCIA: Record<string, [string, boolean]> = { confere: ['Os dados batem com o boleto. Falta o banco confirmar.', false], ja_consta: ['O pagamento já consta no ERP.', false], agendado: ['É um agendamento, ainda não foi pago.', true], boleto: ['É o próprio boleto, não um comprovante.', true],
   atrasado: ['Pago há mais de 2 dias úteis e ainda não consta no ERP.', true], divergente: ['Não bate com nenhum boleto em aberto deste associado.', true], repetido: ['A mesma autenticação já apareceu em outro comprovante.', true],
@@ -29,7 +29,7 @@ const CONFERENCIA: Record<string, [string, boolean]> = { confere: ['Os dados bat
 const LIDO_POR = { pdf: 'texto do PDF', local: 'leitura local da imagem', api: 'modelo por API' };
 const FERRAMENTA: Record<string, string> = { solicitar_identificacao: 'pediu identificação', consultar_debitos: 'mostrou débitos', enviar_segunda_via: 'gerou 2ª via', simular_parcelamento: 'simulou parcelamento',
   consultar_pagamentos: 'mostrou pagamentos', transferir_para_atendente: 'transferiu' };
-const URGENTE = ['sinistro', 'acordo_incerto'];
+const URGENTE = ['sinistro', 'acordo_incerto', 'acordo_entrada'];
 const demorou = (d: string) => Date.now() - +new Date(d) > 10 * 60_000;
 const minutos = (d: string) => { const m = Math.floor((Date.now() - +new Date(d)) / 60_000); return m < 1 ? 'agora' : m < 60 ? `${m} min` : `${Math.floor(m / 60)} h ${m % 60} min`; };
 
@@ -90,6 +90,11 @@ function Contexto({ d, meu, agir }: { d: Detalhe; meu: boolean; agir: (acao: str
           </div>}
         </section>
       )}
+      {d.propostas.filter((p) => p.estado === 'registrada').map((p) => (
+        <section key={p.id} className={fechado ? '' : 'nota'}><h2>Acordo {p.acordoId}</h2>
+          {!fechado && <p>O ERP não emite estes boletos. Mande o da entrada por aqui: se ela atrasar, o acordo é cancelado.</p>}
+          <table><tbody>{p.plano.parcelas.map((x, i) => <tr key={i}><th scope="row">{i ? `Parcela ${i + 1}` : 'Entrada'}<span className="menor">venc. {data(x.vencimento)}</span></th><td className="valor">{reais(x.valor)}</td></tr>)}</tbody>
+            <tfoot><tr><th scope="row">Total</th><td className="valor">{reais(p.plano.total)}</td></tr></tfoot></table></section>))}
       {d.comprovantes.map((c) => { const [frase, atencao] = CONFERENCIA[c.resultado ?? ''] ?? [c.estado === 'ler' ? 'Lendo o arquivo…' : 'Esperando a identidade para conferir.', false]; return (
         <section key={c.id} className={atencao ? 'nota' : ''}><h2>Comprovante</h2><p>{frase}</p>
           {(c.valor !== null || c.pagoEm || c.autenticacao || c.linha) && <table><tbody>
@@ -106,7 +111,6 @@ function Contexto({ d, meu, agir }: { d: Detalhe; meu: boolean; agir: (acao: str
             <table><tbody>{debitos.map((b, i) => <tr key={i}><th scope="row">{mes(b.competencia)}<span className="menor">{b.veiculo}<br />venc. {data(b.vencimento)}{b.diasAtraso > 0 && `, ${b.diasAtraso} dias`}</span></th><td className="valor">{b.total === null ? `${reais(b.original)} sem encargos` : reais(b.total)}</td></tr>)}</tbody></table>
           )}</section>
       )}
-      {d.propostas.filter((p) => p.estado === 'registrada').map((p) => <section key={p.id}><h2>Acordo {p.acordoId}</h2><p>{p.plano.vezes}x, entrada de {reais(p.plano.entrada)}, total {reais(p.plano.total)}.</p></section>)}
     </aside>
   );
 }

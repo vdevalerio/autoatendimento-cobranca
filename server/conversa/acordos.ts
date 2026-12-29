@@ -1,8 +1,9 @@
 import { transacao, type Executor } from '../banco.ts';
 import type { NovaProposta } from '../agente/ferramentas.ts';
+import type { Motivo } from '../agente/ferramentas.ts';
 import { formatar } from '../dominio/dinheiro.ts';
 import type { Plano } from '../dominio/parcelamento.ts';
-import { hojeBrasilia } from '../dominio/datas.ts';
+import { dataBr, hojeBrasilia } from '../dominio/datas.ts';
 import { ErroErp } from '../erp/cliente.ts';
 import { log } from '../log.ts';
 import { AcaoBloqueada } from '../seguranca/passe.ts';
@@ -53,13 +54,13 @@ export async function confirmarProposta(s: Servicos, conversaId: string, propost
   });
   if (!p) return;
 
-  const concluir = (estado: string, texto: string | null, extra: { acordoId?: string; passar?: string } = {}) => transacao(s.banco, async (b) => {
+  const concluir = (estado: string, texto: string | null, extra: { acordoId?: string; passar?: { motivo: Motivo; resumo: string } } = {}) => transacao(s.banco, async (b) => {
     await lerConversa(b, conversaId, true);
     // Se a varredura já marcou como incerta, não desfazemos, a não ser que tenhamos a confirmação do ERP.
     const r = await b.query(`UPDATE propostas SET estado=$2, acordo_id=$3 WHERE id=$1 AND (estado='enviando' OR ($2='registrada' AND estado='incerta'))`, [propostaId, estado, extra.acordoId ?? null]);
     if (!r.rowCount) return;
     if (texto) await dizer(b, conversaId, 'assistente', texto);
-    if (extra.passar) await passarParaHumano(b, conversaId, estado === 'incerta' ? 'acordo_incerto' : 'falha_tecnica', extra.passar);
+    if (extra.passar) await passarParaHumano(b, conversaId, extra.passar.motivo, extra.passar.resumo);
   });
 
   let ok: Awaited<ReturnType<typeof autorizarAcordo>>;
@@ -72,7 +73,8 @@ export async function confirmarProposta(s: Servicos, conversaId: string, propost
   try {
     const { acordoId } = await s.consulta.erp.registrarAcordo(ok.pedido, ok.passe);
     log.info('acordo_registrado', { conversa: conversaId, acordo: acordoId });
-    await concluir('registrada', `Acordo ${acordoId} registrado em ${p.plano.vezes} vezes. A entrada de ${formatar(p.plano.entrada)} vence hoje. O atraso de qualquer parcela cancela o acordo e volta o débito original. Eu não consigo emitir os boletos das parcelas por aqui; para recebê-los, escreva "atendente".`, { acordoId });
+    await concluir('registrada', `Acordo ${acordoId} registrado em ${p.plano.vezes} vezes. A entrada de ${formatar(p.plano.entrada)} vence hoje. O atraso de qualquer parcela cancela o acordo e volta o débito original. Um atendente vai mandar o boleto da entrada nesta conversa.`,
+      { acordoId, passar: { motivo: 'acordo_entrada', resumo: resumoDaEntrada(acordoId, p.plano) } });
   } catch (e) {
     if (e instanceof AcaoBloqueada) return await concluir('recusada', BLOQUEADO); // o passe é conferido antes do envio
     if (e instanceof ErroErp && e.naoEnviado) {
@@ -80,11 +82,19 @@ export async function confirmarProposta(s: Servicos, conversaId: string, propost
     }
     log.erro('acordo_incerto', { conversa: conversaId, erro: e });
     if (e instanceof ErroErp && e.status && e.status < 500) {
-      return await concluir('recusada', 'O sistema da associação não aceitou este acordo, então ele não foi registrado.', { passar: `ERP recusou o acordo (${e.status}). Verificar o motivo.` });
+      return await concluir('recusada', 'O sistema da associação não aceitou este acordo, então ele não foi registrado.', { passar: { motivo: 'falha_tecnica', resumo: `ERP recusou o acordo (${e.status}). Verificar o motivo.` } });
     }
-    await concluir('incerta', INCERTO, { passar: RESUMO_INCERTO });
+    await concluir('incerta', INCERTO, { passar: { motivo: 'acordo_incerto', resumo: RESUMO_INCERTO } });
   }
 }
+
+/** O ERP registra o acordo, mas não emite boleto. Sem a entrada paga no dia, o acordo cai: por isso alguém recebe a tarefa na hora. */
+const resumoDaEntrada = (acordoId: string, plano: Plano) =>
+  `Acordo ${acordoId} registrado em ${plano.vezes} vezes. EMITIR e mandar aqui o boleto da entrada de ${formatar(plano.entrada)}, com vencimento em ${dataBr(plano.parcelas[0]!.vencimento)}. Combinar também o envio dos boletos das outras parcelas.`;
+
+/** Fechar a conversa neste instante deixaria o acordo sem ninguém para mandar a entrada ou conferir a dúvida. */
+export const registrandoAcordo = async (b: Executor, conversaId: string): Promise<boolean> =>
+  !!(await b.query(`SELECT 1 FROM propostas WHERE conversa_id=$1 AND estado='enviando' LIMIT 1`, [conversaId])).rowCount;
 
 const BLOQUEADO = 'Por segurança, este acordo não foi registrado. Se ainda quiser parcelar, me peça que eu calculo de novo.';
 const INCERTO = 'O sistema da associação falhou no meio do registro e não tenho certeza se o acordo entrou. Não vou tentar de novo para não registrar em dobro. Um atendente vai conferir. Não pague nada até ele confirmar.';

@@ -59,7 +59,7 @@ export const FORA_DO_AGENTE = {
 } as const;
 
 /** Motivos que só o próprio sistema usa. Um modelo que os escolhesse mandaria o atendente conferir algo que não houve. */
-const MOTIVOS_DO_SISTEMA = new Set(['falha_tecnica', 'acordo_incerto', 'midia']);
+const MOTIVOS_DO_SISTEMA = new Set(['falha_tecnica', 'acordo_incerto', 'midia', 'acordo_entrada']);
 
 /** Limpa o que o degrau escolheu, antes de executar. Devolve também o que foi barrado, para o registro do turno. */
 export function limitarChamadas(etapa: Etapa, chamadas: RespostaIa['chamadas'], conhecidos: string[]): { chamadas: RespostaIa['chamadas']; barradas: string[] } {

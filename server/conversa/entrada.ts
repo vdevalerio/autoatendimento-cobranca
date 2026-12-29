@@ -117,7 +117,8 @@ export async function reagir(b: Executor, s: Servicos, c: Conversa, id: string, 
   const depois: (() => Promise<void>)[] = [];
   const responderEm = async (ms: number) => {
     await b.query('UPDATE mensagens SET pendente=true WHERE id=$1', [id]);
-    await b.query(`UPDATE conversas SET processar_em=GREATEST(now()+make_interval(secs=>$2), conferindo_ate) WHERE id=$1 AND status='bot'`, [c.id, ms / 1000]);
+    await b.query(`UPDATE conversas SET processar_em=GREATEST(now(), conferindo_ate, LEAST(now()+make_interval(secs=>$2),
+      (SELECT min(criada_em) FROM mensagens WHERE conversa_id=$1 AND pendente)+make_interval(secs=>$3))) WHERE id=$1 AND status='bot'`, [c.id, ms / 1000, config.esperaMaximaMs / 1000]);
   };
 
   // Identidade funciona também com humano: o atendente pede o CPF e o sistema confirma.
@@ -159,6 +160,6 @@ export async function reagir(b: Executor, s: Servicos, c: Conversa, id: string, 
     if (ultima === 'enviando') return depois; // já está registrando; a resposta vem de lá
     if (ultima === 'registrada') { await dizer(b, c.id, 'assistente', 'Seu acordo já está registrado. Não precisa confirmar de novo.'); return depois; }
   }
-  await responderEm(soSaudacao(texto) ? config.esperaSaudacaoMs : config.esperaRajadaMs);
+  await responderEm(config.esperaRajadaMs);
   return depois;
 }

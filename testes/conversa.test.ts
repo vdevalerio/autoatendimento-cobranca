@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, beforeEach, expect, test } from 'vitest';
+import { config } from '../server/config.ts';
 import { ate, Cliente, subir } from './apoio.ts';
 
 const JOANA = '987.654.321-00', MARCOS = '12345678909';
@@ -90,6 +91,19 @@ test('quatro mensagens seguidas geram uma resposta só', async () => {
   expect(await c.falas()).toHaveLength(1);
 });
 
+test('quem não para de escrever é respondido no teto da espera', async () => {
+  const antes = { esperaRajadaMs: config.esperaRajadaMs, esperaMaximaMs: config.esperaMaximaMs };
+  Object.assign(config, { esperaRajadaMs: 1500, esperaMaximaMs: 2000 });
+  try {
+    const c = await novo();
+    const inicio = Date.now();
+    for (const t of ['queria saber', 'uma coisa', 'do rateio', 'e do guincho']) { await c.mandar(t); await new Promise((r) => setTimeout(r, 450)); }
+    await c.esperar(/Certo/);
+    expect(Date.now() - inicio).toBeLessThan(2900); // sem o teto, só depois de 1,5 s da última: 2,85 s mais o turno
+    expect(await c.falas()).toHaveLength(1);
+  } finally { Object.assign(config, antes); }
+});
+
 test('mensagem que chega enquanto o modelo pensa refaz o turno em vez de responder pela metade', async () => {
   a.ia.roteiro = async () => { await new Promise((r) => setTimeout(r, 400)); return { texto: `Resposta ${a.pedidos.length}` }; };
   const c = await novo();
@@ -135,6 +149,32 @@ test('ERP registra mas responde 500: não repete, avisa e passa para humano', as
   await confirmar();
   await new Promise((r) => setTimeout(r, 200));
   expect(a.sim.acordos).toHaveLength(1);
+});
+
+test('acordo registrado vai para um atendente mandar o boleto da entrada', async () => {
+  const { c, confirmar } = await comProposta();
+  await confirmar();
+  await c.esperar(/Passei sua conversa/);
+  const [x] = (await a.banco.query('SELECT status, motivo, resumo FROM conversas WHERE id=$1', [c.id])).rows, [p] = (await c.ver()).propostas;
+  expect(p.estado).toBe('registrada');
+  expect(x).toMatchObject({ status: 'fila', motivo: 'acordo_entrada' });
+  expect(x.resumo).toMatch(/Acordo AC-\d+ .*boleto da entrada de R\$\s177,18, com vencimento em \d{2}\/\d{2}\/\d{4}/);
+  expect((await c.falas()).join()).toMatch(/atendente vai mandar o boleto da entrada/);
+});
+
+test('não dá para encerrar enquanto o acordo é registrado: ninguém mandaria a entrada', async () => {
+  const { c, confirmar } = await comProposta();
+  const erp = a.servicos.consulta.erp, original = erp.registrarAcordo.bind(erp);
+  let soltar = () => {};
+  const preso = new Promise<void>((r) => { soltar = r; });
+  erp.registrarAcordo = async (...p) => { await preso; return original(...p); };
+  const encerrar = () => a.app.inject({ method: 'POST', url: '/api/conversa/encerrar', headers: { cookie: c.cookie } });
+  try {
+    await confirmar(); await c.esperar(/Estou registrando o acordo/);
+    expect((await encerrar()).statusCode).toBe(409);
+  } finally { soltar(); erp.registrarAcordo = original; }
+  await c.esperar(/Passei sua conversa/);
+  expect((await encerrar()).statusCode).toBe(200);
 });
 
 test('segundo acordo é barrado enquanto o primeiro está em andamento', async () => {

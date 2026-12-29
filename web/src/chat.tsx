@@ -92,7 +92,7 @@ export function Chat() {
         const erro = e as ErroApi;
         const definitivo = erro.status >= 400 && erro.status < 500;
         if (definitivo || t >= 3) {
-          setEnvios((a) => a.map((x) => (x.id === m.id ? { ...x, falha: definitivo ? erro.message : 'Não enviada. Verifique sua internet.' } : x)));
+          setEnvios((a) => a.map((x) => (x.id === m.id ? { ...x, falha: definitivo ? erro.message : erro.status ? 'Não enviada. O problema é do nosso lado, tente daqui a pouco.' : 'Não enviada. Verifique sua internet.' } : x)));
           return;
         }
         await espera(1000 * t);
@@ -129,7 +129,7 @@ export function Chat() {
   // CPF e código não contam: enquanto a pessoa não disse o que quer, as opções ficam à mão
   const semPedido = status === 'bot' && !digitando && !carregando && !envios.length && !mensagens.some((m) => m.autor === 'associado' && !/^\[(CPF informado|código|Áudio enviado|Figurinha enviada)\]$/.test(m.texto));
   const sugestoes = <div className="sugestoes">{SUGESTOES.map(([icone, s]) => <button type="button" key={s} onClick={() => mandar({ texto: s, rotulo: s })}><Icone nome={icone} />{s}</button>)}</div>;
-  const encerrar = () => api('/api/conversa/encerrar', { corpo: {} }).then(buscar).catch(() => avisarErro('Não consegui encerrar. Tente de novo.'));
+  const encerrar = () => api('/api/conversa/encerrar', { corpo: {} }).then(buscar).catch((e: Error) => avisarErro(e.message));
   return (
     <div className="area-associado">
       <Ceu />

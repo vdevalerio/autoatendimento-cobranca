@@ -20,8 +20,9 @@ if (process.send) await servidor(); else await carga();
 
 async function servidor(): Promise<void> {
   const [{ subir }, { config }, { PADRAO }] = await Promise.all([import('../testes/apoio.ts'), import('../server/config.ts'), import('../simulador/servidor.ts')]);
+  const esperaReal = config.esperaRajadaMs;
   const s = await subir(PADRAO);
-  Object.assign(config, { esperaRajadaMs: 1200, esperaSaudacaoMs: 3500 }); // as esperas reais, e não as curtas dos testes
+  Object.assign(config, { esperaRajadaMs: esperaReal }); // a espera de verdade, e não a curta dos testes
   Object.assign(s.etapas, { regras: true, api: null });
   await s.banco.query(`INSERT INTO usuarios (nome, email, senha_hash, perfil_id) SELECT 'Atendente '||n, 'carga'||n||'@teste.local', senha_hash, perfil_id
     FROM usuarios, generate_series(1,$1::int) n WHERE email='atendente@associacao.local'`, [Number(process.env.CARGA_ATENDENTES)]);
