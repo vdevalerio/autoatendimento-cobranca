@@ -67,6 +67,16 @@ test('"atender próximo" ao mesmo tempo: cada um recebe um chamado diferente, do
   expect(recusas[0]).toMatchObject({ codigo: 409, message: 'Não há ninguém esperando.' });
 });
 
+test('acordo esperando a entrada passa na frente de quem chegou antes', async () => {
+  await a.banco.query(`UPDATE conversas SET status='encerrada' WHERE status='fila'`);
+  const antigo = await novo(), acordo = await novo();
+  await a.banco.query(`UPDATE conversas SET status='fila', motivo='pediu_atendente', passada_em=now()-interval '1 hour' WHERE id=$1`, [antigo.id]);
+  await a.banco.query(`UPDATE conversas SET status='fila', motivo='acordo_entrada', passada_em=now() WHERE id=$1`, [acordo.id]);
+  expect((await painel.listar(a.banco, equipe[0]!.id)).conversas.filter((c) => c.status === 'fila').map((c) => c.id)).toEqual([acordo.id, antigo.id]);
+  expect(await painel.assumirProximo(a.banco, equipe[0]!)).toBe(acordo.id);
+  expect(await painel.assumirProximo(a.banco, equipe[0]!)).toBe(antigo.id);
+});
+
 test('"atender próximo" não diz que a fila está vazia quando o único chamado está recebendo mensagem', async () => {
   await esvaziar();
   const [id] = await naFila(1);

@@ -139,7 +139,7 @@ async function simular(ctx: Contexto, s: Extract<Situacao, { identidade: 'confir
   const id = ctx.novoId();
   return {
     proposta: { id, associadoId: s.associadoId, boletos: atrasados.map((b) => b.id), plano, expiraEm },
-    falas: [{ texto: `Esta é a proposta para ${atrasados.length === 1 ? 'a mensalidade em atraso' : `as ${atrasados.length} mensalidades em atraso`}. Ela só vale depois que você tocar em Confirmar ou responder CONFIRMO. Ao confirmar, você declara que não tem outro acordo em andamento. Atrasar uma parcela cancela o acordo.`,
+    falas: [{ texto: `Esta é a proposta para ${atrasados.length === 1 ? 'a mensalidade em atraso' : `as ${atrasados.length} mensalidades em atraso`}. Ela só vale depois que você tocar em Confirmar ou responder CONFIRMO. Ao confirmar, você declara que não tem outro acordo em andamento. A entrada vence hoje mesmo, então confirme só se puder pagar hoje. Atrasar uma parcela cancela o acordo.`,
       cartao: { tipo: 'proposta', propostaId: id, total, parcelas: plano.parcelas, meses: atrasados.map(nomeDe), expiraEm: expiraEm.toISOString() } }],
   };
 }

@@ -15,12 +15,15 @@ export interface Quem { id: string; nome: string }
 
 const POR_GRUPO = 200;
 /** Fila e atendimentos têm limites separados: uma fila enorme não esconde de ninguém os chamados que já são seus. */
+/** A entrada do acordo vence no dia: sem o boleto, o acordo cai. Os outros seguem a ordem de chegada. */
+const PRIMEIRO = `(motivo IS NOT DISTINCT FROM 'acordo_entrada') DESC`;
+
 export async function listar(b: Banco, euId: string) {
   const colunas = `SELECT c.id, c.canal, c.status, COALESCE(c.associado_nome, c.contato_nome) AS nome, c.motivo, c.atendente, c.atendente_id AS "atendenteId", c.passada_em AS "passadaEm",
       m.texto AS ultima, m.autor AS "ultimoAutor", m.criada_em AS "ultimaEm"
     FROM conversas c LEFT JOIN LATERAL (SELECT texto, autor, criada_em FROM mensagens WHERE conversa_id=c.id AND autor<>'sistema' ORDER BY id DESC LIMIT 1) m ON true`;
   const [fila, comGente, total] = await Promise.all([
-    b.query(`${colunas} WHERE c.status='fila' ORDER BY c.passada_em, c.id LIMIT ${POR_GRUPO}`),
+    b.query(`${colunas} WHERE c.status='fila' ORDER BY ${PRIMEIRO}, c.passada_em, c.id LIMIT ${POR_GRUPO}`),
     b.query(`${colunas} WHERE c.status='humano' ORDER BY (c.atendente_id=$1) DESC, c.passada_em, c.id LIMIT ${POR_GRUPO}`, [euId]),
     b.query(`SELECT count(*)::int AS n FROM conversas WHERE status='fila'`),
   ]);
@@ -106,7 +109,7 @@ export async function assumir(b: Banco, id: string, quem: Quem): Promise<void> {
 
 const VOLTAS_NA_FILA = 20;
 /**
- * Entrega a quem pedir o chamado que espera há mais tempo. SKIP LOCKED faz atendentes simultâneos receberem
+ * Entrega a quem pedir o próximo da fila: acordo esperando a entrada e, depois, quem espera há mais tempo. SKIP LOCKED faz atendentes simultâneos receberem
  * chamados diferentes em vez de disputarem o mesmo. Um chamado também fica travado, por milésimos, quando a pessoa
  * escreve nele: por isso só dizemos que a fila está vazia depois de conferir que não sobrou nenhum.
  */
@@ -115,7 +118,7 @@ export async function assumirProximo(b: Banco, quem: Quem): Promise<string> {
     const id = await transacao(b, async (t) => {
       await exigirAtendente(t, quem);
       const r = await t.query(`UPDATE conversas SET status='humano', atendente=$1, atendente_id=$2, assumida_em=now()
-        WHERE id=(SELECT id FROM conversas WHERE status='fila' ORDER BY passada_em, id LIMIT 1 FOR UPDATE SKIP LOCKED) RETURNING id`, [quem.nome, quem.id]);
+        WHERE id=(SELECT id FROM conversas WHERE status='fila' ORDER BY ${PRIMEIRO}, passada_em, id LIMIT 1 FOR UPDATE SKIP LOCKED) RETURNING id`, [quem.nome, quem.id]);
       if (r.rowCount) await avisarQueAssumiu(t, r.rows[0].id, quem);
       return r.rows[0]?.id as string | undefined;
     });

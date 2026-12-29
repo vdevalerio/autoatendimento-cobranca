@@ -73,7 +73,7 @@ export async function confirmarProposta(s: Servicos, conversaId: string, propost
   try {
     const { acordoId } = await s.consulta.erp.registrarAcordo(ok.pedido, ok.passe);
     log.info('acordo_registrado', { conversa: conversaId, acordo: acordoId });
-    await concluir('registrada', `Acordo ${acordoId} registrado em ${p.plano.vezes} vezes. A entrada de ${formatar(p.plano.entrada)} vence hoje. O atraso de qualquer parcela cancela o acordo e volta o débito original. Um atendente vai mandar o boleto da entrada nesta conversa.`,
+    await concluir('registrada', `Acordo ${acordoId} registrado em ${p.plano.vezes} vezes. A entrada de ${formatar(p.plano.entrada)} vence hoje, ${dataBr(p.plano.parcelas[0]!.vencimento)}. O atraso de qualquer parcela cancela o acordo e volta o débito original. Um atendente vai mandar o boleto da entrada nesta conversa, e o seu atendimento passou na frente da fila. Se o boleto não chegar a tempo de pagar hoje, escreva aqui para o atendente conferir o prazo.`,
       { acordoId, passar: { motivo: 'acordo_entrada', resumo: resumoDaEntrada(acordoId, p.plano) } });
   } catch (e) {
     if (e instanceof AcaoBloqueada) return await concluir('recusada', BLOQUEADO); // o passe é conferido antes do envio
@@ -90,7 +90,7 @@ export async function confirmarProposta(s: Servicos, conversaId: string, propost
 
 /** O ERP registra o acordo, mas não emite boleto. Sem a entrada paga no dia, o acordo cai: por isso alguém recebe a tarefa na hora. */
 const resumoDaEntrada = (acordoId: string, plano: Plano) =>
-  `Acordo ${acordoId} registrado em ${plano.vezes} vezes. EMITIR e mandar aqui o boleto da entrada de ${formatar(plano.entrada)}, com vencimento em ${dataBr(plano.parcelas[0]!.vencimento)}. Combinar também o envio dos boletos das outras parcelas.`;
+  `Acordo ${acordoId} registrado em ${plano.vezes} vezes. EMITIR e mandar aqui o boleto da entrada de ${formatar(plano.entrada)}, com vencimento em ${dataBr(plano.parcelas[0]!.vencimento)}. Se esse dia já passou, confirme o novo prazo com a cobrança antes de mandar. Combinar também o envio dos boletos das outras parcelas.`;
 
 /** Fechar a conversa neste instante deixaria o acordo sem ninguém para mandar a entrada ou conferir a dúvida. */
 export const registrandoAcordo = async (b: Executor, conversaId: string): Promise<boolean> =>

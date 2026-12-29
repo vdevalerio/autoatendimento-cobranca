@@ -117,8 +117,8 @@ function Contexto({ d, meu, agir }: { d: Detalhe; meu: boolean; agir: (acao: str
 
 type Aba = 'fila' | 'minhas' | 'outras' | 'concluidos';
 const nomeMotivo = (m: string) => MOTIVO[m] ?? m;
-/** O servidor já manda quem espera há mais tempo primeiro. */
-const ORDENS = [['', 'Espera mais longa'], ['-chegada', 'Mais recentes'], ['nome', 'Nome'], ['motivo', 'Motivo']] as const;
+/** O servidor já manda na ordem: acordo esperando a entrada primeiro, depois quem espera há mais tempo. */
+const ORDENS = [['', 'Prioridade e espera'], ['-chegada', 'Mais recentes'], ['nome', 'Nome'], ['motivo', 'Motivo']] as const;
 const VALOR: Record<string, (c: Item) => string | number | null> = { chegada: (c) => +new Date(c.passadaEm), nome: (c) => c.nome, motivo: (c) => nomeMotivo(c.motivo) };
 const ORDENS_CONCLUIDOS = [['', 'Mais recentes'], ['antigos', 'Mais antigos'], ['nome', 'Nome']] as const;
 const POR_PAGINA = 25;
