@@ -70,7 +70,8 @@ export class Processador {
     const linhas = (await banco.query('SELECT * FROM (SELECT * FROM mensagens WHERE conversa_id=$1 ORDER BY id DESC LIMIT 30) x ORDER BY id', [c.id])).rows;
     const pendentes = linhas.filter((m) => m.pendente);
     const ate = linhas.at(-1)?.id ?? 0;
-    const desde: number = pendentes[0]?.criada_em.getTime() ?? Date.now();
+    // pedido feito antes de se identificar: a espera conta de quando ele pôde ser atendido
+    const desde: number = Math.max(pendentes[0]?.criada_em.getTime() ?? Date.now(), c.identificado_em?.getTime() ?? 0);
 
     const lento = setTimeout(() => void banco.query(`UPDATE conversas SET aviso_lentidao=true WHERE id=$1 AND trava=$2 AND NOT aviso_lentidao`, [c.id, c.trava])
       .then((r) => { if (r.rowCount) return dizerTravando(banco, c.id, 'sistema', 'O sistema da associação está mais lento que o normal. Continuo aqui consultando para você.'); })

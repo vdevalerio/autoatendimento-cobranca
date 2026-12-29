@@ -12,7 +12,7 @@ import type { PropsTela } from './casca.tsx';
 
 interface Item { id: string; canal: string; canalNome: string; status: 'fila' | 'humano'; nome: string | null; motivo: string; atendente: string | null; atendenteId: string | null; passadaEm: string; ultima: string | null; ultimoAutor: string }
 interface Detalhe {
-  id: string; canal: string; canalNome: string; contato: string | null; status: string; nome: string | null; identificado: boolean; veiculos: { placa: string; modelo: string }[]; motivo: string; resumo: string; passadaEm: string; atendente: string | null; atendenteId: string | null;
+  id: string; canal: string; canalNome: string; contato: string | null; status: string; nome: string | null; identificado: boolean; identificadoPor: 'codigo' | 'telefone' | null; veiculos: { placa: string; modelo: string }[]; motivo: string; resumo: string; passadaEm: string; atendente: string | null; atendenteId: string | null;
   mensagens: { id: string; autor: string; texto: string; cartao: Cartao | null; anexo: Anexo | null; em: string; entrega: 'falhou' | 'pendente' | null; erro: string | null }[];
   propostas: { id: string; estado: EstadoProposta['estado']; plano: Plano; acordoId: string | null }[]; ferramentas: string[]; notaInterna: string | null;
 }
@@ -59,11 +59,11 @@ function Contexto({ d, meu, agir }: { d: Detalhe; meu: boolean; agir: (acao: str
   const incerta = d.propostas.find((p) => p.estado === 'incerta');
   return (
     <aside className="contexto" aria-label="Contexto do associado">
-      <section className="ficha"><Avatar nome={d.nome} /><div><strong>{d.nome ?? 'Não identificado'}</strong>{!interno && <p className={`situacao ${d.identificado ? 'ok' : ''}`}><Icone nome={d.identificado ? 'certo' : 'cadeado'} />{d.identificado ? 'Identidade confirmada' : 'Identidade não confirmada'}</p>}{d.contato && <p className="menor">{d.canalNome}: {d.contato}</p>}{d.veiculos.map((v) => <p key={v.placa} className="menor">{v.modelo}, {v.placa}</p>)}</div></section>
+      <section className="ficha"><Avatar nome={d.nome} /><div><strong>{d.nome ?? 'Não identificado'}</strong>{!interno && <p className={`situacao ${d.identificado ? 'ok' : ''}`}><Icone nome={d.identificado ? 'certo' : 'cadeado'} />{!d.identificado ? 'Identidade não confirmada' : d.identificadoPor === 'telefone' ? `Identidade confirmada pelo número do ${d.canalNome}` : 'Identidade confirmada por código'}</p>}{d.contato && <p className="menor">{d.canalNome}: {d.contato}</p>}{d.veiculos.map((v) => <p key={v.placa} className="menor">{v.modelo}, {v.placa}</p>)}</div></section>
       {!interno && <section><h2>Resumo do assistente</h2><p>{d.resumo || 'Sem resumo.'}</p>
         {d.ferramentas.length > 0 && <p className="menor">O assistente {[...new Set(d.ferramentas)].map((f) => FERRAMENTA[f] ?? f).join(', ')}.</p>}</section>}
       {interno && <section className="nota"><h2>Registro interno</h2><p>Este chamado não tem conversa com a pessoa. O que você escrever aqui só a equipe vê.</p></section>}
-      {!d.identificado && !interno && <section className="nota"><h2>Antes de falar de valores</h2><p>Não informe valores nem dados do cadastro. Peça o CPF nesta conversa: o sistema envia o código e confirma sozinho.</p></section>}
+      {!d.identificado && !interno && <section className="nota"><h2>Antes de falar de valores</h2><p>Não informe valores nem dados do cadastro. Peça o CPF nesta conversa: o sistema confere pelo número de quem escreve ou por código, e confirma sozinho.</p></section>}
       {incerta && (
         <section className="nota">
           <h2>Confira este acordo no ERP</h2>

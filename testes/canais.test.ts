@@ -126,6 +126,72 @@ test('na demonstração o código nunca sai de verdade; fora dela vai para o tel
   expect(JSON.stringify((await a.banco.query('SELECT * FROM entregas WHERE conversa_id=$1', [c2])).rows)).not.toContain(/\d{6}/.exec(real.texto)![0]);
 });
 
+const JOANA = { cpf: '987.654.321-00', de: '5562991110002' };
+const quem = async (de: string) => (await conversas(de))[0];
+const pedeBoleto = (p: { mensagens: { texto: string }[] }) => (JSON.stringify(p.mensagens).includes('Identidade confirmada') ? { chamadas: [{ nome: 'consultar_debitos', args: {} }] } : { texto: 'Certo.' });
+
+test('CPF e número do cadastro bastam: sem código, e o pedido feito antes já é atendido', async () => {
+  a.ia.roteiro = pedeBoleto as typeof a.ia.roteiro;
+  await texto(JOANA.de, 'quanto estou devendo?');
+  await ate(async () => recebidas(JOANA.de).length > 0);
+  await texto(JOANA.de, JOANA.cpf);
+  await ate(async () => recebidas(JOANA.de).some((t) => /R\$/.test(t)));
+  expect(recebidas(JOANA.de).some((t) => /código/.test(t))).toBe(false);
+  const c = await quem(JOANA.de);
+  expect(c).toMatchObject({ associado_id: 'joana', identificado_por: 'telefone', conferindo_ate: null });
+  expect((await a.banco.query('SELECT 1 FROM codigos WHERE conversa_id=$1', [c.id])).rowCount).toBe(0);
+});
+
+test('o nono dígito que falta no WhatsApp não atrapalha, e quem só mandou o CPF ouve a pergunta', async () => {
+  const de = '556291110001'; // Marcos, sem o 9
+  await texto(de, '123.456.789-09');
+  await ate(async () => recebidas(de).includes('O que você precisa hoje?'));
+  expect(await quem(de)).toMatchObject({ associado_id: 'marcos', identificado_por: 'telefone' });
+});
+
+test('de outro número, CPF que existe e que não existe recebem a mesma resposta', async () => {
+  const falas = [];
+  for (const [de, cpf] of [['5562900000011', '111.222.333-96'], ['5562900000012', '529.982.247-25']] as const) {
+    await texto(de, cpf);
+    await ate(async () => recebidas(de).some((t) => /Se esse CPF estiver no cadastro/.test(t)));
+    await new Promise((r) => setTimeout(r, 200));
+    falas.push(recebidas(de));
+    expect(await quem(de)).toMatchObject({ associado_id: null, identificado_por: null });
+  }
+  expect(falas[0]).toEqual(falas[1]);
+});
+
+test('só o número inteiro vale: DDD, país ou contato sem telefone caem no código', async () => {
+  // Carla é 62 99111-0004: outro DDD, outro país com o mesmo final e um id da Meta
+  for (const de of ['5511991110004', '62991110004', 'BR.62991110004']) {
+    await texto(de, '222.333.444-05');
+    await ate(async () => (await conversas(de))[0] && (await a.banco.query('SELECT 1 FROM codigos WHERE conversa_id=$1', [(await quem(de)).id])).rowCount);
+    expect(await quem(de)).toMatchObject({ associado_id: null });
+  }
+});
+
+test('mensagem que chega durante a conferência espera por ela', async () => {
+  const de = '5562991110006', erp = a.servicos.consulta.erp, real = erp.associadoPorCpf.bind(erp);
+  let soltar!: () => void;
+  erp.associadoPorCpf = async (cpf) => { await new Promise<void>((r) => { soltar = r; }); return real(cpf); };
+  a.ia.roteiro = pedeBoleto as typeof a.ia.roteiro;
+  try {
+    await texto(de, '444.555.666-19');
+    await texto(de, 'quanto estou devendo?');
+    await new Promise((r) => setTimeout(r, 600)); // passa da espera normal
+    expect(recebidas(de)).toEqual(['Só um instante, vou conferir o cadastro.']);
+    soltar();
+    await ate(async () => recebidas(de).some((t) => /R\$/.test(t)));
+  } finally { erp.associadoPorCpf = real; }
+});
+
+test('ERP fora do ar na conferência avisa e não identifica ninguém', async () => {
+  const de = '5562991110007', erp = a.servicos.consulta.erp, real = erp.associadoPorCpf;
+  erp.associadoPorCpf = async () => { throw new Error('fora'); };
+  try { await texto(de, '666.777.888-30'); await ate(async () => recebidas(de).some((t) => /não consegui conferir/.test(t))); } finally { erp.associadoPorCpf = real; }
+  expect(await quem(de)).toMatchObject({ associado_id: null, conferindo_ate: null });
+});
+
 test('áudio e arquivo pelo canal recebem resposta em vez de silêncio', async () => {
   for (const [de, m] of [['5562900000007', { type: 'audio', audio: { id: 'x' } }], ['5562900000008', { type: 'image', image: { id: 'x' } }]] as const) {
     expect((await webhook(pacote(de, m))).statusCode).toBe(200);

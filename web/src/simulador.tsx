@@ -9,7 +9,8 @@ interface CanalDemo { id: string; nome: string; ativo: boolean; exemplo: string 
 interface Fala { id: string; de: 'pessoa' | 'atendimento'; texto: string; em: string; anexo: Anexo | null }
 
 type Pessoa = (typeof PESSOAS)[number];
-const COLUNAS: Coluna<Pessoa>[] = [{ id: 'nome', titulo: 'Nome', valor: (p) => p[0] }, { id: 'cpf', titulo: 'CPF', valor: (p) => p[1], celula: (p) => <span className="cpf">{p[1]}</span> }, { id: 'caso', titulo: 'Caso', valor: (p) => p[2] }];
+const colunas = (usar?: (celular: string) => void): Coluna<Pessoa>[] => [{ id: 'nome', titulo: 'Nome', valor: (p) => p[0] }, { id: 'cpf', titulo: 'CPF', valor: (p) => p[1], celula: (p) => <span className="cpf">{p[1]}</span> }, { id: 'caso', titulo: 'Caso', valor: (p) => p[2] },
+  { id: 'celular', titulo: 'Celular do cadastro', valor: (p) => p[3], celula: (p) => (usar ? <button type="button" className="ligacao cpf" aria-label={`Escrever do celular de ${p[0]}, ${p[3]}`} onClick={() => usar(p[3])}>{p[3]}</button> : <span className="cpf">{p[3]}</span>) }];
 
 /** Faz o papel do celular do associado: conversa por um canal sem credencial e mostra os códigos. */
 export function Simulador() {
@@ -67,9 +68,9 @@ export function Simulador() {
         </>}
         {erro && <p className="erro" role="alert">{erro}</p>}
       </section>
-      <section className="bloco"><h2>Códigos de identidade</h2><p className="menor">Vão para o contato do cadastro, não para quem está escrevendo.</p>
+      <section className="bloco"><h2>Códigos de identidade</h2><p className="menor">Vão para o celular do cadastro, não para quem está escrevendo. Quem já escreve dele não recebe código.</p>
         <div className="aparelho" aria-live="polite">{codigos.length ? codigos.map((s) => <article key={s.id}><span className="menor">Para {s.destino}, {hora(s.em)}</span><p>{s.texto}</p></article>) : <p className="menor centro">Nenhum código ainda. Informe um CPF em qualquer conversa.</p>}</div></section>
-      <section className="bloco sem-margem"><h2>CPFs fictícios</h2><Tabela titulo="CPFs fictícios" itens={PESSOAS as unknown as Pessoa[]} colunas={COLUNAS} chave={(p) => p[1]} busca={(p) => p.join(' ')} dicaBusca="Nome, CPF ou caso" /></section>
+      <section className="bloco sem-margem"><h2>CPFs fictícios</h2><p className="menor">Do celular do cadastro, o CPF basta. De outro número, a pessoa precisa do código. Escolha um celular para escrever dele.</p><Tabela titulo="CPFs fictícios" itens={PESSOAS as unknown as Pessoa[]} colunas={colunas(canal.ativo ? undefined : (n) => { setContato(n); caixa.current?.scrollIntoView({ block: 'center' }); })} chave={(p) => p[1]} busca={(p) => p.join(' ')} dicaBusca="Nome, CPF, celular ou caso" /></section>
     </main>
   );
 }

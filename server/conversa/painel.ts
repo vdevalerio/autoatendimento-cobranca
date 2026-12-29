@@ -31,7 +31,7 @@ export async function detalhe(b: Banco, id: string) {
     b.query('SELECT ferramentas FROM turnos WHERE conversa_id=$1 AND NOT descartado ORDER BY id', [id]),
   ]);
   return {
-    id: c.id, canal: c.canal, canalNome: nomeDoCanal(c.canal), contato: c.contato, status: c.status, nome: c.associado_nome ?? c.contato_nome, identificado: !!c.associado_id, veiculos: c.veiculos, motivo: c.motivo, resumo: c.resumo,
+    id: c.id, canal: c.canal, canalNome: nomeDoCanal(c.canal), contato: c.contato, status: c.status, nome: c.associado_nome ?? c.contato_nome, identificado: !!c.associado_id, identificadoPor: c.identificado_por, veiculos: c.veiculos, motivo: c.motivo, resumo: c.resumo,
     passadaEm: c.passada_em, atendente: c.atendente, atendenteId: c.atendente_id, mensagens: mensagens.rows, propostas: propostas.rows,
     ferramentas: turnos.rows.flatMap((t) => (t.ferramentas as { nome: string }[]).map((f) => f.nome)),
     notaInterna: ['desconto', 'cancelamento'].includes(c.motivo ?? '') ? COMUNICADO : null,

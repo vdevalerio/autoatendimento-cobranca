@@ -7,7 +7,7 @@ import { log } from '../log.ts';
 import { soSaudacao } from '../agente/turno.ts';
 import { confirmarProposta, propostaAberta } from './acordos.ts';
 import { type Conversa, dizer, ErroPedido, lerConversa, type Servicos } from './conversa.ts';
-import { codigoAtivo, pedirCodigo, verificarCodigo } from './identidade.ts';
+import { codigoAtivo, confirmarCpf, verificarCodigo } from './identidade.ts';
 
 /** `dados`: já está aqui, com o tipo conferido. `ref`: ainda está no serviço de mensageria e será baixado. */
 export type Arquivo = { tipo: string; nome?: string } & ({ dados: Buffer } | { ref: string });
@@ -77,6 +77,16 @@ export async function receber(s: Servicos, conversaId: string, m: Recebida): Pro
   return { duplicada };
 }
 
+/** O número confirmou a identidade: atende o que a pessoa já tinha pedido, ou pergunta. */
+async function retomarPedido(b: Executor, id: string): Promise<void> {
+  if ((await lerConversa(b, id)).status !== 'bot') return;
+  const ditas = (await b.query(`SELECT id, texto FROM mensagens WHERE conversa_id=$1 AND autor='associado' ORDER BY id DESC LIMIT 4`, [id])).rows as { id: string; texto: string }[];
+  const pedidos = ditas.filter((m) => !SEM_PEDIDO.test(m.texto) && !soSaudacao(m.texto)).map((m) => m.id);
+  await b.query('UPDATE mensagens SET pendente=(id=ANY($2::bigint[])) WHERE conversa_id=$1', [id, pedidos]);
+  await b.query(`UPDATE conversas SET trava=NULL, processar_em=CASE WHEN $2 THEN now() END WHERE id=$1`, [id, pedidos.length > 0]);
+  if (!pedidos.length) await dizer(b, id, 'assistente', 'O que você precisa hoje?');
+}
+
 export type Lida = Awaited<ReturnType<typeof lerMensagem>>;
 /** Separa CPF e código do resto. `gravar` é o que pode ir para o banco e para o modelo. */
 export async function lerMensagem(b: Executor, c: Conversa, texto: string) {
@@ -94,14 +104,14 @@ export async function reagir(b: Executor, s: Servicos, c: Conversa, id: string, 
   const depois: (() => Promise<void>)[] = [];
   const responderEm = async (ms: number) => {
     await b.query('UPDATE mensagens SET pendente=true WHERE id=$1', [id]);
-    await b.query(`UPDATE conversas SET processar_em=now()+make_interval(secs=>$2) WHERE id=$1 AND status='bot'`, [c.id, ms / 1000]);
+    await b.query(`UPDATE conversas SET processar_em=GREATEST(now()+make_interval(secs=>$2), conferindo_ate) WHERE id=$1 AND status='bot'`, [c.id, ms / 1000]);
   };
 
   // Identidade funciona também com humano: o atendente pede o CPF e o sistema confirma.
   if (cpfs.length && !c.associado_id) {
     const cpf = cpfs.find(cpfValido);
     if (!cpf) await dizer(b, c.id, 'assistente', `Esse CPF não parece válido. Confira os 11 números e ${veio.voz ? 'escreva o CPF aqui' : 'mande de novo'}, por favor.`);
-    const tarefa = cpf && await pedirCodigo(b, s, c, cpf);
+    const tarefa = cpf && await confirmarCpf(b, s, c, cpf, (t) => retomarPedido(t, c.id));
     if (tarefa) depois.push(tarefa);
     if (c.status === 'bot' && (veio.arquivo || (cpf && textoSemCpf.length >= 25))) await responderEm(config.esperaRajadaMs);
     return depois;

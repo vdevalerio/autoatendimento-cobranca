@@ -28,6 +28,11 @@ export interface Canal {
   maxTexto: number;
   /** Para onde vai o código de identidade: o contato que está no cadastro, nunca o que a pessoa informa. */
   contatoDoCadastro: (a: Associado) => string | null;
+  /**
+   * Telefone de quem escreve (DDD e número), só se o próprio serviço garante que é dele. Igual ao do cadastro, junto com
+   * o CPF, dispensa o código. Sem este método, ou com nulo, a pessoa confirma pelo código. Nunca devolva o que ela digitou.
+   */
+  telefoneGarantido?(contato: string): string | null;
   exemploContato: string;
   /** Confere a origem e traduz. Lança `Recusado` se a origem não se provar. */
   receber(p: Pedido, d: Dados): Recebimento;

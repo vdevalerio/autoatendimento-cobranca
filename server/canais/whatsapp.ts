@@ -37,6 +37,8 @@ export const whatsapp: Canal = {
   ],
   maxTexto: 4096, exemploContato: '5562999990000',
   contatoDoCadastro: (a) => (/^\d{10,11}$/.test(a.telefone) ? `55${a.telefone}` : null),
+  // a Meta assina cada mensagem com o número de quem escreveu; sem o 55, um número de outro país poderia parecer daqui
+  telefoneGarantido: (contato) => (/^55\d{10,11}$/.test(contato) ? contato.slice(2) : null),
   receber(p, d) {
     if (p.metodo === 'GET') {
       if (p.consulta['hub.mode'] !== 'subscribe' || !iguais(p.consulta['hub.verify_token'] ?? '', d.verificacao!)) throw new Recusado();

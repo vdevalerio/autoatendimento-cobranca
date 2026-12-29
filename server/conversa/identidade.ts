@@ -1,11 +1,13 @@
 import { randomInt } from 'node:crypto';
-import type { Executor } from '../banco.ts';
+import { type Executor, transacao } from '../banco.ts';
 import { canalDoCodigo } from '../canais/config.ts';
+import { canalPorId } from '../canais/registro.ts';
 import { type Canal, type Dados, FalhaCanal } from '../canais/tipos.ts';
+import { mesmoTelefone } from '../dominio/telefone.ts';
 import type { Associado } from '../erp/cliente.ts';
 import { hmac, iguais } from '../segredos.ts';
 import { log } from '../log.ts';
-import { type Conversa, dizer, dizerTravando, type Servicos } from './conversa.ts';
+import { type Conversa, dizer, dizerTravando, lerConversa, type Servicos } from './conversa.ts';
 
 const VALIDADE_MIN = 5, MAX_TENTATIVAS = 5, MAX_POR_CPF_HORA = 3, MAX_POR_CONVERSA = 5;
 
@@ -14,10 +16,61 @@ export async function codigoAtivo(b: Executor, conversaId: string): Promise<bool
 }
 
 /**
+ * Porta única da identidade. O CPF sozinho nunca basta: sempre falta provar a posse do celular do cadastro.
+ * - O serviço garante o número de quem escreve (WhatsApp) e ele é o do cadastro: confirmado na hora.
+ * - Em qualquer outro caso (site, outro número, CPF que não existe): código para o celular do cadastro.
+ * Número diferente e CPF inexistente recebem a mesma resposta, então testar CPFs não revela quem é associado.
+ */
+export async function confirmarCpf(b: Executor, s: Servicos, c: Conversa, cpf: string, aoConfirmar: (b: Executor) => Promise<void>): Promise<(() => Promise<void>) | null> {
+  const telefone = c.contato && canalPorId(c.canal)?.telefoneGarantido?.(c.contato);
+  const pedidos = (await b.query('SELECT count(*)::int AS n FROM codigos WHERE conversa_id=$1', [c.id])).rows[0].n;
+  if (!telefone || pedidos >= MAX_POR_CONVERSA) return pedirCodigo(b, s, c, cpf);
+  await dizer(b, c.id, 'assistente', 'Só um instante, vou conferir o cadastro.');
+  // o prazo cobre as três tentativas no ERP e solta o assistente se este processo cair no meio
+  await b.query(`UPDATE conversas SET conferindo_ate=now()+interval '40 seconds', trava=NULL, processar_em=CASE WHEN processar_em IS NOT NULL THEN now()+interval '40 seconds' END WHERE id=$1`, [c.id]);
+  const soltar = (t: Executor) => t.query('UPDATE conversas SET conferindo_ate=NULL, processar_em=CASE WHEN processar_em IS NOT NULL THEN now() END WHERE id=$1', [c.id]);
+  return async () => {
+    let a: Associado | null;
+    try { a = await s.consulta.erp.associadoPorCpf(cpf); }
+    catch (e) {
+      log.aviso('identificacao_erp_falhou', { conversa: c.id, erro: e });
+      return transacao(s.banco, async (t) => {
+        if ((await lerConversa(t, c.id, true)).status === 'encerrada') return;
+        await dizer(t, c.id, 'assistente', 'O sistema da associação não respondeu e não consegui conferir o cadastro. Mande o CPF de novo em alguns minutos ou escreva "atendente" para falar com uma pessoa.');
+        await soltar(t);
+      });
+    }
+    const tarefa = await transacao(s.banco, async (t) => {
+      const atual = await lerConversa(t, c.id, true); // pode ter mudado enquanto o ERP respondia
+      if (atual.status === 'encerrada' || atual.associado_id) return null;
+      if (!a || !mesmoTelefone(a.telefone, telefone)) {
+        const enviar = await pedirCodigo(t, s, atual, cpf, a);
+        await soltar(t);
+        return enviar;
+      }
+      await soltar(t);
+      await t.query('UPDATE codigos SET encerrado=true WHERE conversa_id=$1', [c.id]);
+      await identificar(t, c.id, a, 'telefone');
+      await aoConfirmar(t);
+      s.consulta.aquecer(a.id);
+      return null;
+    });
+    await tarefa?.();
+  };
+}
+
+async function identificar(b: Executor, conversaId: string, a: Pick<Associado, 'id' | 'nome' | 'veiculos'>, por: 'codigo' | 'telefone'): Promise<void> {
+  await b.query('UPDATE conversas SET associado_id=$2, associado_nome=$3, veiculos=$4, identificado_em=now(), identificado_por=$5 WHERE id=$1',
+    [conversaId, a.id, a.nome, JSON.stringify(a.veiculos), por]);
+  await dizer(b, conversaId, 'assistente', `Obrigado, ${a.nome.split(' ')[0]}. Identidade confirmada.`);
+}
+
+/**
  * Responde igual para CPF que existe e que não existe, e responde antes de consultar o ERP: nem o texto
  * nem o tempo de resposta revelam quem é associado. Devolve o trabalho a fazer depois do COMMIT.
+ * `achado`: resultado do ERP, quando ele já foi consultado.
  */
-export async function pedirCodigo(b: Executor, s: Servicos, c: Conversa, cpf: string): Promise<(() => Promise<void>) | null> {
+async function pedirCodigo(b: Executor, s: Servicos, c: Conversa, cpf: string, achado?: Associado | null): Promise<(() => Promise<void>) | null> {
   const cpfHmac = hmac('cpf', cpf);
   await b.query('SELECT pg_advisory_xact_lock(hashtext($1))', [cpfHmac]); // dois pedidos juntos não furam o limite
   const n = (await b.query(`SELECT count(*) FILTER (WHERE cpf_hmac=$1 AND criado_em>now()-interval '1 hour')::int AS cpf,
@@ -39,7 +92,7 @@ export async function pedirCodigo(b: Executor, s: Servicos, c: Conversa, cpf: st
 
   return async () => {
     try {
-      const a = await s.consulta.erp.associadoPorCpf(cpf);
+      const a = achado === undefined ? await s.consulta.erp.associadoPorCpf(cpf) : achado;
       if (!a) return;
       const r = await s.banco.query(`UPDATE codigos SET associado_id=$2, associado_nome=$3, veiculos=$4 WHERE id=$1 AND NOT encerrado`,
         [id, a.id, a.nome, JSON.stringify(a.veiculos)]);
@@ -87,9 +140,7 @@ export async function verificarCodigo(b: Executor, c: Conversa, codigo: string):
   if (!r) return false;
   if (r.associado_id && iguais(r.codigo_hash, hmac('codigo', `${c.id}:${codigo}`))) {
     await b.query('UPDATE codigos SET encerrado=true WHERE id=$1', [r.id]);
-    await b.query('UPDATE conversas SET associado_id=$2, associado_nome=$3, veiculos=$4, identificado_em=now() WHERE id=$1',
-      [c.id, r.associado_id, r.associado_nome, JSON.stringify(r.veiculos)]);
-    await dizer(b, c.id, 'assistente', `Obrigado, ${String(r.associado_nome).split(' ')[0]}. Identidade confirmada.`);
+    await identificar(b, c.id, { id: r.associado_id, nome: r.associado_nome, veiculos: r.veiculos }, 'codigo');
     return true;
   }
   const restam = MAX_TENTATIVAS - r.tentativas - 1;
