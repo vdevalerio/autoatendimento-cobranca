@@ -41,7 +41,7 @@ avaliar: $(DEPS) .env banco ## Roda os evals com a IA salva no painel
 carga: $(DEPS) .env banco ## Teste de carga com atendentes disputando a fila (sem IA)
 	@npm run carga -- $(OPCOES_CARGA)
 
-motores: ## Liga os motores dos modelos locais (o iniciar já faz isso)
+motores: ## Baixa e liga os motores dos modelos locais (opcional)
 	@npm run motores
 
 senhas: .env ## Mostra os acessos iniciais da equipe

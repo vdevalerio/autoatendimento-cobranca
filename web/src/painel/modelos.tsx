@@ -119,7 +119,7 @@ export function Modelos({ aoErro }: PropsTela) {
         return (
           <section key={t.id} className="bloco" aria-labelledby={`t-${t.id}`}>
             <div className="titulo"><div><h2 id={`t-${t.id}`}>{t.nome}</h2><p className="menor">{t.uso}</p></div><EstadoDoMotor m={motor} /></div>
-            {motor.estado === 'ausente' && !motor.externo && <p className="faixa">Rode "make motores" no servidor para ligar o motor. Dá para baixar os modelos antes disso.</p>}
+            {motor.estado === 'ausente' && !motor.externo && <p className="faixa">Para usar modelos locais, rode "npm run motores" no servidor. Na primeira vez, ele baixa os motores. Dá para baixar os modelos antes disso.</p>}
             {motor.estado === 'falhou' && !motor.externo && <p className="faixa alerta">O arquivo pode não ser compatível ou faltou memória. Escolha outro modelo da lista.</p>}
             {motor.externo && <p className="faixa">Esta etapa usa um servidor externo. Ao escolher um modelo aqui, ela volta para o motor da plataforma.</p>}
             <p className="menor">Posição nos nossos testes: {ORDENS[ordem].explica}.</p>

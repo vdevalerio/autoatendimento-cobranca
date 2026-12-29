@@ -8,9 +8,9 @@
   },
   "scripts": {
     "setup": "tsx scripts/setup.ts",
-    "start": "tsx scripts/motores.ts && tsx server/index.ts",
+    "start": "tsx scripts/motores.ts --se-baixados && tsx server/index.ts",
     "motores": "tsx scripts/motores.ts",
-    "dev": "tsx scripts/motores.ts && concurrently -k -n api,web \"tsx watch server/index.ts\" \"vite web\"",
+    "dev": "tsx scripts/motores.ts --se-baixados && concurrently -k -n api,web \"tsx watch server/index.ts\" \"vite web\"",
     "build": "vite build web",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",

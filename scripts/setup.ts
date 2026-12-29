@@ -14,7 +14,6 @@ if (!existsSync('.env')) {
   console.log('Criei o .env com senhas e segredo aleatórios.');
 }
 rodar('docker', ['compose', 'up', '-d', '--wait']);
-rodar('npm', ['run', 'motores']); // as imagens baixam em segundo plano enquanto o resto termina
 
 const { config } = await import('../server/config.ts');
 const { abrirBanco, migrar } = await import('../server/banco.ts');
