@@ -115,6 +115,7 @@ Os dados são fictícios. Mande o CPF no chat e pegue o código em `/simulador`.
 | `make testar` | testes, com o Postgres de verdade | `npm test` |
 | `make checar` | tipos e testes | `npm run typecheck && npm test` |
 | `make avaliar` | evals com a IA salva no painel | `npm run eval` |
+| `make carga` | teste de carga: associados e atendentes simulados, sem IA (cerca de 30 s) | `npm run carga` |
 | `make motores` | liga os motores dos modelos locais, se estiverem parados | `npm run motores` |
 | `make senhas` | mostra e-mail e senha dos dois acessos iniciais | ver o `.env` |
 | `make psql` | abre o banco | `docker compose exec postgres psql -U cobranca cobranca` |
@@ -128,6 +129,7 @@ make avaliar casos=quanto-devo       # npm run eval -- --casos=quanto-devo   (mo
 make avaliar vezes=3 paralelo=8      # npm run eval -- --vezes=3 --paralelo=8
 make avaliar etapas=regras,local     # npm run eval -- --etapas=regras,local (só estas etapas)
 make avaliar sem-ia=1                # npm run eval -- --sem-ia              (regras e palavras-chave, sem modelo)
+make carga conversas=500 atendentes=20 chegada=10   # npm run carga -- --conversas=500 --atendentes=20 --chegada=10
 ```
 
 ## Onde está cada coisa

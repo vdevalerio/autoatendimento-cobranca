@@ -14,7 +14,8 @@
     "build": "vite build web",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "eval": "tsx evals/rodar.ts"
+    "eval": "tsx evals/rodar.ts",
+    "carga": "tsx scripts/carga.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.25.0",

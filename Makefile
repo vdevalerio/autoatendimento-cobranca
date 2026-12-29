@@ -9,12 +9,14 @@ FONTES_WEB := web/index.html web/vite.config.ts $(shell find web/src -type f)
 
 # Opções do "make avaliar"
 OPCOES_EVAL := $(if $(casos),--casos=$(casos)) $(if $(vezes),--vezes=$(vezes)) $(if $(paralelo),--paralelo=$(paralelo)) $(if $(etapas),--etapas=$(etapas)) $(if $(sem-ia),--sem-ia)
+# Opções do "make carga"
+OPCOES_CARGA := $(if $(conversas),--conversas=$(conversas)) $(if $(atendentes),--atendentes=$(atendentes)) $(if $(chegada),--chegada=$(chegada))
 
-.PHONY: ajuda setup iniciar dev testar tipos checar avaliar motores senhas banco psql logs parar apagar-banco
+.PHONY: ajuda setup iniciar dev testar tipos checar avaliar carga motores senhas banco psql logs parar apagar-banco
 
 ajuda: ## Mostra esta lista
 	@awk -F ':.*## ' '/^[a-z-]+:.*## / { printf "  make %-14s %s\n", $$1, $$2 }' Makefile
-	@printf '\nOpções do avaliar: casos=a,b  vezes=3  paralelo=4  etapas=regras,local,api  sem-ia=1\nExemplo: make avaliar casos=quanto-devo vezes=3\n'
+	@printf '\nOpções do avaliar: casos=a,b  vezes=3  paralelo=4  etapas=regras,local,api  sem-ia=1\nOpções do carga: conversas=200  atendentes=8  chegada=10 (segundos)\nExemplo: make avaliar casos=quanto-devo vezes=3\n'
 
 setup: $(DEPS) ## Prepara tudo: dependências, .env, banco e telas
 	@npm run setup
@@ -35,6 +37,9 @@ checar: tipos testar ## Tipos e testes, para rodar antes do commit
 
 avaliar: $(DEPS) .env banco ## Roda os evals com a IA salva no painel
 	@npm run eval -- $(OPCOES_EVAL)
+
+carga: $(DEPS) .env banco ## Teste de carga com atendentes disputando a fila (sem IA)
+	@npm run carga -- $(OPCOES_CARGA)
 
 motores: ## Liga os motores dos modelos locais (o iniciar já faz isso)
 	@npm run motores

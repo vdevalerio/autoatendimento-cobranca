@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
-import { transacao, type Banco } from '../banco.ts';
+import { transacao, type Banco, type Executor } from '../banco.ts';
 import { verBoletos } from '../agente/situacao.ts';
 import { hojeBrasilia } from '../dominio/datas.ts';
 import { canalPorId, nomeDoCanal } from '../canais/registro.ts';
@@ -13,11 +13,18 @@ const COMUNICADO = readFileSync(new URL('../../conhecimento/originais/C5-comunic
 /** O nome é o que o associado vê; quem vale para conferir o dono é o id. */
 export interface Quem { id: string; nome: string }
 
-export async function listar(b: Banco) {
-  return (await b.query(`SELECT c.id, c.canal, c.status, COALESCE(c.associado_nome, c.contato_nome) AS nome, c.motivo, c.atendente, c.atendente_id AS "atendenteId", c.passada_em AS "passadaEm",
+const POR_GRUPO = 200;
+/** Fila e atendimentos têm limites separados: uma fila enorme não esconde de ninguém os chamados que já são seus. */
+export async function listar(b: Banco, euId: string) {
+  const colunas = `SELECT c.id, c.canal, c.status, COALESCE(c.associado_nome, c.contato_nome) AS nome, c.motivo, c.atendente, c.atendente_id AS "atendenteId", c.passada_em AS "passadaEm",
       m.texto AS ultima, m.autor AS "ultimoAutor", m.criada_em AS "ultimaEm"
-    FROM conversas c LEFT JOIN LATERAL (SELECT texto, autor, criada_em FROM mensagens WHERE conversa_id=c.id AND autor<>'sistema' ORDER BY id DESC LIMIT 1) m ON true
-    WHERE c.status IN ('fila','humano') ORDER BY c.passada_em LIMIT 200`)).rows.map((c) => ({ ...c, canalNome: nomeDoCanal(c.canal) }));
+    FROM conversas c LEFT JOIN LATERAL (SELECT texto, autor, criada_em FROM mensagens WHERE conversa_id=c.id AND autor<>'sistema' ORDER BY id DESC LIMIT 1) m ON true`;
+  const [fila, comGente, total] = await Promise.all([
+    b.query(`${colunas} WHERE c.status='fila' ORDER BY c.passada_em, c.id LIMIT ${POR_GRUPO}`),
+    b.query(`${colunas} WHERE c.status='humano' ORDER BY (c.atendente_id=$1) DESC, c.passada_em, c.id LIMIT ${POR_GRUPO}`, [euId]),
+    b.query(`SELECT count(*)::int AS n FROM conversas WHERE status='fila'`),
+  ]);
+  return { naFila: total.rows[0].n as number, conversas: [...fila.rows, ...comGente.rows].map((c) => ({ ...c, canalNome: nomeDoCanal(c.canal) })) };
 }
 
 export const POR_PAGINA = 25;
@@ -73,25 +80,63 @@ export async function debitos(s: Servicos, id: string) {
     original: b.valorOriginal, total: await s.consulta.valor(b.id).then((v) => v.total, () => null) })));
 }
 
+/** Com trava: quem perde o acesso neste instante não fica com uma conversa que ninguém mais poderia assumir. */
+async function exigirAtendente(t: Executor, quem: Quem): Promise<void> {
+  const pode = await t.query(`SELECT 1 FROM usuarios u JOIN perfis p ON p.id=u.perfil_id
+    WHERE u.id=$1 AND u.ativo AND (p.protegido OR 'conversas.atender'=ANY(p.permissoes)) FOR SHARE OF u, p`, [quem.id]);
+  if (!pode.rowCount) throw new ErroPedido(403, 'Seu perfil não tem acesso a isto.');
+}
+const avisarQueAssumiu = (t: Executor, id: string, quem: Quem) => dizer(t, id, 'sistema', `${quem.nome} assumiu o atendimento.`);
+
 export async function assumir(b: Banco, id: string, quem: Quem): Promise<void> {
   await transacao(b, async (t) => {
-    // Com trava: quem perde o acesso neste instante não fica com uma conversa que ninguém mais poderia assumir.
-    const pode = await t.query(`SELECT 1 FROM usuarios u JOIN perfis p ON p.id=u.perfil_id
-      WHERE u.id=$1 AND u.ativo AND (p.protegido OR 'conversas.atender'=ANY(p.permissoes)) FOR SHARE OF u, p`, [quem.id]);
-    if (!pode.rowCount) throw new ErroPedido(403, 'Seu perfil não tem acesso a isto.');
+    await exigirAtendente(t, quem);
     // Dois atendentes clicando juntos: só um UPDATE encontra a conversa na fila.
     const r = await t.query(`UPDATE conversas SET status='humano', atendente=$2, atendente_id=$3, assumida_em=now() WHERE id=$1 AND status='fila'`, [id, quem.nome, quem.id]);
-    if (!r.rowCount) throw new ErroPedido(409, 'Outra pessoa já assumiu esta conversa.');
-    await dizer(t, id, 'sistema', `${quem.nome} assumiu o atendimento.`);
+    if (!r.rowCount) {
+      const c = await lerConversa(t, id);
+      if (c.status !== 'humano') throw new ErroPedido(409, 'Esta conversa não está mais na fila.');
+      if (c.atendente_id !== quem.id) throw new ErroPedido(409, `${c.atendente} já assumiu esta conversa.`);
+      return; // clique repetido ou resposta que se perdeu na rede: já é de quem pediu
+    }
+    await avisarQueAssumiu(t, id, quem);
   });
 }
 
-/** Chamado aberto pela equipe, por exemplo para quem ligou ou veio ao balcão. É registro interno: nada é enviado a ninguém. */
-export async function abrirChamado(b: Banco, quem: Quem, d: { nome: string; texto: string }): Promise<string> {
-  const id = randomUUID();
+const VOLTAS_NA_FILA = 20;
+/**
+ * Entrega a quem pedir o chamado que espera há mais tempo. SKIP LOCKED faz atendentes simultâneos receberem
+ * chamados diferentes em vez de disputarem o mesmo. Um chamado também fica travado, por milésimos, quando a pessoa
+ * escreve nele: por isso só dizemos que a fila está vazia depois de conferir que não sobrou nenhum.
+ */
+export async function assumirProximo(b: Banco, quem: Quem): Promise<string> {
+  for (let volta = 0; volta < VOLTAS_NA_FILA; volta++) {
+    const id = await transacao(b, async (t) => {
+      await exigirAtendente(t, quem);
+      const r = await t.query(`UPDATE conversas SET status='humano', atendente=$1, atendente_id=$2, assumida_em=now()
+        WHERE id=(SELECT id FROM conversas WHERE status='fila' ORDER BY passada_em, id LIMIT 1 FOR UPDATE SKIP LOCKED) RETURNING id`, [quem.nome, quem.id]);
+      if (r.rowCount) await avisarQueAssumiu(t, r.rows[0].id, quem);
+      return r.rows[0]?.id as string | undefined;
+    });
+    if (id) return id;
+    if (!(await b.query(`SELECT 1 FROM conversas WHERE status='fila' LIMIT 1`)).rowCount) break;
+    await new Promise((r) => setTimeout(r, 25));
+  }
+  throw new ErroPedido(409, 'Não há ninguém esperando.');
+}
+
+/** Chamado aberto pela equipe, por exemplo para quem ligou ou veio ao balcão. É registro interno: nada é enviado a ninguém. `id` vem da tela: reenviar o mesmo formulário não abre outro. */
+export async function abrirChamado(b: Banco, quem: Quem, d: { id?: string; nome: string; texto: string }): Promise<string> {
+  const id = d.id ?? randomUUID();
   await transacao(b, async (t) => {
-    await t.query(`INSERT INTO conversas (id, canal, status, contato_nome, motivo, passada_em, atendente, atendente_id, assumida_em)
-      VALUES ($1,'painel','humano',$2,'aberto_pela_equipe',now(),$3,$4,now())`, [id, d.nome, quem.nome, quem.id]);
+    await exigirAtendente(t, quem);
+    const r = await t.query(`INSERT INTO conversas (id, canal, status, contato_nome, motivo, passada_em, atendente, atendente_id, assumida_em)
+      VALUES ($1,'painel','humano',$2,'aberto_pela_equipe',now(),$3,$4,now()) ON CONFLICT (id) DO NOTHING`, [id, d.nome, quem.nome, quem.id]);
+    if (!r.rowCount) {
+      const c = await lerConversa(t, id);
+      if (c.canal !== 'painel' || c.atendente_id !== quem.id) throw new ErroPedido(409, 'Este chamado já existe.');
+      return;
+    }
     await dizer(t, id, 'atendente', d.texto);
   });
   return id;
@@ -105,7 +150,9 @@ async function comMinha<T>(b: Banco, id: string, quem: Quem, f: (t: Parameters<P
   });
 }
 
-export const responder = (b: Banco, id: string, quem: Quem, texto: string, arquivo?: { tipo: string; nome: string; dados: Buffer }) => comMinha(b, id, quem, async (t) => {
+export const responder = (b: Banco, id: string, quem: Quem, texto: string, arquivo?: { tipo: string; nome: string; dados: Buffer }, idCliente?: string) => comMinha(b, id, quem, async (t) => {
+  // A tela reenvia quando a rede cai no meio. A conversa está travada, então conferir antes de gravar basta.
+  if (idCliente && (await t.query('SELECT 1 FROM mensagens WHERE conversa_id=$1 AND id_cliente=$2', [id, idCliente])).rowCount) return;
   let anexo;
   if (arquivo) {
     const c = await lerConversa(t, id), canal = c.contato ? canalPorId(c.canal) : null;
@@ -113,15 +160,24 @@ export const responder = (b: Banco, id: string, quem: Quem, texto: string, arqui
     anexo = { id: randomUUID(), marca: `[Arquivo enviado pelo atendente: ${NOME_DA_CLASSE[classeDe(arquivo.tipo)]}]` };
     await t.query('INSERT INTO anexos (id, conversa_id, tipo, nome, dados) VALUES ($1,$2,$3,$4,$5)', [anexo.id, id, arquivo.tipo, arquivo.nome, arquivo.dados]);
   }
-  await dizer(t, id, 'atendente', texto, undefined, anexo);
+  const mensagem = await dizer(t, id, 'atendente', texto, undefined, anexo);
+  if (idCliente) await t.query('UPDATE mensagens SET id_cliente=$2 WHERE id=$1', [mensagem, idCliente]);
   await t.query('UPDATE conversas SET atividade_em=now() WHERE id=$1', [id]);
 });
-export const devolver = (b: Banco, id: string, quem: Quem) => comMinha(b, id, quem, async (t) => {
+/** `visto`: última mensagem que estava na tela. Quem está atendendo não fecha a conversa por cima do que a pessoa acabou de escrever. */
+async function exigirLida(t: Executor, id: string, visto?: string): Promise<void> {
+  if (visto && (await t.query(`SELECT 1 FROM mensagens WHERE conversa_id=$1 AND id>$2 AND autor='associado' LIMIT 1`, [id, visto])).rowCount) {
+    throw new ErroPedido(409, 'Chegou mensagem nova. Leia antes de sair da conversa.');
+  }
+}
+export const devolver = (b: Banco, id: string, quem: Quem, visto?: string) => comMinha(b, id, quem, async (t) => {
   if ((await lerConversa(t, id)).canal === 'painel') throw new ErroPedido(409, 'Chamado aberto no painel não tem conversa com o assistente.');
+  await exigirLida(t, id, visto);
   await t.query(`UPDATE conversas SET status='bot', atendente=NULL, atendente_id=NULL, atividade_em=now() WHERE id=$1`, [id]);
   await dizer(t, id, 'sistema', 'O atendente devolveu a conversa ao assistente virtual. Pode continuar escrevendo aqui.');
 });
-export const finalizar = (b: Banco, id: string, quem: Quem) => comMinha(b, id, quem, async (t) => {
+export const finalizar = (b: Banco, id: string, quem: Quem, visto?: string) => comMinha(b, id, quem, async (t) => {
+  await exigirLida(t, id, visto);
   await encerrar(t, id, 'atendente', 'Atendimento encerrado. Quando precisar, é só começar outra conversa.');
 });
 

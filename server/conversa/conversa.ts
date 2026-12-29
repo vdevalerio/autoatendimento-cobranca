@@ -51,24 +51,25 @@ export const ANEXO_DA_MENSAGEM = `(SELECT json_build_object('id', a.id, 'tipo', 
  * Toda mensagem para a pessoa passa por aqui. Quem está no site ou no painel lê do banco; quem está num serviço
  * de mensageria recebe pela caixa de saída, gravada na mesma transação.
  */
-export async function dizer(b: Executor, conversaId: string, autor: Autor, texto: string, cartao?: Cartao, anexo?: { id: string; marca: string }): Promise<void> {
+export async function dizer(b: Executor, conversaId: string, autor: Autor, texto: string, cartao?: Cartao, anexo?: { id: string; marca: string }): Promise<string> {
   const r = (await b.query(`WITH m AS (INSERT INTO mensagens (conversa_id, autor, texto, cartao, anexo_id) VALUES ($1,$2,$3,$4,$5) RETURNING id)
     SELECT m.id, c.canal, c.contato FROM m, conversas c WHERE c.id=$1`, [conversaId, autor, `${anexo?.marca ?? ''} ${texto}`.trim(), cartao ? JSON.stringify(cartao) : null, anexo?.id ?? null])).rows[0];
   const canal = r?.contato && canalPorId(r.canal);
-  if (!canal) return;
+  if (!canal) return r.id;
   if (anexo) await b.query('INSERT INTO entregas (conversa_id, mensagem_id, canal, destino, texto, anexo_id) VALUES ($1,$2,$3,$4,$5,$6)', [conversaId, r.id, r.canal, r.contato, '', anexo.id]);
   for (const parte of dividir([texto, cartao && paraCanal(cartao)].filter(Boolean).join('\n\n'), canal.maxTexto)) {
     await b.query('INSERT INTO entregas (conversa_id, mensagem_id, canal, destino, texto) VALUES ($1,$2,$3,$4,$5)', [conversaId, r.id, r.canal, r.contato, parte]);
   }
   const pdf = canal.enviarMidia && arquivoDoCartao(cartao);
   if (pdf) await b.query('INSERT INTO entregas (conversa_id, mensagem_id, canal, destino, texto, arquivo) VALUES ($1,$2,$3,$4,$5,$6)', [conversaId, r.id, r.canal, r.contato, '', JSON.stringify(pdf)]);
+  return r.id;
 }
 
 /**
  * Para quem fala fora de uma transação que já travou a conversa. A trava faz os ids confirmarem em ordem;
  * sem ela, o cliente que busca "depois do id N" poderia pular uma mensagem que confirmou atrasada.
  */
-export const dizerTravando = (b: Banco, id: string, autor: Autor, texto: string) => transacao(b, async (t) => {
+export const dizerTravando = (b: Banco, id: string, autor: Autor, texto: string) => transacao(b, async (t): Promise<void> => {
   if ((await lerConversa(t, id, true)).status !== 'encerrada') await dizer(t, id, autor, texto);
 });
 

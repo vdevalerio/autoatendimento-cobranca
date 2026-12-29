@@ -6,7 +6,7 @@ import { abrirPortao } from '../seguranca/portao.ts';
 import { carregarSituacao } from '../agente/situacao.ts';
 import { rodarTurno, type Historico, type Turno } from '../agente/turno.ts';
 import { gravarProposta, propostaAberta, temAcordoAtivo, varrerAcordosPresos } from './acordos.ts';
-import { type Conversa, dizer, dizerTravando, encerrar, type Servicos } from './conversa.ts';
+import { type Conversa, dizer, encerrar, type Servicos } from './conversa.ts';
 import { codigoAtivo } from './identidade.ts';
 import { passarParaHumano } from './passagem.ts';
 
@@ -60,9 +60,11 @@ export class Processador {
     // pedido feito antes de se identificar: a espera conta de quando ele pôde ser atendido
     const desde: number = Math.max(pendentes[0]?.criada_em.getTime() ?? Date.now(), c.identificado_em?.getTime() ?? 0);
 
-    const lento = setTimeout(() => void banco.query(`UPDATE conversas SET aviso_lentidao=true WHERE id=$1 AND trava=$2 AND NOT aviso_lentidao`, [c.id, c.trava])
-      .then((r) => { if (r.rowCount) return dizerTravando(banco, c.id, 'sistema', 'O sistema da associação está mais lento que o normal. Continuo aqui consultando para você.'); })
-      .catch(() => {}), Math.max(0, config.avisoLentidaoMs - (Date.now() - desde)));
+    // Marca e escreve na mesma transação: separados, a resposta entrava no meio e o aviso aparecia depois dela.
+    const lento = setTimeout(() => void transacao(banco, async (b) => {
+      const r = await b.query('UPDATE conversas SET aviso_lentidao=true WHERE id=$1 AND trava=$2 AND NOT aviso_lentidao', [c.id, c.trava]);
+      if (r.rowCount) await dizer(b, c.id, 'sistema', 'O sistema da associação está mais lento que o normal. Continuo aqui consultando para você.');
+    }).catch(() => {}), Math.max(0, config.avisoLentidaoMs - (Date.now() - desde)));
 
     let t: Turno;
     try {
@@ -107,9 +109,14 @@ export class Processador {
 
   async manutencao(): Promise<void> {
     await varrerAcordosPresos(this.s);
-    const ociosas = (await this.s.banco.query(`SELECT id FROM conversas WHERE status='bot' AND processar_em IS NULL AND atividade_em<now()-make_interval(mins=>$1) LIMIT 200`, [config.inatividadeMin])).rows;
+    const ociosa = `status='bot' AND processar_em IS NULL AND atividade_em<now()-make_interval(mins=>$1)`;
+    const ociosas = (await this.s.banco.query(`SELECT id FROM conversas WHERE ${ociosa} LIMIT 200`, [config.inatividadeMin])).rows;
     for (const o of ociosas) {
-      await transacao(this.s.banco, (b) => encerrar(b, o.id, 'inatividade', 'Conversa encerrada por falta de atividade. Quando precisar, é só começar outra.'));
+      await transacao(this.s.banco, async (b) => {
+        // Confere de novo, já com a trava: a pessoa pode ter escrito depois da lista. Travada por outro é sinal de que está viva.
+        if (!(await b.query(`SELECT 1 FROM conversas WHERE id=$2 AND ${ociosa} FOR UPDATE SKIP LOCKED`, [config.inatividadeMin, o.id])).rowCount) return;
+        await encerrar(b, o.id, 'inatividade', 'Conversa encerrada por falta de atividade. Quando precisar, é só começar outra.');
+      });
     }
   }
 }

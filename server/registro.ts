@@ -24,6 +24,7 @@ const ROTAS: Record<string, Regra> = {
   'POST /api/usuarios': { acao: 'usuario.criar', alvo: 'usuario' }, 'PUT /api/usuarios/:id': { acao: 'usuario.editar', alvo: 'usuario' }, 'POST /api/usuarios/:id/senha': { acao: 'usuario.senha', alvo: 'usuario' },
   'POST /api/perfis': { acao: 'perfil.criar', alvo: 'perfil' }, 'PUT /api/perfis/:id': { acao: 'perfil.editar', alvo: 'perfil' }, 'DELETE /api/perfis/:id': { acao: 'perfil.apagar', alvo: 'perfil' },
   'POST /api/painel/conversas': { acao: 'conversa.abrir', alvo: 'conversa' }, 'POST /api/painel/conversas/:id/mensagens': { acao: 'conversa.responder', alvo: 'conversa' },
+  'POST /api/painel/proximo': { acao: 'conversa.assumir', alvo: 'conversa' },
   'POST /api/painel/conversas/:id/assumir': { acao: 'conversa.assumir', alvo: 'conversa' }, 'POST /api/painel/conversas/:id/devolver': { acao: 'conversa.devolver', alvo: 'conversa' },
   'POST /api/painel/conversas/:id/encerrar': { acao: 'conversa.encerrar', alvo: 'conversa' }, 'POST /api/painel/conversas/:id/acordo': { acao: 'acordo.resolver', alvo: 'conversa' },
   'PUT /api/admin/ia': { acao: 'ia.configurar' }, 'POST /api/admin/ia/testar': { acao: 'ia.testar' }, 'POST /api/admin/ia/catalogo/buscar': { acao: 'ia.catalogo' },

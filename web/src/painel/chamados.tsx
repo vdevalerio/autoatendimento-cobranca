@@ -5,7 +5,7 @@ import { api, data, hora, legivel, mes, reais } from '../api.ts';
 import { ACEITA, type Anexo, type Arquivo, Conteudo, lerArquivo, LIMITE_ENVIO_MS } from '../midia.tsx';
 import { CartaoVisual, type EstadoProposta } from '../cartoes.tsx';
 import { Rosto } from '../mascote.tsx';
-import { avisar, usarErroFlutuante } from '../avisos.tsx';
+import { avisar, avisarErro, usarErroFlutuante } from '../avisos.tsx';
 import { Avatar, Icone, Modal, usarFimAVista } from '../pecas.tsx';
 import { ordenar, Paginador, semAcento } from '../tabela.tsx';
 import type { PropsTela } from './casca.tsx';
@@ -35,13 +35,15 @@ const quemFechou = (c: { encerradaPor?: string | null; atendente: string | null 
 function NovoChamado({ aoAbrir, aoFechar, aoErro }: { aoAbrir: (id: string) => void; aoFechar: () => void; aoErro: PropsTela['aoErro'] }) {
   const [erro, setErro] = useState('');
   const [ocupado, setOcupado] = useState(false);
+  const id = useRef(''); // tentar de novo com o mesmo texto não abre dois chamados
   return (
     <Modal titulo="Novo chamado" aoFechar={aoFechar}>
-      <form className="formulario" onSubmit={async (e) => {
+      <form className="formulario" onInput={() => { id.current = ''; }} onSubmit={async (e) => {
         e.preventDefault();
         const f = new FormData(e.currentTarget);
         setOcupado(true); setErro('');
-        try { aoAbrir((await api<{ id: string }>('/api/painel/conversas', { corpo: { nome: f.get('nome'), texto: f.get('texto') } })).id); } catch (x) { setErro(aoErro(x)); setOcupado(false); }
+        id.current ||= crypto.randomUUID();
+        try { aoAbrir((await api<{ id: string }>('/api/painel/conversas', { corpo: { id: id.current, nome: f.get('nome'), texto: f.get('texto') } })).id); } catch (x) { setErro(aoErro(x)); setOcupado(false); }
       }}>
         <p>Para registrar quem ligou ou veio ao balcão. Fica só no painel: nada é enviado à pessoa.</p>
         <label className="campo">Nome da pessoa<input name="nome" required minLength={2} maxLength={120} autoComplete="off" /></label>
@@ -104,6 +106,7 @@ const POR_PAGINA = 25;
 
 export function Chamados({ eu, pode, aoErro }: PropsTela) {
   const [lista, setLista] = useState<Item[] | null>(null);
+  const [naFila, setNaFila] = useState(0);
   const [aba, setAba] = useState<Aba>('fila');
   const [historico, setHistorico] = useState<Historico | null>(null);
   const [busca, setBusca] = useState('');
@@ -120,6 +123,8 @@ export function Chamados({ eu, pode, aoErro }: PropsTela) {
   const [erro, setErro] = useState('');
   const [anexo, setAnexo] = useState<Arquivo | null>(null);
   const [enviando, setEnviando] = useState(false);
+  const [pegando, setPegando] = useState(false);
+  const envio = useRef(''); // identifica a mensagem: reenviar depois de uma queda de rede não duplica
   const arquivo = useRef<HTMLInputElement>(null);
   const fim = useRef<HTMLDivElement>(null);
   const NOME_CANAL = useRef('');
@@ -128,7 +133,8 @@ export function Chamados({ eu, pode, aoErro }: PropsTela) {
 
   const atualizar = useCallback(async () => {
     try {
-      setLista((await api<{ conversas: Item[] }>('/api/painel/conversas')).conversas);
+      const r = await api<{ naFila: number; conversas: Item[] }>('/api/painel/conversas');
+      setLista(r.conversas); setNaFila(r.naFila);
       setErro((e) => (e === 'Sem conexão.' ? '' : e));
       if (aberta) { const x = await api<Detalhe>(`/api/painel/conversas/${aberta}`); if (abertaRef.current === x.id) setD(x); }
     } catch (e) { setErro(aoErro(e)); }
@@ -138,7 +144,6 @@ export function Chamados({ eu, pode, aoErro }: PropsTela) {
   useEffect(() => { fim.current?.scrollIntoView({ block: 'end' }); }, [d?.id, d?.mensagens.length]);
   const abas: Record<Aba, Item[]> = { fila: [], minhas: [], outras: [], concluidos: historico?.conversas ?? [] };
   for (const c of lista ?? []) abas[c.status === 'fila' ? 'fila' : c.atendenteId === eu.id ? 'minhas' : 'outras'].push(c);
-  const naFila = abas.fila.length;
   useEffect(() => { document.title = naFila ? `(${naFila}) Chamados` : 'Chamados'; }, [naFila]);
 
   const concluidos = aba === 'concluidos';
@@ -166,11 +171,19 @@ export function Chamados({ eu, pode, aoErro }: PropsTela) {
 
   const agir = async (acao: string, corpo: object = {}): Promise<boolean> => {
     setErro('');
-    try { await api(`/api/painel/conversas/${aberta}/${acao}`, { corpo, limiteMs: 'anexo' in corpo && corpo.anexo ? LIMITE_ENVIO_MS : undefined }); await atualizar(); return true; } catch (e) { setErro(aoErro(e)); return false; }
+    try { await api(`/api/painel/conversas/${aberta}/${acao}`, { corpo, limiteMs: 'anexo' in corpo && corpo.anexo ? LIMITE_ENVIO_MS : undefined }); await atualizar(); return true; }
+    catch (e) { await atualizar(); setErro(aoErro(e)); return false; } // quem chegou depois já vê com quem ficou
   };
   usarErroFlutuante(aberta && erro);
-  const abrir = (id: string | null) => { setD(null); setTexto(''); setAnexo(null); setErro(''); setFicha(false); setAberta(id); };
+  const abrir = (id: string | null) => { setD(null); setTexto(''); setAnexo(null); envio.current = ''; setErro(''); setFicha(false); setAberta(id); };
   const atende = pode('conversas.atender');
+  /** O servidor escolhe: dois atendentes que clicam juntos recebem pessoas diferentes. */
+  const proximo = async () => {
+    setPegando(true); setErro('');
+    try { const { id } = await api<{ id: string }>('/api/painel/proximo', { corpo: {} }); limpar(); trocarAba('minhas'); abrir(id); avisar('A conversa é sua.'); }
+    catch (e) { await atualizar(); avisarErro(aoErro(e)); }
+    setPegando(false);
+  };
   const meu = atende && d?.status === 'humano' && d.atendenteId === eu.id;
   const itens = concluidos ? abas.concluidos : ordenar(abas[aba].filter((c) => (!canal || c.canal === canal) && (!motivo || c.motivo === motivo) && (!termo || semAcento(`${c.nome ?? 'não identificado'} ${nomeMotivo(c.motivo)}`).includes(termo))), ordem, (id) => VALOR[id]);
   const paginas = Math.max(1, Math.ceil(concluidos ? (historico?.total ?? 0) / (historico?.porPagina ?? 1) : itens.length / POR_PAGINA)), naPagina = Math.min(pagina, paginas), visiveis = concluidos ? itens : itens.slice((naPagina - 1) * POR_PAGINA, naPagina * POR_PAGINA);
@@ -180,6 +193,7 @@ export function Chamados({ eu, pode, aoErro }: PropsTela) {
   const canais = [...new Map(concluidos ? (historico?.canais ?? []).map((c) => [c.id, c.nome] as const) : (lista ?? []).map((c) => [c.canal, c.canalNome] as const))];
   if (canal && !canais.some(([id]) => id === canal)) canais.push([canal, NOME_CANAL.current]);
   const interno = d?.canal === 'painel';
+  const visto = { visto: d?.mensagens.at(-1)?.id }; // o servidor recusa sair por cima de mensagem que não apareceu aqui
   const VAZIO: Record<Aba, string> = { fila: 'Ninguém esperando agora.', minhas: 'Assuma uma conversa da fila.', outras: 'Nenhuma conversa com colegas.', concluidos: 'Nenhum chamado concluído ainda.' };
 
   return (
@@ -194,7 +208,8 @@ export function Chamados({ eu, pode, aoErro }: PropsTela) {
             <label className="filtro">Ordem<select value={ordem} onChange={(e) => { setOrdem(e.target.value); setPagina(1); }}>{(concluidos ? ORDENS_CONCLUIDOS : ORDENS).map(([k, n]) => <option key={k} value={k}>{n}</option>)}</select></label>
             {usados > 0 && <button type="button" className="botao pequeno fantasma" onClick={limpar}>Limpar</button>}
           </div>
-          <div className="abas quatro" role="group" aria-label="Filtrar conversas">{([['fila', 'Na fila'], ['minhas', 'Comigo'], ['outras', 'Colegas'], ['concluidos', 'Concluídos']] as const).map(([k, n]) => <button key={k} type="button" aria-pressed={aba === k} onClick={() => trocarAba(k)}>{n}{k !== 'concluidos' && <b>{abas[k].length}</b>}</button>)}</div>
+          <div className="abas quatro" role="group" aria-label="Filtrar conversas">{([['fila', 'Na fila'], ['minhas', 'Comigo'], ['outras', 'Colegas'], ['concluidos', 'Concluídos']] as const).map(([k, n]) => <button key={k} type="button" aria-pressed={aba === k} onClick={() => trocarAba(k)}>{n}{k !== 'concluidos' && <b>{k === 'fila' ? naFila : abas[k].length}</b>}</button>)}</div>
+          {atende && aba === 'fila' && naFila > 0 && <button type="button" className="botao cheio" disabled={pegando} onClick={proximo}>Atender próximo</button>}
         </header>
         {!(concluidos ? historico : lista) ? <div className="esqueleto" role="status"><span className="oculto">Carregando conversas</span><i /><i /><i /></div> : visiveis.length ? <ul key={`${aba}${naPagina}`}>{visiveis.map((c) => (
           <li key={c.id}><button type="button" className="item" aria-current={aberta === c.id} onClick={() => abrir(c.id)}>
@@ -206,7 +221,7 @@ export function Chamados({ eu, pode, aoErro }: PropsTela) {
         {paginas > 1 && <footer className="pe-lista"><Paginador pagina={naPagina} total={paginas} ir={setPagina} /></footer>}
       </section>
 
-      {!aberta ? <section className="nada"><Rosto /><h2>{naFila ? (naFila === 1 ? '1 pessoa esperando' : `${naFila} pessoas esperando`) : 'Fila em dia'}</h2><p>{erro || (naFila ? 'Abra uma conversa: o resumo do assistente já vem pronto.' : 'Quando alguém pedir ajuda, a conversa aparece aqui.')}</p>{naFila > 0 && <button type="button" className="botao" onClick={() => { trocarAba('fila'); abrir(abas.fila[0]!.id); }}>Abrir quem espera há mais tempo</button>}</section> : (
+      {!aberta ? <section className="nada"><Rosto /><h2>{naFila ? (naFila === 1 ? '1 pessoa esperando' : `${naFila} pessoas esperando`) : 'Fila em dia'}</h2><p>{erro || (naFila ? 'Abra uma conversa: o resumo do assistente já vem pronto.' : 'Quando alguém pedir ajuda, a conversa aparece aqui.')}</p>{abas.fila.length > 0 && (atende ? aba !== 'fila' && <button type="button" className="botao" disabled={pegando} onClick={proximo}>Atender próximo</button> : <button type="button" className="botao" onClick={() => { trocarAba('fila'); abrir(abas.fila[0]!.id); }}>Abrir quem espera há mais tempo</button>)}</section> : (
         <section className="conversa" aria-label="Conversa aberta">
           <header>
             <button type="button" className="icone voltar" aria-label="Voltar para a lista" onClick={() => abrir(null)}><Icone nome="voltar" /></button>
@@ -214,7 +229,7 @@ export function Chamados({ eu, pode, aoErro }: PropsTela) {
             {d && <div className="acoes-topo">
               <button type="button" className="botao pequeno fantasma ver-ficha" aria-expanded={ficha} onClick={() => setFicha(!ficha)}>{ficha ? 'Ver conversa' : 'Ver ficha'}</button>
               {d.status === 'fila' && atende && <button type="button" className="botao pequeno" onClick={async () => { if (await agir('assumir')) { setAba('minhas'); setPagina(1); avisar('A conversa é sua.'); } }}>Assumir</button>}
-              {meu && <>{!interno && <button type="button" className="botao pequeno fantasma" aria-label="Devolver ao assistente" title="Devolver ao assistente" onClick={async () => { if (await agir('devolver')) { abrir(null); avisar('Conversa devolvida ao assistente.'); } }}>Devolver</button>}<button type="button" className="botao pequeno fantasma" onClick={async () => { if (await agir('encerrar')) { abrir(null); avisar('Chamado encerrado. Ele fica em Concluídos.'); } }}>Encerrar</button></>}
+              {meu && <>{!interno && <button type="button" className="botao pequeno fantasma" aria-label="Devolver ao assistente" title="Devolver ao assistente" onClick={async () => { if (await agir('devolver', visto)) { abrir(null); avisar('Conversa devolvida ao assistente.'); } }}>Devolver</button>}<button type="button" className="botao pequeno fantasma" onClick={async () => { if (await agir('encerrar', visto)) { abrir(null); avisar('Chamado encerrado. Ele fica em Concluídos.'); } }}>Encerrar</button></>}
             </div>}
           </header>
           {!d ? <div className="esqueleto" role="status"><i /><i /><i /></div> : <div className={`corpo ${ficha ? 'na-ficha' : ''}`}>
@@ -236,13 +251,14 @@ export function Chamados({ eu, pode, aoErro }: PropsTela) {
                   e.preventDefault();
                   if (enviando || (!texto.trim() && !anexo)) return;
                   setEnviando(true);
-                  if (await agir('mensagens', { texto, anexo: anexo ?? undefined })) { setTexto(''); setAnexo(null); }
+                  envio.current ||= crypto.randomUUID();
+                  if (await agir('mensagens', { id: envio.current, texto, anexo: anexo ?? undefined })) { setTexto(''); setAnexo(null); envio.current = ''; }
                   setEnviando(false);
                 }}>
-                  {anexo && <p className="anexado"><Icone nome="clipe" /><span>{anexo.nome}</span><button type="button" className="icone" aria-label="Tirar o arquivo" disabled={enviando} onClick={() => setAnexo(null)}><Icone nome="lixo" /></button></p>}
-                  <input ref={arquivo} type="file" accept={ACEITA} hidden onChange={async (e) => { const f = e.target.files?.[0]; e.target.value = ''; setErro(''); if (f) try { setAnexo(await lerArquivo(f, f.name)); } catch (x) { setErro((x as Error).message); } }} />
+                  {anexo && <p className="anexado"><Icone nome="clipe" /><span>{anexo.nome}</span><button type="button" className="icone" aria-label="Tirar o arquivo" disabled={enviando} onClick={() => { setAnexo(null); envio.current = ''; }}><Icone nome="lixo" /></button></p>}
+                  <input ref={arquivo} type="file" accept={ACEITA} hidden onChange={async (e) => { const f = e.target.files?.[0]; e.target.value = ''; setErro(''); if (f) try { setAnexo(await lerArquivo(f, f.name)); envio.current = ''; } catch (x) { setErro((x as Error).message); } }} />
                   <button type="button" className="icone" aria-label="Anexar arquivo" title="Foto, vídeo, áudio ou PDF" disabled={enviando} onClick={() => arquivo.current?.click()}><Icone nome="clipe" /></button>
-                  <textarea rows={2} value={texto} maxLength={2000} aria-label={interno ? 'Nota' : 'Resposta'} placeholder={interno ? 'Anote o andamento' : d.canal === 'web' ? 'Escreva para o associado' : `Responder por ${d.canalNome}`} onChange={(e) => setTexto(e.target.value)}
+                  <textarea rows={2} value={texto} maxLength={2000} aria-label={interno ? 'Nota' : 'Resposta'} placeholder={interno ? 'Anote o andamento' : d.canal === 'web' ? 'Escreva para o associado' : `Responder por ${d.canalNome}`} onChange={(e) => { setTexto(e.target.value); envio.current = ''; }}
                     onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); e.currentTarget.form?.requestSubmit(); } }} />
                   <button className="icone enviar" aria-label={interno ? 'Guardar nota' : 'Enviar'} disabled={enviando || (!texto.trim() && !anexo)}><Icone nome="ir" /></button>
                 </form>

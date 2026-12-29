@@ -30,13 +30,14 @@ export class Entregador {
   }
 
   async proxima(): Promise<boolean> {
-    // `proxima_em` à frente serve de trava: se este processo cair, outro pega depois
-    const e = (await this.banco.query(`UPDATE entregas SET tentativas=tentativas+1, proxima_em=now()+interval '60 seconds' WHERE id=(
+    // `proxima_em` à frente serve de trava: se este processo cair, outro pega depois. Um arquivo leva até 50 s só na rede.
+    const e = (await this.banco.query(`UPDATE entregas SET tentativas=tentativas+1, proxima_em=now()+interval '3 minutes' WHERE id=(
       SELECT id FROM entregas e WHERE estado='pendente' AND proxima_em<=now()
         AND NOT EXISTS (SELECT 1 FROM entregas a WHERE a.conversa_id=e.conversa_id AND a.estado='pendente' AND a.id<e.id)
       ORDER BY id LIMIT 1 FOR UPDATE SKIP LOCKED) AND estado='pendente' RETURNING *`)).rows[0] as Entrega | undefined;
     if (!e) return false;
-    const fim = (estado: string, erro: string | null = null) => this.banco.query('UPDATE entregas SET estado=$2, erro=$3 WHERE id=$1', [e.id, estado, erro]);
+    // Só escreve quem ainda está com a vez: `tentativas` muda quando outro pega a entrega depois da trava vencida.
+    const fim = (estado: string, erro: string | null = null) => this.banco.query(`UPDATE entregas SET estado=$3, erro=$4 WHERE id=$1 AND tentativas=$2 AND estado='pendente'`, [e.id, e.tentativas, estado, erro]);
     try {
       const canal = canalPorId(e.canal), dados = canal && (await dadosDe(this.banco, e.canal));
       if (!canal || !dados) { await (config.demo ? fim('simulada') : fim('falhou', 'O canal está desligado.')); return true; }
@@ -55,7 +56,7 @@ export class Entregador {
       const msg = erro instanceof FalhaCanal ? erro.message : 'Falha interna ao enviar.';
       log.aviso('entrega_falhou', { conversa: e.conversa_id, canal: e.canal, tentativa: e.tentativas, motivo: msg });
       if ((erro instanceof FalhaCanal && erro.definitiva) || e.tentativas >= MAX_TENTATIVAS) await fim('falhou', msg);
-      else await this.banco.query('UPDATE entregas SET erro=$2, proxima_em=now()+make_interval(secs=>$3) WHERE id=$1', [e.id, msg, (this.esperaBaseMs / 1000) * 3 ** (e.tentativas - 1)]);
+      else await this.banco.query(`UPDATE entregas SET erro=$3, proxima_em=now()+make_interval(secs=>$4) WHERE id=$1 AND tentativas=$2 AND estado='pendente'`, [e.id, e.tentativas, msg, (this.esperaBaseMs / 1000) * 3 ** (e.tentativas - 1)]);
     }
     return true;
   }

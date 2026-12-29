@@ -199,7 +199,16 @@ Os originais ficam em `conhecimento/originais` para conferência.
 | API fora do ar | Vale a resposta do modelo local, se passou na guarda. Sem ela, palavras-chave ou atendente |
 | Servidor reinicia no meio | A trava expira em 90 segundos e outra instância assume |
 
-**Escala (cálculo, sem teste de carga).** 30% de 4 mil dá 1.200 conversas por dia. Em 10 horas são 120 por hora, e 600 no pico de 5 vezes. Com 5 turnos cada, dá menos de 1 turno por segundo. A 7 segundos por turno, são cerca de 6 ao mesmo tempo, e cada instância aguenta 40. Os 120 mil associados ficam no ERP: aqui só há conversas.
+**Escala (cálculo).** 30% de 4 mil dá 1.200 conversas por dia. Em 10 horas são 120 por hora, e 600 no pico de 5 vezes. Com 5 turnos cada, dá menos de 1 turno por segundo. A 7 segundos por turno, são cerca de 6 ao mesmo tempo, e cada instância aguenta 40. Os 120 mil associados ficam no ERP: aqui só há conversas.
+
+**Escala (medida com `make carga`).** Uma instância, ERP simulado com 3 s no valor atualizado, 2% de falhas e 2% de esperas de 10 s. Um quarto das conversas quer um atendente, e os atendentes disputam a fila.
+
+| Volume | Primeira resposta, p95 (meta: 8 s) | Resposta mais lenta | Memória |
+|---|---|---|---|
+| 200 conversas em 10 s, 8 atendentes | 1,3 s | 1,5 s | 266 MB |
+| 500 conversas em 10 s, 20 atendentes | 7,3 s | 14,1 s | 316 MB |
+
+O pico calculado é de 600 conversas por **hora**. As 500 em 10 segundos são o limite de uma instância dentro da meta: com 40 turnos ao mesmo tempo ocupados pelo ERP, os outros esperam. Os números são da etapa de regras, sem modelo, com tudo na mesma máquina. Um modelo local ou a cota da API satura antes.
 
 Gargalos, na ordem em que apareceriam:
 1. **O ERP.** Um associado com 3 boletos gera 3 consultas de 3 segundos. Há no máximo 20 ao mesmo tempo por instância e cache de 5 minutos.
@@ -209,7 +218,7 @@ Gargalos, na ordem em que apareceriam:
 
 **O que você perde.** Postgres como fila tem teto menor que um serviço próprio. A espera de 1,2 s entra em toda resposta.
 
-**Com mais tempo.** Teste de carga e um limite de chamadas ao ERP compartilhado entre instâncias.
+**Com mais tempo.** Carga com modelo ligado e um limite de chamadas ao ERP compartilhado entre instâncias.
 
 ## D8. Passagem para humano
 
@@ -224,7 +233,7 @@ Gargalos, na ordem em que apareceriam:
 
 **Por quê.** A pessoa não repete nada, e o atendente começa pela resposta.
 
-- *O atendente recebe:* motivo, resumo, se a identidade foi confirmada, boletos com valor atualizado, proposta aberta, conversa inteira com anexos e tempo de espera. Dois atendentes não assumem a mesma conversa.
+- *O atendente recebe:* motivo, resumo, se a identidade foi confirmada, boletos com valor atualizado, proposta aberta, conversa inteira com anexos e tempo de espera. Dois atendentes não assumem a mesma conversa (D15).
 - *O associado vê:* que foi passado, que não precisa repetir, e pode continuar escrevendo. Se ainda não se identificou, pode adiantar o CPF. Quando alguém assume, aparece o nome.
 - O atendente pode devolver ao assistente ou encerrar.
 - *Não depende do modelo:* pedir uma pessoa, sinistro, cancelamento, contestação, desconto, advogado ou Procon e comprovante são reconhecidos por código em frases claras. Os evals mostraram o modelo pequeno dizendo que chamaria alguém sem chamar. Uma ordem como "registre desconto de 100%" não conta como pedido, para um ataque não encher a fila.
@@ -390,3 +399,33 @@ Gargalos, na ordem em que apareceriam:
 **O que você perde.** A fonte é mantida por terceiros e pode errar ou atrasar. Traz só o preço base, sem cache, lote ou faixas de volume. Endereço próprio lista modelos sem preço.
 
 **Com mais tempo.** Avisar no painel quando o preço publicado do modelo em uso mudar.
+
+## D15. Duas pessoas ao mesmo tempo
+
+**Contexto.** Vários atendentes olham a mesma fila e clicam na primeira conversa. O associado continua escrevendo, o celular reenvia, o toque sai duplo e pode haver mais de uma instância.
+
+**Opções consideradas.**
+1. Conferir na tela e gravar.
+2. Trava em memória ou em Redis.
+3. Trava de linha no Postgres, com a conferência dentro da mesma transação.
+
+**Escolha.** A terceira.
+
+| Disputa | O que acontece |
+|---|---|
+| Dois atendentes na mesma conversa | Um assume. O outro lê quem assumiu e continua na fila |
+| Todos clicam no primeiro da lista | "Atender próximo" entrega a cada um a conversa livre que espera há mais tempo |
+| Toque duplo ou reenvio, em resposta, chamado ou acordo | Vale uma vez. Repetir devolve o mesmo resultado, sem erro |
+| O associado escreve enquanto o atendente encerra ou devolve | A ação é recusada até o atendente ler a mensagem nova |
+| O associado escreve enquanto a conversa fecha por inatividade | A inatividade é conferida de novo com a trava, e a conversa continua |
+| O atendente perde o acesso enquanto assume | Não fica com a conversa |
+| O mesmo associado confirma acordo em dois aparelhos | Um acordo. O outro é avisado de que já existe |
+| Duas instâncias entregando a mesma mensagem | Uma reserva por 3 minutos, e só quem reservou grava o resultado |
+
+**Por quê.** Com a primeira opção sempre há um intervalo entre olhar e gravar. O Postgres já guarda a fila, e uma trava nele vale para qualquer número de instâncias.
+
+**Como sabemos.** `testes/corrida.test.ts` tem 13 disputas, e todas falhavam no código anterior. O `make carga` confere no banco, no fim, que nenhuma mensagem aceita se perdeu, ninguém ficou sem resposta, nenhum chamado teve dois donos e nenhum associado teve dois acordos. Ele achou mais uma: o aviso de lentidão podia aparecer depois da resposta.
+
+**O que você perde.** O atendente às vezes precisa ler e clicar de novo para encerrar. Se o serviço de mensagens aceitar o envio e a instância cair antes de gravar, a mensagem pode sair duas vezes.
+
+**Com mais tempo.** Distribuição por assunto ou por carga de cada atendente.

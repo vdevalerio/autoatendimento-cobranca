@@ -53,3 +53,11 @@ O 9, o 11, o 12 e o 16 foram apontados pelo autor. Os outros foram achados por t
 17. **Prometia um atendente e não transferia.** Em pedidos de desconto e cancelamento, o modelo local escrevia que ia passar para uma pessoa, mas não acionava a passagem. A pessoa esperaria por ninguém. *Percebido por:* os casos novos dos evals. *Correção:* desconto, cancelamento, contestação e processo passam para humano por código.
 
 18. **Pedido difícil que voltava para o modelo fraco.** Quando o modelo local tinha dúvida, o pedido subia para a API. Depois do código de identidade, porém, a conversa recomeçava do zero e o modelo local respondia o que antes não tinha entendido. *Percebido por:* os evals com a etapa que respondeu ao lado de cada caso. *Correção:* o pedido que subiu continua na etapa em que estava.
+
+19. **Disputas que os testes não procuravam.** Os testes passavam, mas um de cada vez. *Percebido por:* o autor, que pediu:
+
+    > quero teste de carga de volume de atendimentos, e algo que evite racing conditions entre atendentes pra pegar chamados, e outras situacoes de racing conditions
+
+    A IA escreveu primeiro 13 testes de disputa, e os 13 falharam: resposta do atendente em dobro, chamado em dobro, conversa encerrada por cima de mensagem não lida. *Correção:* D15.
+
+20. **O teste de carga acusou erro onde não havia.** Ele dizia que pessoas ficavam sem código e sem resposta. O gerador olhava cedo demais, com o ERP travado, e só aceitava uma das respostas corretas. *Percebido por:* leitura da conversa de cada caso, antes de mexer no sistema. *Correção:* no gerador. Na mesma leitura apareceu um defeito de verdade, o aviso de lentidão depois da resposta.
