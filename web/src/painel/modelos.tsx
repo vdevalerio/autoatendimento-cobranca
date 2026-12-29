@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { api, data } from '../api.ts';
-import { ir } from '../navegar.tsx';
+import { Link } from '../navegar.tsx';
 import { Icone, Modal } from '../pecas.tsx';
 import type { PropsTela } from './casca.tsx';
 
@@ -172,7 +172,7 @@ function Adicionar({ aoErro, recarregar }: { aoErro: PropsTela['aoErro']; recarr
           : <div className="linha-acoes"><button type="button" className="botao fantasma" onClick={() => arquivo.current?.click()}>Escolher arquivo</button></div>}
       </div>
       {aviso && <p className={`faixa ${aviso.ok ? 'certo' : 'alerta'}`} role={aviso.ok ? 'status' : 'alert'}>{aviso.texto}</p>}
-      <p className="menor">Baixe só de quem você confia. Um modelo ruim não acessa dados nem dá baixa, mas pode entender errado os pedidos. <a href="/ia" onClick={(e) => { e.preventDefault(); ir('/ia'); }}>Ligar e desligar etapas</a></p>
+      <p className="menor">Baixe só de quem você confia. Um modelo ruim não acessa dados nem dá baixa, mas pode entender errado os pedidos. <Link href="/painel/ia">Ligar e desligar etapas</Link></p>
     </section>
   );
 }

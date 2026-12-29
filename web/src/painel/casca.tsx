@@ -49,6 +49,8 @@ export function Painel({ tela }: { tela: string }) {
   const aoErro = useCallback((e: unknown) => { if (e instanceof ErroApi && (e.status === 401 || e.status === 403)) void carregar(); return (e as Error).message; }, [carregar]);
   const inicio = eu?.inicio;
   useEffect(() => { if (!tela && inicio) ir(`/painel/${inicio}`, true); }, [tela, inicio]);
+  // No celular o menu rola de lado: a área aberta fica sempre à vista.
+  useEffect(() => { document.querySelector('.menu nav [aria-current]')?.scrollIntoView({ block: 'nearest', inline: 'center' }); }, [tela, eu]);
 
   if (!eu) return <main className="vazio-tela"><Rosto /><p role="status">{erro || 'Abrindo o painel…'}</p>{erro && <button className="botao" onClick={carregar}>Tentar de novo</button>}</main>;
   const sair = () => api('/api/sair', { corpo: {} }).then(() => ir('/equipe', true), (e) => setErro((e as Error).message));

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { api } from '../api.ts';
-import { ir } from '../navegar.tsx';
+import { Link } from '../navegar.tsx';
 import type { PropsTela } from './casca.tsx';
 
 interface Atual { provedor: 'anthropic' | 'openai'; urlBase: string | null; modelo: string; chaveFinal: string; precoEntrada: number; precoSaida: number; atualizadaEm: string }
@@ -78,7 +78,7 @@ export function Ia({ aoErro }: PropsTela) {
 /** O modelo escolhido na tela Modelos ou, para quem já tem um servidor próprio, o endereço dele. */
 function OndeRoda({ nome, url, modelo, aoMudar }: { nome: string | null; url: string | null; modelo: string | null; aoMudar: (url: string | null, modelo: string | null) => void }) {
   const [aberto] = useState(!!url);
-  const link = <a href="/modelos" onClick={(e) => { e.preventDefault(); ir('/modelos'); }}>{nome ? 'Trocar' : 'Escolher um modelo'}</a>;
+  const link = <Link href="/painel/modelos">{nome ? 'Trocar' : 'Escolher um modelo'}</Link>;
   return <>
     {!url && <p>{nome ? <>Em uso: <strong>{nome}</strong>. </> : 'Nenhum modelo em uso. '}{link}</p>}
     <details className="avancado" open={aberto}><summary>Usar um servidor externo</summary>
