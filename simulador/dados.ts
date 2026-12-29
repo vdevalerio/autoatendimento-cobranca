@@ -57,6 +57,9 @@ function gerado(i: number): Persona {
     `6299${String(i).padStart(7, '0')}`, veiculos, atrasos, [emAberto * 30 + 5]);
 }
 
+/** Os clientes que já nascem com os PDFs prontos e aparecem no simulador. Os demais ganham o PDF no primeiro pedido. */
+export const clientesDaBase = (): Persona[] => [...PERSONAS, ...Array.from({ length: 52 }, (_, i) => gerado(i))];
+
 export function porCpf(cpf: string): Persona | undefined {
   const p = PERSONAS.find((x) => x.cpf === cpf);
   if (p) return p;

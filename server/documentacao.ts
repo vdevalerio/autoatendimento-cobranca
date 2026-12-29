@@ -35,7 +35,7 @@ export const abrirPublico = async (id: string) => { const d = await abrir(PUBLIC
 /** Grupo de cada rota pelo começo do endereço. Rota nova sem grupo aparece em "Outras rotas". */
 const GRUPOS: [string, string[]][] = [
   ['Entrada e sessão', ['entrar', 'sair', 'eu']],
-  ['Conversa do associado', ['conversa', 'conversas', 'anexos']],
+  ['Conversa do associado', ['conversa', 'conversas', 'anexos', 'boletos']],
   ['Atendimento da equipe', ['painel']],
   ['Equipe e perfis', ['usuarios', 'perfis']],
   ['Inteligência artificial', ['admin/ia', 'admin/etapas', 'admin/audio']],

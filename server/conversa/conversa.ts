@@ -1,6 +1,6 @@
 import { randomBytes, randomUUID } from 'node:crypto';
 import { transacao, type Banco, type Executor } from '../banco.ts';
-import { type Cartao, paraCanal } from '../agente/cartoes.ts';
+import { arquivoDoCartao, type Cartao, paraCanal } from '../agente/cartoes.ts';
 import type { ConsultaErp } from '../erp/consulta.ts';
 import type { Etapas } from '../ia/config.ts';
 import type { Buscar } from '../modelos/buscar.ts';
@@ -60,6 +60,8 @@ export async function dizer(b: Executor, conversaId: string, autor: Autor, texto
   for (const parte of dividir([texto, cartao && paraCanal(cartao)].filter(Boolean).join('\n\n'), canal.maxTexto)) {
     await b.query('INSERT INTO entregas (conversa_id, mensagem_id, canal, destino, texto) VALUES ($1,$2,$3,$4,$5)', [conversaId, r.id, r.canal, r.contato, parte]);
   }
+  const pdf = canal.enviarMidia && arquivoDoCartao(cartao);
+  if (pdf) await b.query('INSERT INTO entregas (conversa_id, mensagem_id, canal, destino, texto, arquivo) VALUES ($1,$2,$3,$4,$5,$6)', [conversaId, r.id, r.canal, r.contato, '', JSON.stringify(pdf)]);
 }
 
 /**

@@ -23,12 +23,13 @@ Se chega mensagem nova durante a preparação, a resposta pode ser descartada e 
 | `server/ia` | Provedores, modelo local, áudio e lista de preços. |
 | `server/canais` | Um adaptador por serviço de mensagens, e a fila de entrega. |
 | `server/erp` | Cliente do ERP, com limite de chamadas e novas tentativas. |
+| `server/arquivos` | Onde os boletos em PDF ficam guardados. É o único lugar a mudar para usar uma nuvem. |
 | `server/dominio` | Contas de parcelamento, datas, dinheiro, CPF e telefone. |
 | `server/acesso` | Equipe, perfis e permissões. |
 | `server/modelos` | Download e troca dos modelos locais. |
 | `server/migrations` | Mudanças do banco, em ordem. |
 | `web/src` | Página do associado e painel. |
-| `simulador` | ERP simulado. |
+| `simulador` | ERP simulado, base fictícia de clientes e desenho dos boletos em PDF. |
 
 ## Decisões que orientam mudanças
 

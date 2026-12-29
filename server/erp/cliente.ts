@@ -5,7 +5,9 @@ import { AcaoBloqueada, type Escrita, gastarPasse, type Passe } from '../seguran
 export interface Associado { id: string; nome: string; telefone: string; veiculos: { placa: string; modelo: string }[] }
 export interface Boleto { id: string; competencia: string; vencimento: string; valorOriginal: Centavos; placa: string }
 export interface ValorAtualizado { original: Centavos; multa: Centavos; juros: Centavos; total: Centavos; calculadoEm: string }
-export interface SegundaVia { linhaDigitavel: string; urlPdf: string; novoVencimento: string }
+export interface SegundaVia { linhaDigitavel: string; urlPdf: string; novoVencimento: string;
+  /** Chave no nosso armazém. Sem ela, o PDF está só no endereço do ERP. */
+  arquivo?: string }
 export interface Pagamento { boletoId: string; valor: Centavos; pagoEm: string }
 export interface Acordo { associadoId: string; boletos: string[]; parcelas: number; entrada: Centavos }
 

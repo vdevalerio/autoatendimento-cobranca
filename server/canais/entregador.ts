@@ -1,3 +1,4 @@
+import { armazem } from '../arquivos/armazem.ts';
 import type { Banco } from '../banco.ts';
 import { config } from '../config.ts';
 import { nomeSeguro } from '../dominio/midia.ts';
@@ -7,7 +8,7 @@ import { canalPorId } from './registro.ts';
 import { FalhaCanal } from './tipos.ts';
 
 const LACOS = 4, MAX_TENTATIVAS = 5;
-interface Entrega { id: string; conversa_id: string; canal: string; destino: string; texto: string; anexo_id: string | null; tentativas: number }
+interface Entrega { id: string; conversa_id: string; canal: string; destino: string; texto: string; anexo_id: string | null; arquivo: { chave: string; nome: string } | null; tentativas: number }
 
 /**
  * Esvazia a caixa de saída. Em cada conversa, a mensagem seguinte só sai depois da anterior.
@@ -39,7 +40,12 @@ export class Entregador {
     try {
       const canal = canalPorId(e.canal), dados = canal && (await dadosDe(this.banco, e.canal));
       if (!canal || !dados) { await (config.demo ? fim('simulada') : fim('falhou', 'O canal está desligado.')); return true; }
-      if (e.anexo_id) {
+      if (e.arquivo) {
+        if (!canal.enviarMidia) throw new FalhaCanal(`${canal.nome} não envia arquivos.`, true);
+        const pdf = await armazem().ler(e.arquivo.chave);
+        if (!pdf) throw new FalhaCanal('O PDF do boleto não está no armazém.', true);
+        await canal.enviarMidia(dados, e.destino, { tipo: 'application/pdf', nome: e.arquivo.nome, dados: pdf });
+      } else if (e.anexo_id) {
         if (!canal.enviarMidia) throw new FalhaCanal(`${canal.nome} não envia arquivos.`, true);
         const a = (await this.banco.query('SELECT tipo, nome, dados FROM anexos WHERE id=$1', [e.anexo_id])).rows[0];
         await canal.enviarMidia(dados, e.destino, { tipo: a.tipo, nome: nomeSeguro(a.nome, a.tipo), dados: a.dados });

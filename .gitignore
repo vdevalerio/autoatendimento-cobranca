@@ -6,6 +6,9 @@ dist/
 # enunciado do teste: traz contato pessoal do avaliador, não vai para o repositório
 Teste-Tecnico-Desenvolvedor-de-Sistemas.pdf
 
+# Boletos fictícios em PDF, criados ao subir
+/arquivos/
+
 # Modelos de IA baixados pela plataforma (gigabytes)
 /modelos/*
 !/modelos/.gitkeep

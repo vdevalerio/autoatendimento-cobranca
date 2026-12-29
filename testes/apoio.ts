@@ -27,7 +27,7 @@ type Roteiro = (p: PedidoIa) => Partial<RespostaIa> | Promise<Partial<RespostaIa
 /** Servidor completo com Postgres de verdade (esquema próprio), simulador do ERP rápido e LLM roteirizado. */
 export async function subir(erp: Partial<Comportamento> = {}) {
   silenciarLog();
-  Object.assign(config, { esperaRajadaMs: 150, esperaSaudacaoMs: 300, demo: true, pastaModelos: mkdtempSync(join(tmpdir(), 'modelos-')) });
+  Object.assign(config, { esperaRajadaMs: 150, esperaSaudacaoMs: 300, demo: true, pastaModelos: mkdtempSync(join(tmpdir(), 'modelos-')), pastaArquivos: mkdtempSync(join(tmpdir(), 'arquivos-')) });
   const esquema = `teste_${randomUUID().slice(0, 8)}`;
   const banco = abrirBanco(config.bancoUrl, esquema);
   await migrar(banco, esquema);
@@ -51,7 +51,7 @@ export async function subir(erp: Partial<Comportamento> = {}) {
   return { app, banco, rede, sim, ia, etapas, modelo, pedidos, servicos, processador,
     async derrubar() {
       await midias.parar(); await processador.parar(); await entregador.parar(); await app.close(); await sim.app.close();
-      await servicos.deposito.parar(); rmSync(config.pastaModelos, { recursive: true, force: true });
+      await servicos.deposito.parar(); rmSync(config.pastaModelos, { recursive: true, force: true }); rmSync(config.pastaArquivos, { recursive: true, force: true });
       await pararNotificacoes();
       await banco.query(`DROP SCHEMA ${esquema} CASCADE`); await banco.end();
     } };

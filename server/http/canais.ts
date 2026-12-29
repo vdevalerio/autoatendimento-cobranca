@@ -1,5 +1,6 @@
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
+import { armazem } from '../arquivos/armazem.ts';
 import { dadosDe, listarCanais, salvarCanal, testarCanal } from '../canais/config.ts';
 import { receberDoCanal } from '../canais/entrada.ts';
 import { canalPorId } from '../canais/registro.ts';
@@ -8,7 +9,7 @@ import { config } from '../config.ts';
 import { ANEXO_DA_MENSAGEM, ErroPedido, type Servicos } from '../conversa/conversa.ts';
 import { classeDe, MAIOR_CORPO } from '../dominio/midia.ts';
 import { log } from '../log.ts';
-import { Arquivo, conferirArquivo, enviarArquivo } from './arquivo.ts';
+import { Arquivo, conferirArquivo, enviarArquivo, enviarBoleto } from './arquivo.ts';
 import { exigir, limitePorIp } from './sessao.ts';
 
 const Valores = z.record(z.string().max(60), z.string().max(2000));
@@ -74,15 +75,36 @@ export function rotasCanais(app: FastifyInstance, s: Servicos): void {
     return (await b.query(`SELECT * FROM (
       SELECT 'm'||m.id AS id, 'pessoa' AS de, m.texto, m.criada_em AS em, m.id AS ordem, ${ANEXO_DA_MENSAGEM} FROM mensagens m JOIN conversas c ON c.id=m.conversa_id WHERE c.canal=$1 AND c.contato=$2 AND m.autor='associado'
       UNION ALL
-      SELECT 'e'||e.id, 'atendimento', e.texto, e.criada_em, e.mensagem_id, (SELECT json_build_object('id', a.id, 'tipo', a.tipo, 'nome', a.nome, 'estado', a.estado, 'aberto', true) FROM anexos a WHERE a.id=e.anexo_id) FROM entregas e JOIN conversas c ON c.id=e.conversa_id WHERE c.canal=$1 AND c.contato=$2 AND e.mensagem_id IS NOT NULL AND e.estado='simulada'
+      SELECT 'e'||e.id, 'atendimento', e.texto, e.criada_em, e.mensagem_id, CASE WHEN e.arquivo IS NOT NULL THEN json_build_object('id', 'e'||e.id, 'tipo', 'application/pdf', 'nome', e.arquivo->>'nome', 'estado', 'pronto', 'aberto', true) ELSE (SELECT json_build_object('id', a.id, 'tipo', a.tipo, 'nome', a.nome, 'estado', a.estado, 'aberto', true) FROM anexos a WHERE a.id=e.anexo_id) END FROM entregas e JOIN conversas c ON c.id=e.conversa_id WHERE c.canal=$1 AND c.contato=$2 AND e.mensagem_id IS NOT NULL AND e.estado='simulada'
       ORDER BY ordem DESC, id DESC LIMIT 100) x ORDER BY ordem, id`, [req.params.canal, String(req.query.contato ?? '')])).rows;
   });
   app.get<{ Params: { id: string } }>('/api/demo/anexos/:id', async (req, r) => {
+    if (/^e\d{1,15}$/.test(req.params.id)) { // PDF de boleto: está no armazém, não na tabela de anexos
+      const e = (await b.query(`SELECT canal, arquivo FROM entregas WHERE id=$1 AND arquivo IS NOT NULL AND estado='simulada'`, [req.params.id.slice(1)])).rows[0];
+      const pdf = e && (await simulavel(e.canal), await armazem().ler(e.arquivo.chave));
+      if (!pdf) throw new ErroPedido(404, 'Arquivo não encontrado.');
+      return enviarBoleto(r, pdf, e.arquivo.nome);
+    }
     const a = (await b.query('SELECT c.canal, a.tipo, a.nome, a.dados FROM anexos a JOIN conversas c ON c.id=a.conversa_id WHERE a.id=$1 AND a.dados IS NOT NULL AND c.contato IS NOT NULL', [z.uuid().parse(req.params.id)])).rows[0];
     if (!a) throw new ErroPedido(404, 'Arquivo não encontrado.');
     await simulavel(a.canal);
     return enviarArquivo(req, r, a);
   });
+  // A base fictícia, para escolher com quem testar. Com um ERP de verdade ligado, não existe.
+  if (!config.erpUrl) {
+    app.get('/api/demo/clientes', async () => {
+      const { boletosDe, clientesDaBase } = await import('../../simulador/dados.ts');
+      return clientesDaBase().map((c) => ({ nome: c.nome, cpf: c.cpf, celular: `55${c.telefone}`, veiculos: c.veiculos.map((v) => v.modelo),
+        boletos: boletosDe(c, new Set()).map((x) => ({ id: x.id, competencia: x.competencia, vencimento: x.vencimento, valor: Math.round(x.valor_original * 100), pago: x.status === 'pago' })) }));
+    });
+    app.get<{ Params: { id: string } }>('/api/demo/boletos/:id', async (req, r) => {
+      const [{ acharBoleto }, { emitirOriginal }] = await Promise.all([import('../../simulador/dados.ts'), import('../../simulador/boletos.ts')]);
+      const boleto = acharBoleto(req.params.id, new Set());
+      const pdf = boleto && await armazem().ler(await emitirOriginal(armazem(), boleto));
+      if (!pdf) throw new ErroPedido(404, 'Boleto não encontrado.');
+      return enviarBoleto(r, pdf, `${boleto.id}.pdf`);
+    });
+  }
   app.post<PorId>('/api/demo/canais/:canal', { bodyLimit: MAIOR_CORPO }, async (req, r) => {
     limite(req);
     const c = await simulavel(req.params.canal);

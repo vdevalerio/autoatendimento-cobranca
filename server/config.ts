@@ -23,6 +23,8 @@ export const config = {
   demo: process.env.MODO_DEMO === 'true',
   /** Onde ficam os arquivos de modelo. A mesma pasta é montada nos motores. */
   pastaModelos: resolve(process.env.PASTA_MODELOS || 'modelos'),
+  /** Onde ficam os boletos em PDF enquanto não há nuvem (server/arquivos/armazem.ts). */
+  pastaArquivos: resolve(process.env.PASTA_ARQUIVOS || 'arquivos'),
   motorTexto: process.env.MOTOR_TEXTO_URL || `http://127.0.0.1:${process.env.MOTOR_TEXTO_PORTA || 4310}`,
   motorAudio: process.env.MOTOR_AUDIO_URL || `http://127.0.0.1:${process.env.MOTOR_AUDIO_PORTA || 4311}`,
   cambio: Number(process.env.CAMBIO_BRL ?? 5.8),

@@ -1,3 +1,4 @@
+import { armazem } from '../arquivos/armazem.ts';
 import type { Servicos } from '../conversa/conversa.ts';
 import { diasEntre, hojeBrasilia } from '../dominio/datas.ts';
 import { DIAS_DESLIGAMENTO, montarPlano, type Plano, politicaVigente } from '../dominio/parcelamento.ts';
@@ -32,9 +33,10 @@ export function abrirPortao(s: Base, conversaId: string): Acesso {
     if (c.status !== 'bot') throw new AcaoBloqueada(acao, 'conversa fora do assistente');
     return c.associado_id;
   };
-  const conferirDono = async (acao: string, boletoId: string): Promise<void> => {
+  const conferirDono = async (acao: string, boletoId: string): Promise<string> => {
     const id = await titular(acao);
     if (!(await s.consulta.boletos(id)).some((b) => b.id === boletoId)) await bloquear(s, conversaId, acao, 'boleto não é do titular ou não está em aberto');
+    return id;
   };
   return {
     async valor(boletoId) {
@@ -44,12 +46,15 @@ export function abrirPortao(s: Base, conversaId: string): Acesso {
     async pagamentos() { return s.consulta.erp.pagamentos(await titular('consultar pagamentos')); },
     /** Uma 2ª via por boleto por dia, mesmo que a pessoa peça de novo ou o turno seja refeito. */
     async segundaVia(boletoId) {
-      await conferirDono('gerar 2ª via', boletoId); // antes do que já está guardado: a cópia também é dado do titular
+      const dono = await conferirDono('gerar 2ª via', boletoId); // antes do que já está guardado: a cópia também é dado do titular
       const dia = hojeBrasilia();
       const ja = (await s.banco.query('SELECT dados FROM segundas_vias WHERE boleto_id=$1 AND dia=$2', [boletoId, dia])).rows[0];
-      if (ja) return ja.dados;
-      const via = await s.consulta.erp.segundaVia(boletoId, emitirPasse(escritaDeSegundaVia(boletoId)));
-      await s.banco.query('INSERT INTO segundas_vias VALUES ($1,$2,$3) ON CONFLICT DO NOTHING', [boletoId, dia, JSON.stringify(via)]);
+      if (ja && (!ja.dados.arquivo || await armazem().existe(ja.dados.arquivo))) return ja.dados;
+      const doErp = await s.consulta.erp.segundaVia(boletoId, emitirPasse(escritaDeSegundaVia(boletoId)));
+      // o endereço do armazém é privado: a pessoa recebe o da nossa rota, que confere o dono a cada abertura
+      const arquivo = armazem().chaveDe(doErp.urlPdf);
+      const via: SegundaVia = arquivo ? { ...doErp, arquivo, urlPdf: `/api/boletos/${encodeURIComponent(boletoId)}/${dia}` } : doErp;
+      await s.banco.query('INSERT INTO segundas_vias (boleto_id, dia, dados, titular) VALUES ($1,$2,$3,$4) ON CONFLICT (boleto_id, dia) DO UPDATE SET dados=excluded.dados, titular=excluded.titular', [boletoId, dia, JSON.stringify(via), dono]);
       return via;
     },
   };

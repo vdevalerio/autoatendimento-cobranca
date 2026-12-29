@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { api, ErroApi, hora } from './api.ts';
+import { api, data, ErroApi, hora, mes, reais } from './api.ts';
 import { type CodigoDemo, PESSOAS } from './demo.ts';
 import { ACEITA, type Anexo, type Arquivo, Conteudo, lerArquivo, LIMITE_ENVIO_MS } from './midia.tsx';
 import { Icone } from './pecas.tsx';
@@ -8,9 +8,20 @@ import { type Coluna, Tabela } from './tabela.tsx';
 interface CanalDemo { id: string; nome: string; ativo: boolean; exemplo: string }
 interface Fala { id: string; de: 'pessoa' | 'atendimento'; texto: string; em: string; anexo: Anexo | null }
 
-type Pessoa = (typeof PESSOAS)[number];
-const colunas = (usar?: (celular: string) => void): Coluna<Pessoa>[] => [{ id: 'nome', titulo: 'Nome', valor: (p) => p[0] }, { id: 'cpf', titulo: 'CPF', valor: (p) => p[1], celula: (p) => <span className="cpf">{p[1]}</span> }, { id: 'caso', titulo: 'Caso', valor: (p) => p[2] },
-  { id: 'celular', titulo: 'Celular do cadastro', valor: (p) => p[3], celula: (p) => (usar ? <button type="button" className="ligacao cpf" aria-label={`Escrever do celular de ${p[0]}, ${p[3]}`} onClick={() => usar(p[3])}>{p[3]}</button> : <span className="cpf">{p[3]}</span>) }];
+interface Cliente { nome: string; cpf: string; celular: string; veiculos: string[]; boletos: { id: string; competencia: string; vencimento: string; valor: number; pago: boolean }[] }
+type Pessoa = Cliente & { caso: string };
+const CASOS = new Map<string, string>(PESSOAS.map((p) => [p[1], p[2]]));
+/** Sem a base (um ERP de verdade está ligado), sobram as pessoas dos casos de teste. */
+const RESERVA: Pessoa[] = PESSOAS.map((p) => ({ nome: p[0], cpf: p[1], caso: p[2], celular: p[3], veiculos: [], boletos: [] }));
+function pessoaDe(c: Cliente): Pessoa {
+  const cpf = c.cpf.replace(/(\d{3})(\d{3})(\d{3})(\d{2})/, '$1.$2.$3-$4'), hoje = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' });
+  const vencidos = c.boletos.filter((b) => !b.pago && b.vencimento < hoje).length;
+  return { ...c, cpf, caso: CASOS.get(cpf) ?? (vencidos ? `${vencidos} ${vencidos > 1 ? 'boletos vencidos' : 'boleto vencido'}` : 'em dia') };
+}
+const colunas = (usar?: (celular: string) => void): Coluna<Pessoa>[] => [{ id: 'nome', titulo: 'Nome', valor: (p) => p.nome }, { id: 'cpf', titulo: 'CPF', valor: (p) => p.cpf, celula: (p) => <span className="cpf">{p.cpf}</span> }, { id: 'caso', titulo: 'Caso', valor: (p) => p.caso }, { id: 'veiculos', titulo: 'Veículos', valor: (p) => p.veiculos.join(', ') },
+  { id: 'celular', titulo: 'Celular do cadastro', valor: (p) => p.celular, celula: (p) => (usar ? <button type="button" className="ligacao cpf" aria-label={`Escrever do celular de ${p.nome}, ${p.celular}`} onClick={() => usar(p.celular)}>{p.celular}</button> : <span className="cpf">{p.celular}</span>) },
+  { id: 'boletos', titulo: 'Boletos em PDF', valor: (p) => p.boletos.length, celula: (p) => (p.boletos.length ? <details className="boletos"><summary aria-label={`${p.boletos.length} boletos de ${p.nome}`}>{p.boletos.length} {p.boletos.length > 1 ? 'boletos' : 'boleto'}</summary>
+    <ul>{p.boletos.map((b) => <li key={b.id}><a href={`/api/demo/boletos/${b.id}`} target="_blank" rel="noreferrer noopener">{mes(b.competencia)}, {reais(b.valor)}</a> <span className="menor">{b.pago ? 'pago' : `vence ${data(b.vencimento)}`}</span></li>)}</ul></details> : '') }];
 
 /** Faz o papel do celular do associado: conversa por um canal sem credencial e mostra os códigos. */
 export function Simulador() {
@@ -19,6 +30,7 @@ export function Simulador() {
   const [id, setId] = useState('');
   const [contato, setContato] = useState('');
   const [falas, setFalas] = useState<Fala[]>([]);
+  const [pessoas, setPessoas] = useState(RESERVA);
   const [codigos, setCodigos] = useState<CodigoDemo[]>([]);
   const [texto, setTexto] = useState('');
   const [erro, setErro] = useState('');
@@ -43,6 +55,7 @@ export function Simulador() {
     const t = setInterval(ler, 1200);
     return () => { vale = false; clearInterval(t); };
   }, [canalId, ativo, contato]);
+  useEffect(() => { api<Cliente[]>('/api/demo/clientes').then((l) => setPessoas(l.map(pessoaDe)), () => {}); }, []);
   useEffect(() => { caixa.current?.scrollTo({ top: caixa.current.scrollHeight }); }, [falas.length]);
 
   if (fora) return <main className="vazio-tela"><h1>O modo de demonstração está desligado</h1></main>;
@@ -72,7 +85,7 @@ export function Simulador() {
       <section className="bloco"><h2>Códigos de identidade</h2><p className="menor">Vão para o celular do cadastro, não para quem está escrevendo. Quem já escreve dele não recebe código.</p>
         <div className="aparelho" aria-live="polite">{codigos.length ? codigos.map((s) => <article key={s.id}><span className="menor">Para {s.destino}, {hora(s.em)}</span><p>{s.texto}</p></article>) : <p className="menor centro">Nenhum código ainda. Informe um CPF em qualquer conversa.</p>}</div></section>
       </div>
-      <section className="bloco sem-margem"><h2>CPFs fictícios</h2><p className="menor">Do celular do cadastro, o CPF basta. De outro número, a pessoa precisa do código. Escolha um celular para escrever dele.</p><Tabela titulo="CPFs fictícios" itens={PESSOAS as unknown as Pessoa[]} colunas={colunas(canal.ativo ? undefined : (n) => { setContato(n); caixa.current?.scrollIntoView({ block: 'center' }); })} chave={(p) => p[1]} busca={(p) => p.join(' ')} dicaBusca="Nome, CPF, celular ou caso" /></section>
+      <section className="bloco sem-margem"><h2>Clientes fictícios</h2><p className="menor">Do celular do cadastro, o CPF basta. De outro número, a pessoa precisa do código. Escolha um celular para escrever dele. Os PDFs são os boletos originais; a 2ª via sai na conversa, com o valor atualizado.</p><Tabela titulo="Clientes fictícios" itens={pessoas} colunas={colunas(canal.ativo ? undefined : (n) => { setContato(n); caixa.current?.scrollIntoView({ block: 'center' }); })} chave={(p) => p.cpf} busca={(p) => [p.nome, p.cpf, p.cpf.replace(/\D/g, ''), p.celular, p.caso, ...p.veiculos].join(' ')} dicaBusca="Nome, CPF, celular, veículo ou caso" /></section>
     </main>
   );
 }

@@ -14,6 +14,10 @@ export function conferirArquivo(a: z.infer<typeof Arquivo>): { tipo: string; nom
   return { tipo, nome: nomeSeguro(a.nome, tipo), dados };
 }
 
+/** Boleto: foi o sistema que gerou, então pode abrir na própria aba. */
+export const enviarBoleto = (r: FastifyReply, pdf: Buffer, nome: string): FastifyReply =>
+  r.type('application/pdf').header('cache-control', 'private, no-store').header('content-disposition', `inline; filename="${nome.replace(/[^\w.-]/g, '')}"`).send(pdf);
+
 /** Devolve o arquivo inteiro ou o trecho pedido: sem trechos, o Safari não toca áudio nem vídeo. */
 export function enviarArquivo(req: FastifyRequest, r: FastifyReply, a: { tipo: string; nome: string | null; dados: Buffer }): FastifyReply {
   const nome = nomeSeguro(a.nome, a.tipo), total = a.dados.length;

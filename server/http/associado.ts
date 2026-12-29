@@ -1,5 +1,6 @@
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { z } from 'zod';
+import { armazem } from '../arquivos/armazem.ts';
 import { transacao } from '../banco.ts';
 import { confirmarProposta } from '../conversa/acordos.ts';
 import { ANEXO_DA_MENSAGEM, criarConversa, encerrar, ErroPedido, lerConversa, type Servicos, tokenConfere } from '../conversa/conversa.ts';
@@ -7,7 +8,7 @@ import { receber } from '../conversa/entrada.ts';
 import { codigoAtivo } from '../conversa/identidade.ts';
 import { MAIOR_CORPO } from '../dominio/midia.ts';
 import { log } from '../log.ts';
-import { Arquivo, conferirArquivo, enviarArquivo } from './arquivo.ts';
+import { Arquivo, conferirArquivo, enviarArquivo, enviarBoleto } from './arquivo.ts';
 import { exigir, lerCookie, limitePorIp, porCookie } from './sessao.ts';
 
 const Mensagem = z.object({
@@ -67,6 +68,16 @@ export function rotasAssociado(app: FastifyInstance, s: Servicos): void {
     const id = await minha(req);
     await transacao(b, async (t) => { await lerConversa(t, id, true); await encerrar(t, id, 'associado', 'Você encerrou a conversa. Quando precisar, é só começar outra.'); });
     return { ok: true };
+  });
+
+  app.get<{ Params: { boleto: string; dia: string } }>('/api/boletos/:boleto/:dia', async (req, r) => {
+    const { boleto, dia } = z.object({ boleto: z.string().max(100), dia: z.iso.date() }).parse(req.params);
+    const v = (await b.query('SELECT titular, dados FROM segundas_vias WHERE boleto_id=$1 AND dia=$2', [boleto, dia])).rows[0] as { titular: string | null; dados: { arquivo?: string } } | undefined;
+    let pode = false;
+    try { await exigir(b, req, 'conversas.ver'); pode = true; } catch { pode = !!v?.titular && (await lerConversa(b, await minha(req))).associado_id === v.titular; }
+    const pdf = pode && v?.dados.arquivo ? await armazem().ler(v.dados.arquivo) : null;
+    if (!pdf) throw new ErroPedido(404, 'Boleto não encontrado.'); // a mesma resposta para "não existe" e "não é seu"
+    return enviarBoleto(r, pdf, `boleto-${boleto}.pdf`);
   });
 
   app.get<{ Params: { id: string } }>('/api/anexos/:id', async (req, r) => {

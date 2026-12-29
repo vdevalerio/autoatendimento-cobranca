@@ -28,6 +28,7 @@ O arquivo `.env` guarda a configuração. O `npm run setup` cria o arquivo com s
 | `CAMBIO_BRL` | Câmbio usado para mostrar o custo da IA em reais. |
 | `ERP_URL` | Endereço do ERP. Vazio, sobe o simulador junto. |
 | `PASTA_MODELOS` | Pasta dos modelos locais. |
+| `PASTA_ARQUIVOS` | Pasta dos boletos em PDF. Vazia, usa `arquivos`, dentro do projeto. |
 | `MOTOR_TEXTO_URL`, `MOTOR_AUDIO_URL` | Endereço dos motores, quando não são os do Docker Compose. |
 | `PROXIES_CONFIAVEIS` | Quantos proxies ficam na frente do servidor. Sem isso, o limite por endereço conta o proxy, e não a pessoa. |
 
@@ -37,6 +38,22 @@ O arquivo `.env` guarda a configuração. O `npm run setup` cria o arquivo com s
 - Para aproveitar um arquivo que você já tem, copie para a pasta de modelos. Ele aparece na tela em alguns segundos, sem religar o servidor.
 - Se o arquivo é idêntico a um do catálogo, ele é reconhecido e a tela não oferece baixar de novo.
 - **Apagar** tira o arquivo do disco. Se o modelo está em uso, a etapa dele desliga até você escolher outro.
+
+## Boletos em PDF
+
+O ERP simulado cria, ao subir, o PDF de todos os boletos dos 60 clientes da base fictícia. Os outros associados simulados ganham o PDF quando pedem a 2ª via. Boleto vencido sai com multa, juros e vencimento novo; boleto a vencer sai igual ao original.
+
+Os arquivos ficam em `arquivos/boletos/<associado>/<boleto>/`, fora do Git. Como os vencimentos acompanham o dia de hoje, cada dia de uso cria originais novos, cerca de 1 MB. A pasta pode ser apagada quando quiser: o que faltar é criado de novo, mas o PDF de conversas de dias anteriores deixa de abrir.
+
+O endereço do arquivo nunca vai para o associado. No site, ele abre por `/api/boletos/...`, que confere a cada vez se a conversa é da pessoa dona do boleto. No WhatsApp, o PDF vai como documento.
+
+**Para trocar a pasta por uma nuvem** (S3, R2, Google Cloud Storage, Azure Blob):
+
+1. Escreva em `server/arquivos/` um objeto com os cinco métodos do contrato `Armazem`: `guardar`, `ler`, `existe`, `endereco` e `chaveDe`.
+2. Devolva esse objeto na função `armazem()`, no fim de `server/arquivos/armazem.ts`.
+3. Mantenha o balde privado e copie a pasta `boletos/` com as mesmas chaves.
+
+Se o ERP de verdade devolver um endereço de PDF que não é desse armazém, o sistema mostra o link do ERP como veio.
 
 ## Antes de abrir ao público
 
@@ -63,6 +80,6 @@ Comece por **Notificações**. Cada aviso diz o que houve e aponta a tela certa.
 
 ## Cópia de segurança
 
-Copie o banco e o `APP_SECRET`, em lugares separados. A cópia do banco sem o segredo não abre as credenciais. Os modelos locais podem ser baixados de novo.
+Copie o banco e o `APP_SECRET`, em lugares separados. A cópia do banco sem o segredo não abre as credenciais. Os modelos locais podem ser baixados de novo. Os boletos em PDF são cópias do que está no ERP.
 
 O registro de ações e as notificações não são apagados sozinhos. Defina por quanto tempo guardar antes de o volume crescer.

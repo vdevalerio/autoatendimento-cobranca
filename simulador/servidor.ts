@@ -1,6 +1,8 @@
 import Fastify, { type FastifyInstance } from 'fastify';
 import { pathToFileURL } from 'node:url';
-import { hojeBrasilia, somarDias, somarMeses } from '../server/dominio/datas.ts';
+import { type Armazem, armazem } from '../server/arquivos/armazem.ts';
+import { hojeBrasilia, somarMeses } from '../server/dominio/datas.ts';
+import { emitirSegundaVia } from './boletos.ts';
 import { acharBoleto, atualizar, boletosDe, porCpf, porId, publico } from './dados.ts';
 
 export interface Comportamento {
@@ -20,7 +22,8 @@ export const PADRAO: Comportamento = {
   latenciaMs: 300, latenciaValorMs: 3000, falhaPct: 2, picoPct: 2, picoMs: 10_000, foraDoAr: false, falhaAcordo: 'nao',
 };
 
-export function criarSimulador(inicial: Partial<Comportamento> = {}) {
+/** `arquivos`: o armazém em que o ERP deixa os PDFs. */
+export function criarSimulador(inicial: Partial<Comportamento> = {}, arquivos: Armazem = armazem()) {
   const c: Comportamento = { ...PADRAO, ...inicial };
   const baixados = new Set<string>();
   const acordos: { acordo_id: string; associado_id: string; boletos: string[]; parcelas: number; valor_entrada: number }[] = [];
@@ -54,12 +57,8 @@ export function criarSimulador(inicial: Partial<Comportamento> = {}) {
   app.post<{ Params: { id: string } }>('/boletos/:id/segunda-via', async (req, reply) => {
     const b = acharBoleto(req.params.id, baixados);
     if (!b || b.status !== 'aberto') return reply.code(404).send({ erro: 'Boleto não encontrado' });
-    const hoje = hojeBrasilia();
-    const novo = b.vencimento >= hoje ? b.vencimento : somarDias(hoje, 3);
-    const valor = String(Math.round(atualizar(b).total * 100)).padStart(10, '0');
-    // Banco 999 não existe: a linha tem o formato certo, mas não pode ser paga por engano.
-    return { linha_digitavel: `99999.00001 00000.000000 00000.000000 0 0000${valor}`,
-      url_pdf: `https://erp.exemplo.test/boletos/${b.id}.pdf`, novo_vencimento: novo };
+    const via = await emitirSegundaVia(arquivos, b);
+    return { linha_digitavel: via.linha, url_pdf: arquivos.endereco(via.chave), novo_vencimento: via.vencimento };
   });
   app.post<{ Body: { associado_id: string; boletos: string[]; parcelas: number; valor_entrada: number } }>('/acordos', async (req, reply) => {
     if (c.falhaAcordo === 'antes') return reply.code(503).send({ erro: 'Falha simulada' });

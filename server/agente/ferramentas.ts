@@ -100,7 +100,7 @@ async function enviarSegundaVia(ctx: Contexto, boletos: BoletoVisto[], pedidos: 
     const s = vias[i];
     if (!s) return;
     falas.push({ texto: `Aqui está a 2ª via de ${nomeDe(b)}, com vencimento em ${dataBr(s.novoVencimento)}.`,
-      cartao: { tipo: 'boleto', competencia: b.competencia, veiculo: b.veiculo, vencimento: s.novoVencimento, valor: valorDaLinha(s.linhaDigitavel), linhaDigitavel: s.linhaDigitavel, urlPdf: s.urlPdf } });
+      cartao: { tipo: 'boleto', competencia: b.competencia, veiculo: b.veiculo, vencimento: s.novoVencimento, valor: valorDaLinha(s.linhaDigitavel), linhaDigitavel: s.linhaDigitavel, urlPdf: s.urlPdf, arquivo: s.arquivo } });
   });
   if (falas.length < escolhidos.length) {
     falas.push({ texto: `Não consegui gerar ${falas.length ? 'uma das 2ª vias' : 'a 2ª via'} agora porque o sistema da associação falhou. Tente de novo em alguns minutos ou escreva "atendente".` });

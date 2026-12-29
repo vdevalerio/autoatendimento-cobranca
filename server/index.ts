@@ -1,4 +1,5 @@
 import { semearUsuarios } from './acesso/usuarios.ts';
+import { armazem } from './arquivos/armazem.ts';
 import { abrirBanco, migrar } from './banco.ts';
 import { Entregador } from './canais/entregador.ts';
 import { config } from './config.ts';
@@ -23,6 +24,8 @@ if (!erpUrl) {
   const { criarSimulador } = await import('../simulador/servidor.ts');
   erpUrl = await criarSimulador().app.listen({ port: 0, host: '127.0.0.1' });
   log.info('simulador_erp', { url: erpUrl });
+  const { semearBase } = await import('../simulador/boletos.ts');
+  void semearBase(armazem()).then((r) => log.info('boletos_ficticios', r), (e) => log.erro('boletos_ficticios', { erro: e }));
 }
 const servicos = { banco, consulta: new ConsultaErp(new ClienteErp(erpUrl)), etapas: fabricaDeEtapas(banco), deposito: new Deposito(banco) };
 const processador = new Processador(servicos);

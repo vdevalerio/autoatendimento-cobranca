@@ -48,6 +48,10 @@ As chaves de IA e as credenciais dos canais ficam no banco com AES-256-GCM. A ch
 
 Trocar o `APP_SECRET` tem efeito imediato: as sessões caem, e as chaves de IA e as credenciais dos canais precisam ser cadastradas de novo.
 
+## Boletos em PDF
+
+O PDF só abre para quem se identificou como dono do boleto e para a equipe com permissão de ver conversas. Para os outros, a resposta é a mesma de um boleto que não existe. O simulador mostra os boletos da base fictícia sem essa conferência, e só enquanto não há ERP de verdade configurado.
+
 ## Registro de ações
 
 Cada linha diz quem fez, o que fez, quando, em quê e com qual resultado.
