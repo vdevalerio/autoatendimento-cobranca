@@ -12,7 +12,7 @@ const conjunto = (s: string) => new Set(s.trim().split(/\s+/));
 
 const CORTESIA = 'oi oie ola opa bom boa dia tarde noite tudo bem td por favor pfv pf pfvr obrigado obrigada obg';
 const LIGACAO = 'a o as os e um uma uns de do da dos das em no na com para pra pro que se ai aqui ja ainda eu me mim meu minha meus minhas voce vc vcs voces';
-const PEDIDO = 'quero queria qro gostaria preciso precisava posso pode podem poderia consigo consegue conseguem tem tenho como saber ver fazer to ta estou esta';
+const PEDIDO = 'quero queria qro gostaria preciso precisava posso pode podem poderia consigo consegue conseguem ser tem tenho como saber ver fazer to ta estou esta';
 const ENVIO = conjunto('manda mandar mande mandem envia enviar envie enviem emitir emite gerar gera gere baixar imprimir pegar receber reenviar reenvia solicitar pedir');
 const BOLETO = conjunto('boleto boletos bolets bolet fatura faturas');
 const DEBITO = conjunto('quanto devo devendo divida dividas debito debitos valor total');
@@ -52,9 +52,14 @@ const CHAMA_PESSOA = conjunto(`${CORTESIA} ${LIGACAO} ${PEDIDO} prefiro deixa fa
 export function responderPorRegras(pendentes: string[], doAssociado: string[], s: Situacao): RespostaIa | null {
   const garantida = passagemGarantida(pendentes);
   const novas = ler(pendentes)?.palavras ?? [];
-  if (garantida && (garantida !== 'pediu_atendente' || novas.every((p) => CHAMA_PESSOA.has(p)))) {
-    const resumo = { sinistro: 'Relatou batida, roubo ou acidente com o veículo.', comprovante: 'Enviou uma foto ou um PDF, provavelmente um comprovante de pagamento.', midia: 'Enviou um vídeo.' }[garantida as string] ?? 'Pediu para falar com uma pessoa.';
-    return resposta('', { nome: 'transferir_para_atendente', args: { motivo: garantida, resumo: `${resumo} Ler a última mensagem.` } });
+  // Desconto junto com "quanto devo" tem duas partes: o modelo atende uma, e a garantia cuida da outra.
+  const temOutroPedido = SINAIS.some(([, re]) => re.test(normalizar(pendentes.join(' '))));
+  const direto = garantida === 'pediu_atendente' ? novas.every((p) => CHAMA_PESSOA.has(p))
+    : ['sinistro', 'comprovante', 'midia'].includes(garantida!) || !temOutroPedido;
+  if (garantida && direto) {
+    const resumo = { sinistro: 'Relatou batida, roubo ou acidente com o veículo.', comprovante: 'Enviou uma foto ou um PDF, provavelmente um comprovante de pagamento.', midia: 'Enviou um vídeo.',
+      desconto: 'Pediu desconto ou isenção. O assistente não prometeu nada.', cancelamento: 'Quer cancelar.', contestacao: 'Contesta uma cobrança.', reclamacao: 'Reclamou e citou advogado, processo ou Procon.' }[garantida as string] ?? 'Pediu para falar com uma pessoa.';
+    return resposta(garantida === 'desconto' ? 'Não posso conceder nem confirmar desconto por aqui.' : '', { nome: 'transferir_para_atendente', args: { motivo: garantida, resumo: `${resumo} Ler a última mensagem.` } });
   }
   if (garantida) return null;
 
@@ -115,6 +120,8 @@ export function porQueSubir(chamadas: RespostaIa['chamadas'], mensagens: string[
   const digitos = new Set(t.replaceAll('.', '').match(/\d+/g) ?? []);
   for (const c of chamadas) {
     const a = (c.args ?? {}) as Record<string, unknown>;
+    // O modelo pequeno copia a entrada que acabou de aparecer na tela. Sem ela, vale a mínima, que a pessoa ainda confirma.
+    if (sinais.includes(c.nome) && typeof a.entrada_reais === 'number' && !digitos.has(String(Math.trunc(a.entrada_reais)))) delete a.entrada_reais;
     for (const n of [a.vezes, a.entrada_reais]) if (typeof n === 'number' && !digitos.has(String(Math.trunc(n)))) return 'número que a pessoa não disse';
   }
   return null;

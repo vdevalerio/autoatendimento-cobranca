@@ -28,5 +28,7 @@ export function respostaReserva(mensagens: string[], s: Situacao): RespostaIa {
   if (s.identidade !== 'confirmada') return chamar('solicitar_identificacao');
   const vezes = /(\d+) ?(x\b|vezes)/.exec(t)?.[1];
   if (pedido === 'enviar_segunda_via' && /\btod[oa]s\b/.test(t)) return chamar(pedido, { boletos: s.boletos?.map((b) => b.ref) ?? [] });
-  return chamar(pedido, pedido === 'simular_parcelamento' && vezes ? { vezes: Number(vezes) } : {});
+  const entrada = /(\d+) ?reais de entrada|entrada de (?:r\$ ?)?(\d+)/.exec(t.replace(/\.(?=\d{3})/g, ''));
+  const valorEntrada = entrada?.[1] ?? entrada?.[2];
+  return chamar(pedido, pedido === 'simular_parcelamento' ? { ...(vezes && { vezes: Number(vezes) }), ...(valorEntrada && { entrada_reais: Number(valorEntrada) }) } : {});
 }

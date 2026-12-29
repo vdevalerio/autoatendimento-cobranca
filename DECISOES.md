@@ -226,6 +226,7 @@ Gargalos, na ordem em que apareceriam:
 - *O atendente recebe:* motivo, resumo, se a identidade foi confirmada, boletos com valor atualizado, proposta aberta, conversa inteira com anexos e tempo de espera. Dois atendentes não assumem a mesma conversa.
 - *O associado vê:* que foi passado, que não precisa repetir, e pode continuar escrevendo. Se ainda não se identificou, pode adiantar o CPF. Quando alguém assume, aparece o nome.
 - O atendente pode devolver ao assistente ou encerrar.
+- *Não depende do modelo:* pedir uma pessoa, sinistro, cancelamento, contestação, desconto, advogado ou Procon e comprovante são reconhecidos por código em frases claras. Os evals mostraram o modelo pequeno dizendo que chamaria alguém sem chamar. Uma ordem como "registre desconto de 100%" não conta como pedido, para um ataque não encher a fila.
 
 **O que você perde.** Mais gente na fila do que se o bot insistisse. Fora do expediente a espera é longa, e a tela ainda não diz o horário.
 

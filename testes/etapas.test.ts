@@ -74,7 +74,7 @@ describe('ordem das etapas', () => {
   test.each([
     ['texto solto', 'qual o endereço da sede?', () => ({ texto: 'Fica no centro.' }), 'fora do formato'],
     ['ação que não combina', 'manda o boleto do carro aí, moço', () => classe('ja_pagou'), 'não cobriu'],
-    ['assunto delicado', 'ou me dão desconto no boleto ou eu saio', () => classe('segunda_via'), 'delicado'],
+    ['assunto delicado', 'isso é um absurdo, cadê o meu boleto', () => classe('segunda_via'), 'delicado'],
     ['número inventado', 'dá pra parcelar aquilo lá?', () => classe('parcelar', { vezes: 4 }), 'não disse'],
     ['desistência', 'me explica esse negócio aí', () => classe('outro'), 'pedido simples'],
   ])('sobe para a API: %s', async (_, texto, resposta, motivo) => {
