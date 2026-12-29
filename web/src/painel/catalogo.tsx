@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { api } from '../api.ts';
-import { avisar } from '../avisos.tsx';
+import { avisar, avisarErro } from '../avisos.tsx';
 import { Modal } from '../pecas.tsx';
 import { type Coluna, Tabela } from '../tabela.tsx';
 import type { PropsTela } from './casca.tsx';
@@ -20,33 +20,32 @@ const tokens = (n: number) => (n >= 1e6 ? `${milhar.format(n / 1e6)} mi` : `${mi
 export function usarCatalogo(alvo: Alvo, conhecido: boolean, aoErro: PropsTela['aoErro']) {
   const [c, setC] = useState(VAZIO);
   const [buscando, setBuscando] = useState(false);
-  const [falha, setFalha] = useState('');
   const vez = useRef(0), atual = useRef(alvo);
   atual.current = alvo;
   const buscar = useCallback(async (pedido: boolean) => {
     const minha = ++vez.current;
-    setBuscando(true); setFalha('');
+    setBuscando(true);
     try {
       const { aviso, ...r } = await api<Catalogo & { aviso: string | null }>('/api/admin/ia/catalogo/buscar', { corpo: atual.current, limiteMs: 45_000 });
       if (minha !== vez.current) return;
-      setC(r); if (aviso) setFalha(aviso); else if (pedido) avisar(`${r.modelos.length} modelos atualizados.`);
-    } catch (e) { if (minha === vez.current) setFalha(aoErro(e)); }
+      setC(r); if (aviso) avisarErro(aviso); else if (pedido) avisar(`${r.modelos.length} modelos atualizados.`);
+    } catch (e) { if (minha === vez.current) avisarErro(aoErro(e)); }
     if (minha === vez.current) setBuscando(false);
   }, [aoErro]);
   useEffect(() => {
     const minha = ++vez.current;
-    setC(VAZIO); setFalha(''); setBuscando(false);
+    setC(VAZIO); setBuscando(false);
     if (!conhecido && !alvo.urlBase.trim()) return; // sem endereço, o servidor responderia com a lista do provedor oficial
     const t = setTimeout(async () => { // espera a pessoa terminar de digitar o endereço
       try {
         const r = await api<Catalogo>('/api/admin/ia/catalogo', { corpo: { provedor: alvo.provedor, urlBase: alvo.urlBase } });
         if (minha !== vez.current) return;
         setC(r); if (!r.buscadoEm && conhecido) void buscar(false);
-      } catch (e) { if (minha === vez.current) setFalha(aoErro(e)); }
+      } catch (e) { if (minha === vez.current) avisarErro(aoErro(e)); }
     }, conhecido ? 0 : 400);
     return () => clearTimeout(t);
   }, [alvo.provedor, alvo.urlBase, conhecido, buscar, aoErro]);
-  return { catalogo: c, buscando, falha, buscar: () => void buscar(true) };
+  return { catalogo: c, buscando, buscar: () => void buscar(true) };
 }
 
 export function EscolherModelo({ servico, catalogo, emUso, aoEscolher, aoFechar }: { servico: string; catalogo: Catalogo; emUso: string; aoEscolher: (m: ModeloApi) => void; aoFechar: () => void }) {

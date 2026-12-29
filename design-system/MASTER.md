@@ -36,10 +36,11 @@ A entrada é uma só, em `/`: um campo aceita CPF ou e-mail. CPF recebe código 
 |---|---|
 | `Tabela` (`tabela.tsx`) | Toda tabela. Ordem pelo valor bruto, busca sem acento, filtro por coluna com `filtro` e páginas. "O que couber" mede a tela. O estado fica no endereço; a segunda tabela da tela usa `apoio` |
 | `Paginador`, `ordenar` | Lista que não é tabela, como Chamados |
-| `avisar('Salvo.')` (`avisos.tsx`) | Ação que deu certo e não deixa outro sinal na tela |
+| `avisar`, `avisarErro`, `avisarResultado` (`avisos.tsx`) | Todo resultado de ação, certo ou errado. Flutua, some sozinho (4 s ou 8 s) e para com o mouse ou o foco em cima. Faixa fixa só para um estado que continua valendo |
+| `Falha` | A tela não carregou e não há nada para mostrar. Sempre com Tentar de novo. Se já há dados na tela, use `usarErroFlutuante` |
 | `Falha` | Erro ao carregar, com "Tentar de novo" |
 | `Numero` | Número de destaque, que conta até o valor |
-| `Modal` | Já tem entrada, saída e foco no primeiro campo |
+| `Modal` | Já tem entrada, saída e foco no primeiro campo. Só o meio rola: título e rodapé ficam à vista. Clicar fora fecha; com algo digitado, avisa antes. `segurar` impede fechar enquanto há algo que se perderia |
 
 - **Menu:** recolhe para 68 px pelo botão ou com Ctrl+B, e a escolha fica salva. Recolhido, o nome da área aparece no mouse e no teclado.
 - **Gráfico:** coluna responde ao mouse e ao foco com os valores, e tem "Ver em tabela".

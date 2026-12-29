@@ -92,6 +92,7 @@ export function Tabela<T>({ titulo, itens, colunas, chave, busca, dicaBusca = 'B
   // quantas linhas cabem sem rolar: mede uma linha e o espaço até o fim da área
   const temLinha = visiveis.length > 0;
   useLayoutEffect(() => {
+    if (corpo.current?.closest('dialog')) return setCabe(10); // na janela quem rola é o miolo
     const area = corpo.current?.closest('main');
     if (por || !area || !temLinha) return;
     const medir = () => {

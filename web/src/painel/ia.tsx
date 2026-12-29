@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { api } from '../api.ts';
-import { avisar } from '../avisos.tsx';
+import { avisar, avisarResultado } from '../avisos.tsx';
+import { Falha } from '../pecas.tsx';
 import { Link } from '../navegar.tsx';
 import type { PropsTela } from './casca.tsx';
 import { EscolherModelo, type ModeloApi, type Servico, usarCatalogo, usd } from './catalogo.tsx';
@@ -25,24 +26,25 @@ export function Ia({ aoErro }: PropsTela) {
   const [proprio, setProprio] = useState(false); // "Outro endereço", mesmo com o campo ainda vazio
   const [escolhendo, setEscolhendo] = useState(false);
   const [f, setF] = useState(VAZIO);
-  const [resultado, setResultado] = useState<{ ok: boolean; texto: string } | null>(null);
+  const [erro, setErro] = useState('');
   const [ocupado, setOcupado] = useState('');
   const [etapas, setEtapas] = useState<Etapas | null>(null);
   const [ativos, setAtivos] = useState<Ativos>({ texto: null, audio: null });
 
   const carregar = useCallback(async () => {
+    setErro('');
     try {
       const r = await api<{ atual: Atual | null; precos: Precos; servicos: Servico[]; etapas: Etapas; ativos: Ativos }>('/api/admin/ia');
       setAtual(r.atual); setPrecos(r.precos); setServicos(r.servicos); setEtapas(r.etapas); setAtivos(r.ativos); setPronto(true);
       if (r.atual) setF({ provedor: r.atual.provedor, urlBase: r.atual.urlBase ?? '', modelo: r.atual.modelo, chave: '', precoEntrada: escrito(r.atual.precoEntrada), precoSaida: escrito(r.atual.precoSaida) });
       setProprio(!!r.atual && !r.servicos.some((x) => x.provedor === r.atual!.provedor && semBarra(x.urlBase) === semBarra(r.atual!.urlBase)));
-    } catch (e) { setResultado({ ok: false, texto: aoErro(e) }); }
+    } catch (e) { setErro(aoErro(e)); }
   }, [aoErro]);
   useEffect(() => { document.title = 'Inteligência artificial'; void carregar(); }, [carregar]);
   const servico = proprio ? undefined : servicos.find((x) => x.provedor === f.provedor && semBarra(x.urlBase) === semBarra(f.urlBase));
-  const { catalogo, buscando, falha, buscar } = usarCatalogo({ provedor: f.provedor, urlBase: f.urlBase, chave: f.chave }, !!servico, aoErro);
-  const escolher = useCallback((m: ModeloApi) => { setF((a) => ({ ...a, modelo: m.modelo, precoEntrada: escrito(m.entrada), precoSaida: escrito(m.saida) })); setEscolhendo(false); setResultado(null); }, []);
-  if (!pronto || !etapas) return <main className="pagina"><p role="status">{resultado?.texto ?? 'Abrindo…'}</p></main>;
+  const { catalogo, buscando, buscar } = usarCatalogo({ provedor: f.provedor, urlBase: f.urlBase, chave: f.chave }, !!servico, aoErro);
+  const escolher = useCallback((m: ModeloApi) => { setF((a) => ({ ...a, modelo: m.modelo, precoEntrada: escrito(m.entrada), precoSaida: escrito(m.saida) })); setEscolhendo(false); }, []);
+  if (!pronto || !etapas) return <main className="pagina">{erro ? <Falha texto={erro} tentar={carregar} /> : <p role="status">Abrindo…</p>}</main>;
 
   const precoDe = (modelo: string) => { const m = catalogo.modelos.find((x) => x.modelo === modelo); return m ? (m.entrada === null || m.saida === null ? null : { entrada: m.entrada, saida: m.saida }) : (servico && !servico.urlBase && precos[modelo]) || null; };
   const mudar = (campo: keyof typeof VAZIO, valor: string) => setF((a) => {
@@ -52,7 +54,7 @@ export function Ia({ aoErro }: PropsTela) {
   });
   /** Volta ao que está salvo quando é o provedor em uso; senão começa sem preço de outro modelo. */
   const trocar = (x: Servico | null) => {
-    setProprio(!x); setResultado(null);
+    setProprio(!x);
     if (x && atual && atual.provedor === x.provedor && semBarra(atual.urlBase) === semBarra(x.urlBase)) return setF({ provedor: x.provedor, urlBase: atual.urlBase ?? '', modelo: atual.modelo, chave: '', precoEntrada: escrito(atual.precoEntrada), precoSaida: escrito(atual.precoSaida) });
     const modelo = (x && SUGERIDO[x.id]) ?? '', p = precos[modelo];
     setF({ provedor: x?.provedor ?? 'openai', urlBase: x?.urlBase ?? '', modelo, chave: '', precoEntrada: escrito(p?.entrada ?? null), precoSaida: escrito(p?.saida ?? null) });
@@ -61,15 +63,15 @@ export function Ia({ aoErro }: PropsTela) {
   const publicado = precoDe(f.modelo), difere = publicado && (publicado.entrada !== numero(f.precoEntrada) || publicado.saida !== numero(f.precoSaida));
   const corpo = () => ({ ...f, precoEntrada: numero(f.precoEntrada), precoSaida: numero(f.precoSaida) });
   const testar = async () => {
-    setOcupado('testar'); setResultado(null);
-    try { const r = await api<{ ok: boolean; mensagem: string; ms: number }>('/api/admin/ia/testar', { corpo: corpo(), limiteMs: 45_000 }); setResultado({ ok: r.ok, texto: `${r.mensagem} (${(r.ms / 1000).toFixed(1)} s)` }); }
-    catch (e) { setResultado({ ok: false, texto: aoErro(e) }); }
+    setOcupado('testar');
+    try { const r = await api<{ ok: boolean; mensagem: string; ms: number }>('/api/admin/ia/testar', { corpo: corpo(), limiteMs: 45_000 }); avisarResultado({ ok: r.ok, texto: `${r.mensagem} (${(r.ms / 1000).toFixed(1)} s)` }); }
+    catch (e) { avisarResultado({ ok: false, texto: aoErro(e) }); }
     setOcupado('');
   };
   const salvar = async () => {
-    setOcupado('salvar'); setResultado(null);
-    try { const r = await api<{ atual: Atual }>('/api/admin/ia', { metodo: 'PUT', corpo: corpo() }); setAtual(r.atual); mudar('chave', ''); setResultado({ ok: true, texto: 'Salvo. As próximas mensagens já usam esta configuração.' }); }
-    catch (e) { setResultado({ ok: false, texto: aoErro(e) }); }
+    setOcupado('salvar');
+    try { const r = await api<{ atual: Atual }>('/api/admin/ia', { metodo: 'PUT', corpo: corpo() }); setAtual(r.atual); mudar('chave', ''); avisarResultado({ ok: true, texto: 'Salvo. As próximas mensagens já usam esta configuração.' }); }
+    catch (e) { avisarResultado({ ok: false, texto: aoErro(e) }); }
     setOcupado('');
   };
   return (
@@ -89,7 +91,6 @@ export function Ia({ aoErro }: PropsTela) {
           <datalist id="modelos">{catalogo.modelos.map((m) => <option key={m.modelo} value={m.modelo}>{m.nome}</option>)}</datalist>
           <div className="origem"><p className="menor" role="status">{buscando ? 'Buscando modelos e preços…' : catalogo.buscadoEm ? `${catalogo.modelos.length} modelos. Origem: ${catalogo.origem}, em ${new Date(catalogo.buscadoEm).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })}.` : 'Nenhuma lista guardada. Dá para digitar o modelo.'}</p>
             <button type="button" className="discreto" disabled={buscando || (!servico && !f.urlBase.trim())} onClick={buscar}>{catalogo.buscadoEm ? 'Buscar de novo' : 'Buscar modelos'}</button></div>
-          {falha && <p className="faixa alerta" role="alert">{falha}</p>}
         </div>
         <label className="campo">Chave da API <span className="menor">{!outroEndereco ? `Salva, termina em ${atual!.chaveFinal}. Preencha só para trocar.` : atual ? 'Informe a chave deste provedor. Ela substitui a que está salva.' : 'Fica cifrada no banco e não volta para esta tela.'}</span><input type="password" autoComplete="off" value={f.chave} required={outroEndereco} onChange={(e) => mudar('chave', e.target.value)} /></label>
         <div className="dupla">
@@ -97,7 +98,6 @@ export function Ia({ aoErro }: PropsTela) {
           <label className="campo">Preço de saída <span className="menor">US$ por 1 milhão de tokens</span><input inputMode="decimal" required value={f.precoSaida} onChange={(e) => mudar('precoSaida', e.target.value)} /></label>
         </div>
         {difere && <div className="faixa com-saida"><p>Preço publicado para este modelo: {usd(publicado.entrada)} de entrada e {usd(publicado.saida)} de saída.</p><button type="button" className="botao pequeno fantasma" onClick={() => setF({ ...f, precoEntrada: escrito(publicado.entrada), precoSaida: escrito(publicado.saida) })}>Usar este preço</button></div>}
-        {resultado && <p className={`faixa ${resultado.ok ? 'certo' : 'alerta'}`} role={resultado.ok ? 'status' : 'alert'}>{resultado.texto}</p>}
         <div className="linha-acoes"><button className="botao" disabled={!!ocupado}>{ocupado === 'salvar' ? 'Salvando…' : 'Salvar'}</button><button type="button" className="botao fantasma" disabled={!!ocupado} onClick={testar}>{ocupado === 'testar' ? 'Testando…' : 'Testar conexão'}</button></div>
       </form>
       {escolhendo && <EscolherModelo servico={servico?.nome ?? 'outro endereço'} catalogo={catalogo} emUso={f.modelo} aoEscolher={escolher} aoFechar={() => setEscolhendo(false)} />}
@@ -122,20 +122,19 @@ function OndeRoda({ nome, url, modelo, aoMudar }: { nome: string | null; url: st
 function EtapasDoAtendimento({ salvas, ativos, aoSalvar, api: modeloApi, openai, aoErro }: { salvas: Etapas; ativos: Ativos; aoSalvar: (e: Etapas) => void; api: string | null; openai: boolean; aoErro: PropsTela['aoErro'] }) {
   const [e, setE] = useState(salvas);
   const [ocupado, setOcupado] = useState('');
-  const [aviso, setAviso] = useState<{ ok: boolean; texto: string } | null>(null);
-  const mudar = (n: Partial<Etapas>) => { setE({ ...e, ...n }); setAviso(null); };
+  const mudar = (n: Partial<Etapas>) => { setE({ ...e, ...n }); };
   const [preco, setPreco] = useState(String(salvas.audioApiPreco).replace('.', ','));
   const testarAudio = async (qual: 'local' | 'api') => {
-    setOcupado(`audio-${qual}`); setAviso(null);
-    try { const r = await api<{ ok: boolean; mensagem: string }>('/api/admin/audio/testar', { corpo: { ...e, qual }, limiteMs: 60_000 }); setAviso({ ok: r.ok, texto: r.mensagem }); } catch (x) { setAviso({ ok: false, texto: aoErro(x) }); }
+    setOcupado(`audio-${qual}`);
+    try { const r = await api<{ ok: boolean; mensagem: string }>('/api/admin/audio/testar', { corpo: { ...e, qual }, limiteMs: 60_000 }); avisarResultado({ ok: r.ok, texto: r.mensagem }); } catch (x) { avisarResultado({ ok: false, texto: aoErro(x) }); }
     setOcupado('');
   };
   const agir = async (qual: 'salvar' | 'testar') => {
-    setOcupado(qual); setAviso(null);
+    setOcupado(qual);
     try {
-      if (qual === 'testar') { const r = await api<{ ok: boolean; mensagem: string }>('/api/admin/etapas/testar', { corpo: e, limiteMs: 130_000 }); setAviso({ ok: r.ok, texto: r.mensagem }); }
+      if (qual === 'testar') { const r = await api<{ ok: boolean; mensagem: string }>('/api/admin/etapas/testar', { corpo: e, limiteMs: 130_000 }); avisarResultado({ ok: r.ok, texto: r.mensagem }); }
       else { const r = await api<{ etapas: Etapas }>('/api/admin/etapas', { metodo: 'PUT', corpo: e }); aoSalvar(r.etapas); setE(r.etapas); avisar('Salvo. As próximas mensagens já passam por estas etapas.'); }
-    } catch (x) { setAviso({ ok: false, texto: aoErro(x) }); }
+    } catch (x) { avisarResultado({ ok: false, texto: aoErro(x) }); }
     setOcupado('');
   };
   return (
@@ -167,7 +166,6 @@ function EtapasDoAtendimento({ salvas, ativos, aoSalvar, api: modeloApi, openai,
           </div><button type="button" className="botao fantasma" disabled={!!ocupado} onClick={() => void testarAudio('api')}>{ocupado === 'audio-api' ? 'Testando…' : 'Testar transcrição por API'}</button></>}
         </li>
       </ol>
-      {aviso && <p className={`faixa ${aviso.ok ? 'certo' : 'alerta'}`} role={aviso.ok ? 'status' : 'alert'}>{aviso.texto}</p>}
       <div className="linha-acoes"><button className="botao" disabled={!!ocupado}>{ocupado === 'salvar' ? 'Salvando…' : 'Salvar etapas'}</button></div>
     </form>
   );

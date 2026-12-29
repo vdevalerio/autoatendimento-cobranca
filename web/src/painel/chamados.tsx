@@ -5,7 +5,7 @@ import { api, data, hora, legivel, mes, reais } from '../api.ts';
 import { ACEITA, type Anexo, type Arquivo, Conteudo, lerArquivo, LIMITE_ENVIO_MS } from '../midia.tsx';
 import { CartaoVisual, type EstadoProposta } from '../cartoes.tsx';
 import { Rosto } from '../mascote.tsx';
-import { avisar } from '../avisos.tsx';
+import { avisar, usarErroFlutuante } from '../avisos.tsx';
 import { Avatar, Icone, Modal, usarFimAVista } from '../pecas.tsx';
 import { ordenar, Paginador, semAcento } from '../tabela.tsx';
 import type { PropsTela } from './casca.tsx';
@@ -168,6 +168,7 @@ export function Chamados({ eu, pode, aoErro }: PropsTela) {
     setErro('');
     try { await api(`/api/painel/conversas/${aberta}/${acao}`, { corpo, limiteMs: 'anexo' in corpo && corpo.anexo ? LIMITE_ENVIO_MS : undefined }); await atualizar(); return true; } catch (e) { setErro(aoErro(e)); return false; }
   };
+  usarErroFlutuante(aberta && erro);
   const abrir = (id: string | null) => { setD(null); setTexto(''); setAnexo(null); setErro(''); setFicha(false); setAberta(id); };
   const atende = pode('conversas.atender');
   const meu = atende && d?.status === 'humano' && d.atendenteId === eu.id;
@@ -216,7 +217,6 @@ export function Chamados({ eu, pode, aoErro }: PropsTela) {
               {meu && <>{!interno && <button type="button" className="botao pequeno fantasma" aria-label="Devolver ao assistente" title="Devolver ao assistente" onClick={async () => { if (await agir('devolver')) { abrir(null); avisar('Conversa devolvida ao assistente.'); } }}>Devolver</button>}<button type="button" className="botao pequeno fantasma" onClick={async () => { if (await agir('encerrar')) { abrir(null); avisar('Chamado encerrado. Ele fica em Concluídos.'); } }}>Encerrar</button></>}
             </div>}
           </header>
-          {erro && <p className="faixa alerta" role="alert">{erro}</p>}
           {!d ? <div className="esqueleto" role="status"><i /><i /><i /></div> : <div className={`corpo ${ficha ? 'na-ficha' : ''}`}>
             <div className="fio">
               <div className="mensagens" tabIndex={0} role="log" aria-live="polite">

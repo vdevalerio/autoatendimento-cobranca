@@ -7,9 +7,14 @@ export const PERMISSOES = {
   'ia.configurar': { grupo: 'Gestão', nome: 'Configurar a IA', descricao: 'Troca provedor, modelo e chave, e baixa, troca e apaga os modelos locais.' },
   'usuarios.gerenciar': { grupo: 'Acesso', nome: 'Gerenciar equipe', descricao: 'Cria e desativa usuários e redefine senhas.' },
   'perfis.gerenciar': { grupo: 'Acesso', nome: 'Gerenciar perfis', descricao: 'Cria perfis e escolhe o que cada um pode fazer.' },
+  'notificacoes.ver': { grupo: 'Sistema', nome: 'Ver notificações', descricao: 'Falhas e avisos do sistema: IA, ERP, canais e entregas.' },
+  'registros.ver': { grupo: 'Sistema', nome: 'Ver registro de ações', descricao: 'Quem fez o quê e quando, sem o conteúdo das conversas.' },
+  'documentacao.interna': { grupo: 'Sistema', nome: 'Ler a documentação interna', descricao: 'Operação, segurança e arquitetura.' },
 } as const;
 export type Permissao = keyof typeof PERMISSOES;
 export const TODAS = Object.keys(PERMISSOES) as Permissao[];
+/** Só o perfil Administrador tem, e nenhum outro perfil pode receber. */
+export const EXCLUSIVAS: readonly Permissao[] = ['documentacao.interna'];
 
 export const TELAS = {
   chamados: { nome: 'Chamados', exige: 'conversas.ver' },
@@ -19,6 +24,9 @@ export const TELAS = {
   modelos: { nome: 'Modelos', exige: 'ia.configurar' },
   equipe: { nome: 'Equipe', exige: 'usuarios.gerenciar' },
   perfis: { nome: 'Perfis de acesso', exige: 'perfis.gerenciar' },
+  notificacoes: { nome: 'Notificações', exige: 'notificacoes.ver' },
+  registros: { nome: 'Registro de ações', exige: 'registros.ver' },
+  documentacao: { nome: 'Documentação interna', exige: 'documentacao.interna' },
 } as const satisfies Record<string, { nome: string; exige: Permissao }>;
 export type Tela = keyof typeof TELAS;
 export const CORES = ['azul', 'violeta', 'verde', 'ambar', 'rosa', 'cinza'] as const;
@@ -27,7 +35,7 @@ export const CORES = ['azul', 'violeta', 'verde', 'ambar', 'rosa', 'cinza'] as c
 export function normalizar(lista: readonly string[]): Permissao[] {
   const s = new Set(lista);
   if (s.has('conversas.atender')) s.add('conversas.ver');
-  return TODAS.filter((p) => s.has(p));
+  return TODAS.filter((p) => s.has(p) && !EXCLUSIVAS.includes(p));
 }
 export const permissoesDe = (p: { protegido: boolean; permissoes: string[] }) => (p.protegido ? [...TODAS] : normalizar(p.permissoes));
 /** A tela escolhida no perfil ou, se ele perdeu o acesso a ela, a primeira permitida. */

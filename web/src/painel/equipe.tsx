@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { api } from '../api.ts';
-import { avisar } from '../avisos.tsx';
+import { avisar, usarErroFlutuante } from '../avisos.tsx';
 import { Avatar, Falha, Icone, Modal, Selo } from '../pecas.tsx';
 import { type Coluna, Tabela } from '../tabela.tsx';
 import type { PropsTela } from './casca.tsx';
@@ -25,6 +25,7 @@ export function Equipe({ eu, pode, aoErro }: PropsTela) {
   const carregar = useCallback(async () => {
     try { const [u, p] = await Promise.all([api<Usuario[]>('/api/usuarios'), api<{ perfis: Perfil[] }>('/api/perfis')]); setLista(u); setPerfis(p.perfis); setErro(''); } catch (e) { setErro(aoErro(e)); }
   }, [aoErro]);
+  usarErroFlutuante(lista && erro);
   useEffect(() => { document.title = 'Equipe'; void carregar(); }, [carregar]);
 
   // o servidor recusa de qualquer jeito; aqui só evita oferecer o que não vai funcionar
@@ -44,7 +45,7 @@ export function Equipe({ eu, pode, aoErro }: PropsTela) {
   return (
     <main className="pagina larga">
       <header className="cabecalho"><div><h1>Equipe</h1><p>Cada pessoa entra com o próprio e-mail. O perfil define o que ela vê e faz.</p></div><button type="button" className="botao" onClick={() => abrir('novo')}><Icone nome="mais" />Adicionar pessoa</button></header>
-      {erro && <Falha texto={erro} tentar={carregar} />}
+      {erro && !lista && <Falha texto={erro} tentar={carregar} />}
       {!lista ? !erro && <div className="esqueleto" role="status"><span className="oculto">Carregando</span><i /><i /><i /></div> : (
         <section className="bloco sem-margem"><Tabela titulo="Pessoas da equipe" itens={lista} colunas={colunas} chave={(x) => x.id} ordem="pessoa" busca={(x) => `${x.nome} ${x.email} ${x.perfil.nome}`} dicaBusca="Nome, e-mail ou perfil" classeLinha={(x) => (x.ativo ? '' : 'inativa')} /></section>
       )}
@@ -78,7 +79,7 @@ export function Equipe({ eu, pode, aoErro }: PropsTela) {
           <div className="linha-acoes"><button type="button" className="botao" onClick={async () => { try { const r = await api<{ senha: string }>(`/api/usuarios/${redefinir.id}/senha`, { corpo: {} }); mostrarSenha({ ...redefinir, senha: r.senha }); setRedefinir(null); await carregar(); } catch (x) { setErroForm(aoErro(x)); } }}>Gerar nova senha</button><button type="button" className="botao fantasma" onClick={() => setRedefinir(null)}>Cancelar</button></div></div>
       </Modal>}
 
-      {senha && <Modal titulo="Senha temporária" aoFechar={() => setSenha(null)}>
+      {senha && <Modal titulo="Senha temporária" aoFechar={() => setSenha(null)} segurar={!copiou && 'Copie ou anote a senha antes de fechar: ela não aparece de novo.'}>
         <div className="formulario"><p>Entregue a {senha.nome}. Ela aparece só agora e precisa ser trocada na primeira entrada.</p>
           <p className="linha">{senha.email}<br /><strong>{senha.senha}</strong></p>
           <div className="linha-acoes"><button type="button" className="botao" onClick={() => navigator.clipboard.writeText(senha.senha).then(() => setCopiou(true), () => {})}><Icone nome={copiou ? 'certo' : 'copiar'} />{copiou ? 'Senha copiada' : 'Copiar senha'}</button><button type="button" className="botao fantasma" onClick={() => setSenha(null)}>Já anotei</button></div></div>

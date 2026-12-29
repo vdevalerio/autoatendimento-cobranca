@@ -9,11 +9,13 @@ import { ConsultaErp } from './erp/consulta.ts';
 import { criarApp } from './http/app.ts';
 import { fabricaDeEtapas } from './ia/config.ts';
 import { log } from './log.ts';
+import { ligarNotificacoes } from './notificacoes.ts';
 import { Deposito } from './modelos/deposito.ts';
 
 const banco = abrirBanco(config.bancoUrl);
 banco.on('error', (e) => log.erro('banco', { erro: e }));
 await migrar(banco);
+const pararNotificacoes = ligarNotificacoes(banco);
 await semearUsuarios(banco, config.senhaAdmin, config.senhaAtendente);
 
 let erpUrl = config.erpUrl;
@@ -47,6 +49,7 @@ for (const sinal of ['SIGINT', 'SIGTERM'] as const) {
     await midias.parar();
     await processador.parar(); // termina os turnos em andamento
     await entregador.parar();
+    await pararNotificacoes();
     await banco.end();
     process.exit(0);
   });

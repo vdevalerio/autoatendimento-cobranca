@@ -18,6 +18,7 @@ import type { ModeloIa, PedidoIa, RespostaIa } from '../server/ia/tipos.ts';
 import type { Buscar } from '../server/modelos/buscar.ts';
 import { Deposito } from '../server/modelos/deposito.ts';
 import { silenciarLog } from '../server/log.ts';
+import { ligarNotificacoes } from '../server/notificacoes.ts';
 import { criarSimulador, type Comportamento } from '../simulador/servidor.ts';
 
 export const USO = { entrada: 1000, saida: 50, cacheLido: 0, cacheEscrito: 0 };
@@ -30,6 +31,7 @@ export async function subir(erp: Partial<Comportamento> = {}) {
   const esquema = `teste_${randomUUID().slice(0, 8)}`;
   const banco = abrirBanco(config.bancoUrl, esquema);
   await migrar(banco, esquema);
+  const pararNotificacoes = ligarNotificacoes(banco);
   await semearUsuarios(banco, config.senhaAdmin, config.senhaAtendente);
   const sim = criarSimulador({ latenciaMs: 5, latenciaValorMs: 5, falhaPct: 0, picoPct: 0, ...erp });
   const url = await sim.app.listen({ port: 0, host: '127.0.0.1' });
@@ -50,6 +52,7 @@ export async function subir(erp: Partial<Comportamento> = {}) {
     async derrubar() {
       await midias.parar(); await processador.parar(); await entregador.parar(); await app.close(); await sim.app.close();
       await servicos.deposito.parar(); rmSync(config.pastaModelos, { recursive: true, force: true });
+      await pararNotificacoes();
       await banco.query(`DROP SCHEMA ${esquema} CASCADE`); await banco.end();
     } };
 }

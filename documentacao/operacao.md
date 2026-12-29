@@ -1,0 +1,61 @@
+# Operação
+
+Como manter o sistema de pé e o que olhar quando algo falha.
+
+## Subir e parar
+
+| Comando | O que faz |
+|---|---|
+| `make iniciar` | Sobe o banco e o sistema. Na primeira vez, prepara tudo. |
+| `make parar` | Para o banco e os motores, sem apagar nada. |
+| `make motores` | Liga os motores dos modelos locais. |
+| `make senhas` | Mostra as senhas iniciais da equipe. Quem já trocou a senha usa a nova. |
+| `make checar` | Confere os tipos e roda os testes. |
+
+As mudanças do banco são aplicadas sozinhas quando o servidor sobe. Ao receber o pedido de parar, ele termina as respostas em andamento antes de sair.
+
+## Configuração
+
+O arquivo `.env` guarda a configuração. O `npm run setup` cria o arquivo com senhas e segredo aleatórios.
+
+| Variável | Para que serve |
+|---|---|
+| `DATABASE_URL` | Endereço do Postgres. |
+| `APP_SECRET` | Origem das chaves que protegem credenciais e sessões. Veja *Segurança e dados*. |
+| `ADMIN_SENHA`, `ATENDENTE_SENHA` | Senhas dos dois acessos criados na primeira vez. Depois, quem manda é a tela Equipe. |
+| `PORTA`, `HOST` | Onde o servidor atende. O padrão é a porta 4200, só nesta máquina. |
+| `MODO_DEMO` | Liga o simulador de mensagens, que mostra os códigos de verificação. |
+| `CAMBIO_BRL` | Câmbio usado para mostrar o custo da IA em reais. |
+| `ERP_URL` | Endereço do ERP. Vazio, sobe o simulador junto. |
+| `PASTA_MODELOS` | Pasta dos modelos locais. |
+| `MOTOR_TEXTO_URL`, `MOTOR_AUDIO_URL` | Endereço dos motores, quando não são os do Docker Compose. |
+| `PROXIES_CONFIAVEIS` | Quantos proxies ficam na frente do servidor. Sem isso, o limite por endereço conta o proxy, e não a pessoa. |
+
+## Antes de abrir ao público
+
+1. Coloque `MODO_DEMO=false`. Com ele ligado, qualquer pessoa vê os códigos e passa pela verificação de identidade.
+2. Use HTTPS na frente do servidor e informe `PROXIES_CONFIAVEIS`.
+3. Troque as senhas iniciais no painel.
+4. Guarde uma cópia do `APP_SECRET` fora do servidor e longe da cópia do banco.
+5. Configure e teste um canal que entregue o código de verificação.
+
+## Quando algo falha
+
+Comece por **Notificações**. Cada aviso diz o que houve e aponta a tela certa. O log do servidor sai no terminal, uma linha JSON por evento, com o detalhe técnico.
+
+| Sinal | O que conferir |
+|---|---|
+| O modelo por API falhou | Chave, saldo e nome do modelo em Inteligência artificial. Enquanto isso, o atendimento usa a resposta reserva ou passa para a equipe. |
+| O modelo local não responde | Se o motor está ligado e se há memória livre. |
+| O ERP demorou ou recusou | Uma vez ou outra é esperado, e o sistema tenta de novo. Muitas seguidas indicam ERP fora do ar. |
+| Um acordo ficou em dúvida | Confira no ERP se o acordo existe e marque o resultado na conversa. O sistema não reenvia sozinho, para não registrar duas vezes. |
+| Uma mensagem não foi entregue | O motivo está na tela Canais. São até 5 tentativas. |
+| Um código não foi enviado | O canal de envio. Sem código, o associado não se identifica por esse caminho. |
+
+`GET /api/saude` responde `{"ok":true}` quando o servidor e o banco estão no ar.
+
+## Cópia de segurança
+
+Copie o banco e o `APP_SECRET`, em lugares separados. A cópia do banco sem o segredo não abre as credenciais. Os modelos locais podem ser baixados de novo.
+
+O registro de ações e as notificações não são apagados sozinhos. Defina por quanto tempo guardar antes de o volume crescer.

@@ -7,6 +7,7 @@ import { Escudo } from './entrada.tsx';
 import { Rosto } from './mascote.tsx';
 import { ACEITA, type Anexo, type Arquivo, Conteudo, Gravando, lerArquivo, LIMITE_ENVIO_MS, usarGravador } from './midia.tsx';
 import { Link } from './navegar.tsx';
+import { avisarErro } from './avisos.tsx';
 import { Icone, type NomeIcone, usarFimAVista } from './pecas.tsx';
 import { BotaoTema } from './tema.tsx';
 
@@ -24,7 +25,6 @@ export function Chat() {
   const [carregando, setCarregando] = useState(true);
   const [semRede, setSemRede] = useState(false);
   const [texto, setTexto] = useState('');
-  const [aviso, setAviso] = useState('');
   const [demo, setDemo] = useState(false);
   const cursor = useRef(0);
   const falhas = useRef(0);
@@ -112,15 +112,14 @@ export function Chat() {
     campo.current?.focus();
   };
   const anexar = async (f?: File) => {
-    setAviso('');
     if (!f) return;
-    try { mandar({ texto: '', rotulo: f.name, anexo: await lerArquivo(f, f.name) }); } catch (e) { setAviso((e as Error).message); }
+    try { mandar({ texto: '', rotulo: f.name, anexo: await lerArquivo(f, f.name) }); } catch (e) { avisarErro((e as Error).message); }
   };
   const gravador = usarGravador(async (som) => {
-    try { mandar({ texto: '', rotulo: 'Áudio', anexo: await lerArquivo(som, 'gravacao') }); } catch (e) { setAviso((e as Error).message); }
-  }, setAviso);
+    try { mandar({ texto: '', rotulo: 'Áudio', anexo: await lerArquivo(som, 'gravacao') }); } catch (e) { avisarErro((e as Error).message); }
+  }, avisarErro);
   const nova = async () => {
-    await api('/api/conversas', { metodo: 'POST' }).catch(() => setAviso('Sem conexão. Tente de novo.'));
+    await api('/api/conversas', { metodo: 'POST' }).catch(() => avisarErro('Sem conexão. Tente de novo.'));
     cursor.current = 0; setMensagens([]); setEnvios([]); setEstado(null); await buscar();
   };
 
@@ -130,7 +129,7 @@ export function Chat() {
   // CPF e código não contam: enquanto a pessoa não disse o que quer, as opções ficam à mão
   const semPedido = status === 'bot' && !digitando && !carregando && !envios.length && !mensagens.some((m) => m.autor === 'associado' && !/^\[(CPF informado|código|Áudio enviado|Figurinha enviada)\]$/.test(m.texto));
   const sugestoes = <div className="sugestoes">{SUGESTOES.map(([icone, s]) => <button type="button" key={s} onClick={() => mandar({ texto: s, rotulo: s })}><Icone nome={icone} />{s}</button>)}</div>;
-  const encerrar = () => api('/api/conversa/encerrar', { corpo: {} }).then(buscar).catch(() => setAviso('Não consegui encerrar. Tente de novo.'));
+  const encerrar = () => api('/api/conversa/encerrar', { corpo: {} }).then(buscar).catch(() => avisarErro('Não consegui encerrar. Tente de novo.'));
   return (
     <div className="area-associado">
       <Ceu />
@@ -188,7 +187,6 @@ export function Chat() {
         <div ref={fim} />
       </div>
 
-      {aviso && <p className="faixa alerta" role="alert">{aviso}</p>}
       {status === 'encerrada' ? (
         <footer className="rodape fechada"><button type="button" className="botao cheio" onClick={nova}>Começar outra conversa</button></footer>
       ) : (
@@ -201,7 +199,7 @@ export function Chat() {
           <textarea ref={campo} rows={1} value={texto} maxLength={2000} placeholder="Escreva sua mensagem" aria-label="Sua mensagem" onChange={(e) => setTexto(e.target.value)}
             onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); enviarTexto(); } }} />
           {texto.trim() || !gravador.pode ? <button type="submit" className="icone enviar" aria-label="Enviar" disabled={!texto.trim()}><Icone nome="ir" /></button>
-            : <button type="button" className="icone enviar" aria-label="Gravar áudio" onClick={() => { setAviso(''); void gravador.iniciar(); }}><Icone nome="microfone" /></button>}
+            : <button type="button" className="icone enviar" aria-label="Gravar áudio" onClick={() => { void gravador.iniciar(); }}><Icone nome="microfone" /></button>}
           </>}
         </form>
       )}

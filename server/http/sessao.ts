@@ -2,6 +2,7 @@ import type { FastifyReply, FastifyRequest } from 'fastify';
 import type { Permissao } from '../acesso/permissoes.ts';
 import { daSessao, type Eu } from '../acesso/usuarios.ts';
 import type { Banco } from '../banco.ts';
+import { marcarAtor } from '../registro.ts';
 import { ErroPedido } from '../conversa/conversa.ts';
 
 export function lerCookie(req: FastifyRequest, nome: string): string | null {
@@ -24,6 +25,7 @@ export function porCookie(req: FastifyRequest, r: FastifyReply, nome: string, va
 export async function logado(b: Banco, req: FastifyRequest): Promise<Eu> {
   const eu = await daSessao(b, lerCookie(req, 'equipe'));
   if (!eu) throw new ErroPedido(401, 'Entre para continuar.');
+  marcarAtor(req, eu.id);
   return eu;
 }
 /** Basta ter uma das permissões. A tela esconde o que não pode, mas quem protege é isto aqui. */

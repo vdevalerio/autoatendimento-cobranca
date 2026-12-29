@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { api, data, hora } from '../api.ts';
+import { avisarResultado, usarErroFlutuante } from '../avisos.tsx';
 import { Falha } from '../pecas.tsx';
 import type { PropsTela } from './casca.tsx';
 
@@ -11,12 +12,11 @@ function Servico({ c, aoErro, recarregar }: { c: CanalTela; aoErro: PropsTela['a
   const inicial = () => Object.fromEntries(c.campos.map((f) => [f.nome, f.valor]));
   const [valores, setValores] = useState<Record<string, string>>(inicial);
   const [ativo, setAtivo] = useState(c.ativo);
-  const [aviso, setAviso] = useState<{ ok: boolean; texto: string } | null>(null);
   const [ocupado, setOcupado] = useState('');
   const endereco = location.origin + c.rota;
   const fazer = async (nome: string, f: () => Promise<string>) => {
-    setOcupado(nome); setAviso(null);
-    try { setAviso({ ok: true, texto: await f() }); } catch (e) { setAviso({ ok: false, texto: aoErro(e) }); }
+    setOcupado(nome);
+    try { avisarResultado({ ok: true, texto: await f() }); } catch (e) { avisarResultado({ ok: false, texto: aoErro(e) }); }
     setOcupado('');
   };
   const salvar = () => fazer('salvar', async () => {
@@ -40,7 +40,6 @@ function Servico({ c, aoErro, recarregar }: { c: CanalTela; aoErro: PropsTela['a
       </div>
       {location.protocol !== 'https:' && <p className="faixa">O serviço não alcança este endereço. Para receber mensagens, abra o painel por um endereço https público.</p>}
       <label className="escolha"><input type="checkbox" checked={ativo} onChange={(e) => setAtivo(e.target.checked)} />Receber e responder por {c.nome}</label>
-      {aviso && <p className={`faixa ${aviso.ok ? 'certo' : 'alerta'}`} role={aviso.ok ? 'status' : 'alert'}>{aviso.texto}</p>}
       <div className="linha-acoes"><button className="botao" disabled={!!ocupado}>{ocupado === 'salvar' ? 'Salvando…' : 'Salvar'}</button><button type="button" className="botao fantasma" disabled={!!ocupado} onClick={testar}>{ocupado === 'testar' ? 'Testando…' : 'Testar conexão'}</button></div>
     </form>
   );
@@ -51,12 +50,13 @@ export function Canais({ aoErro }: PropsTela) {
   const [demo, setDemo] = useState(false);
   const [erro, setErro] = useState('');
   const carregar = useCallback(async () => { try { setLista(await api<CanalTela[]>('/api/admin/canais')); setErro(''); } catch (e) { setErro(aoErro(e)); } }, [aoErro]);
+  usarErroFlutuante(lista && erro);
   useEffect(() => { document.title = 'Canais'; void carregar(); api<{ demo: boolean }>('/api/demo').then((r) => setDemo(r.demo), () => {}); }, [carregar]);
   return (
     <main className="pagina">
       <header className="cabecalho"><div><h1>Canais</h1><p>Por onde as pessoas falam com a associação. Tudo chega em Chamados. O site e o painel estão sempre ligados.</p></div></header>
       {demo && <p className="faixa">Modo de demonstração: com o canal desligado, dá para conversar por ele no <a href="/simulador" target="_blank" rel="noreferrer">simulador</a>. O código de identidade é sempre simulado.</p>}
-      {erro && <Falha texto={erro} tentar={carregar} />}
+      {erro && !lista && <Falha texto={erro} tentar={carregar} />}
       {!lista && !erro && <div className="esqueleto" role="status"><span className="oculto">Carregando</span><i /><i /><i /></div>}
       {lista?.map((c) => <Servico key={c.id} c={c} aoErro={aoErro} recarregar={carregar} />)}
     </main>

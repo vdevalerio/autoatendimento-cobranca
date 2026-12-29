@@ -1,5 +1,6 @@
 import { type CSSProperties, useCallback, useEffect, useState } from 'react';
 import { api } from '../api.ts';
+import { usarErroFlutuante } from '../avisos.tsx';
 import { Falha, Numero } from '../pecas.tsx';
 import { type Coluna, Tabela } from '../tabela.tsx';
 import { MOTIVO } from './chamados.tsx';
@@ -22,6 +23,7 @@ export function Indicadores({ aoErro }: PropsTela) {
   const [m, setM] = useState<Metricas | null>(null);
   const [erro, setErro] = useState('');
   const carregar = useCallback(() => api<Metricas>('/api/admin/metricas').then((x) => { setM(x); setErro(''); }, (e) => setErro(aoErro(e))), [aoErro]);
+  usarErroFlutuante(m && erro);
   useEffect(() => { document.title = 'Indicadores'; void carregar(); const t = setInterval(carregar, 30_000); return () => clearInterval(t); }, [carregar]);
   const topo = Math.max(1, ...(m?.porDia.map((d) => d.conversas) ?? []));
   const maior = m?.motivos[0]?.n ?? 1;
@@ -30,7 +32,7 @@ export function Indicadores({ aoErro }: PropsTela) {
   return (
     <main className="pagina larga" tabIndex={0}>
       <header className="cabecalho"><div><h1>Indicadores</h1><p>Últimos 7 dias.</p></div></header>
-      {erro && <Falha texto={erro} tentar={carregar} />}
+      {erro && !m && <Falha texto={erro} tentar={carregar} />}
       {!m ? !erro && <div className="esqueleto" role="status"><span className="oculto">Carregando</span><i /><i /><i /></div> : <>
         <dl className="numeros">
           <div><dt>Conversas</dt><dd><Numero valor={m.conversas} /></dd><dd className="meta">{m.naFila === 0 ? 'Ninguém na fila agora' : m.naFila === 1 ? '1 pessoa na fila agora' : `${m.naFila} pessoas na fila agora`}</dd></div>

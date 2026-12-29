@@ -1,7 +1,7 @@
 import { type CSSProperties, type SyntheticEvent, useCallback, useEffect, useState } from 'react';
 import { type Permissao, type Tela, TELAS } from '../../../server/acesso/permissoes.ts';
 import { api, ErroApi } from '../api.ts';
-import { avisar } from '../avisos.tsx';
+import { avisar, avisarErro } from '../avisos.tsx';
 import { BotaoFundo, Ceu } from '../ceu.tsx';
 import { Escudo } from '../entrada.tsx';
 import { Rosto } from '../mascote.tsx';
@@ -14,11 +14,14 @@ import { Chamados } from './chamados.tsx';
 import { Equipe } from './equipe.tsx';
 import { Ia } from './ia.tsx';
 import { Indicadores } from './indicadores.tsx';
+import { DocumentacaoInterna } from '../documentacao.tsx';
+import { Notificacoes } from './notificacoes.tsx';
 import { Perfis } from './perfis.tsx';
+import { Registros } from './registros.tsx';
 
-export interface Eu { id: string; nome: string; email: string; perfil: { id: string; nome: string; cor: string }; permissoes: Permissao[]; inicio: Tela | null; trocarSenha: boolean }
-export interface PropsTela { eu: Eu; pode: (p: Permissao) => boolean; aoErro: (e: unknown) => string }
-const PAGINA: Record<Tela, (p: PropsTela) => React.JSX.Element> = { chamados: Chamados, indicadores: Indicadores, canais: Canais, ia: Ia, modelos: Modelos, equipe: Equipe, perfis: Perfis };
+export interface Eu { id: string; nome: string; email: string; perfil: { id: string; nome: string; cor: string }; permissoes: Permissao[]; inicio: Tela | null; trocarSenha: boolean; naoLidas: number }
+export interface PropsTela { eu: Eu; /** Busca de novo os dados de quem está no painel, como o número de notificações. */ atualizar: () => void; pode: (p: Permissao) => boolean; aoErro: (e: unknown) => string }
+const PAGINA: Record<Tela, (p: PropsTela) => React.JSX.Element> = { chamados: Chamados, indicadores: Indicadores, canais: Canais, ia: Ia, modelos: Modelos, equipe: Equipe, perfis: Perfis, notificacoes: Notificacoes, registros: Registros, documentacao: DocumentacaoInterna };
 
 function TrocarSenha({ obrigatoria, aoTrocar }: { obrigatoria?: boolean; aoTrocar: () => void }) {
   const [erro, setErro] = useState('');
@@ -69,7 +72,7 @@ export function Painel({ tela }: { tela: string }) {
   useEffect(() => { document.querySelector('.menu nav [aria-current]')?.scrollIntoView({ block: 'nearest', inline: 'center' }); }, [tela, eu]);
 
   if (!eu) return <main className="vazio-tela"><Rosto /><p role="status">{erro || 'Abrindo o painel…'}</p>{erro && <button className="botao" onClick={carregar}>Tentar de novo</button>}</main>;
-  const sair = () => api('/api/sair', { corpo: {} }).then(() => ir('/', true), (e) => setErro((e as Error).message));
+  const sair = () => api('/api/sair', { corpo: {} }).then(() => ir('/', true), (e) => avisarErro((e as Error).message));
   if (eu.trocarSenha) return <main className="vazio-tela"><Rosto /><h1>Crie a sua senha, {eu.nome.split(' ')[0]}</h1><p>A senha que você recebeu é temporária.</p><TrocarSenha obrigatoria aoTrocar={carregar} /><button className="discreto" onClick={sair}>Sair</button></main>;
 
   const pode = (p: Permissao) => eu.permissoes.includes(p);
@@ -86,14 +89,14 @@ export function Painel({ tela }: { tela: string }) {
       <aside className="menu" id="menu" onPointerOver={dizer} onPointerLeave={calar} onFocus={dizer} onBlur={calar}>
         <div className="alto"><Link href="/painel" className="marca" data-dica="Painel da equipe"><Escudo /><span>Painel da equipe</span></Link>
           <button type="button" className="icone recolher" aria-label={abreFecha} aria-expanded={!recolhido} aria-controls="menu" aria-keyshortcuts="Control+B" data-dica={`${abreFecha} (Ctrl+B)`} title={recolhido ? undefined : `${abreFecha} (Ctrl+B)`} onClick={() => setRecolhido(!recolhido)}><Icone nome="recolher" /></button></div>
-        <nav aria-label="Áreas do painel" className={atual ? 'com-atual' : ''} style={{ '--i': atual ? menu.indexOf(atual) : 0 } as CSSProperties}>{menu.map((t) => <Link key={t} href={`/painel/${t}`} data-dica={TELAS[t].nome} aria-current={t === atual ? 'page' : undefined}><Icone nome={t} /><span>{TELAS[t].nome}</span></Link>)}</nav>
+        <nav aria-label="Áreas do painel" className={atual ? 'com-atual' : ''} style={{ '--i': atual ? menu.indexOf(atual) : 0 } as CSSProperties}>{menu.map((t) => <Link key={t} href={`/painel/${t}`} data-dica={TELAS[t].nome} aria-current={t === atual ? 'page' : undefined}><Icone nome={t} /><span>{TELAS[t].nome}</span>{t === 'notificacoes' && eu.naoLidas > 0 && <b className="conta-nova">{Math.min(eu.naoLidas, 99)}<span className="oculto"> não lidas</span></b>}</Link>)}</nav>
         <div className="conta">
           <div className="quem-sou" data-dica={`${eu.nome}, ${eu.perfil.nome}`}><Avatar nome={eu.nome} cor={eu.perfil.cor} /><div><strong>{eu.nome}</strong><Selo cor={eu.perfil.cor}>{eu.perfil.nome}</Selo></div></div>
           <div className="botoes"><BotaoTema /><BotaoFundo /><button type="button" className="icone" aria-label="Minha senha" title="Minha senha" onClick={() => setSenha(true)}><Icone nome="chave" /></button><button type="button" className="icone" aria-label="Sair" title="Sair" onClick={sair}><Icone nome="sair" /></button></div>
         </div>
         {dica && <span className="dica-menu" aria-hidden="true" style={{ top: dica.y }}>{dica.texto}</span>}
       </aside>
-      {Pagina ? <Pagina eu={eu} pode={pode} aoErro={aoErro} /> : (
+      {Pagina ? <Pagina eu={eu} atualizar={carregar} pode={pode} aoErro={aoErro} /> : (
         <main className="vazio-tela"><Rosto /><h1>{menu.length ? 'Seu perfil não abre esta área' : 'Seu perfil ainda não abre nenhuma área'}</h1><p>Você está como {eu.perfil.nome}. Se precisa deste acesso, fale com quem administra os perfis.</p>{eu.inicio && <Link className="botao" href={`/painel/${eu.inicio}`}>Ir para {TELAS[eu.inicio].nome}</Link>}</main>
       )}
       {senha && <Modal titulo="Minha senha" aoFechar={() => setSenha(false)}><TrocarSenha aoTrocar={() => { setSenha(false); avisar('Senha trocada.'); }} /></Modal>}

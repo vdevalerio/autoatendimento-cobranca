@@ -6,12 +6,14 @@ import { ZodError } from 'zod';
 import { config } from '../config.ts';
 import { ErroPedido, type Servicos } from '../conversa/conversa.ts';
 import { log } from '../log.ts';
+import { ligarRegistro } from '../registro.ts';
 import { rotasAcesso } from './acesso.ts';
 import { rotasAdmin } from './admin.ts';
 import { rotasAssociado } from './associado.ts';
 import { rotasCanais } from './canais.ts';
 import { rotasModelos } from './modelos.ts';
 import { rotasPainel } from './painel.ts';
+import { rotasSistema } from './sistema.ts';
 
 export async function criarApp(s: Servicos): Promise<FastifyInstance> {
   const app = Fastify({ trustProxy: config.proxies ? (_ip, salto) => salto < config.proxies : false, bodyLimit: 64_000 });
@@ -30,6 +32,7 @@ export async function criarApp(s: Servicos): Promise<FastifyInstance> {
     return r.code(500).send({ erro: 'Falha interna. Tente de novo.' });
   });
 
+  const rotas = ligarRegistro(app, s.banco);
   app.get('/api/saude', async () => { await s.banco.query('SELECT 1'); return { ok: true }; });
 
   rotasAcesso(app, s);
@@ -38,6 +41,7 @@ export async function criarApp(s: Servicos): Promise<FastifyInstance> {
   rotasAdmin(app, s);
   rotasModelos(app, s);
   rotasCanais(app, s);
+  rotasSistema(app, s, rotas);
 
   const pasta = fileURLToPath(new URL('../../web/dist', import.meta.url));
   if (existsSync(pasta)) {

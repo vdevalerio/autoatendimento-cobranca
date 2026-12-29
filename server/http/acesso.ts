@@ -4,6 +4,8 @@ import { CORES, PERMISSOES, TELAS } from '../acesso/permissoes.ts';
 import * as acesso from '../acesso/usuarios.ts';
 import { ErroPedido, type Servicos } from '../conversa/conversa.ts';
 import { log } from '../log.ts';
+import { naoLidas } from '../notificacoes.ts';
+import { marcarAtor } from '../registro.ts';
 import { exigir, lerCookie, limitador, logado, porCookie } from './sessao.ts';
 
 const Id = z.object({ id: z.uuid() });
@@ -22,18 +24,20 @@ export function rotasAcesso(app: FastifyInstance, s: Servicos): void {
     try { porConta.contar(conta); } catch (e) { porIp.devolver(req.ip); throw e; }
     const ok = await acesso.entrar(b, d.email, d.senha);
     if (!ok) { log.aviso('entrada_recusada', { ip: req.ip }); throw new ErroPedido(401, 'E-mail ou senha incorretos.'); }
-    porIp.devolver(req.ip); porConta.zerar(conta);
+    porIp.devolver(req.ip); porConta.zerar(conta); marcarAtor(req, ok.eu.id);
     porCookie(req, r, 'equipe', ok.token, acesso.DURACAO_S);
     log.info('entrada', { usuario: ok.eu.id });
     return ok.eu;
   });
   app.post('/api/sair', async (req, r) => {
     const token = lerCookie(req, 'equipe');
+    const eu = await acesso.daSessao(b, token);
+    if (eu) marcarAtor(req, eu.id);
     if (token) await acesso.sair(b, token);
     porCookie(req, r, 'equipe', '', 0);
     return { ok: true };
   });
-  app.get('/api/eu', (req) => logado(b, req));
+  app.get('/api/eu', async (req) => { const eu = await logado(b, req); return { ...eu, naoLidas: eu.permissoes.includes('notificacoes.ver') ? await naoLidas(b, eu.id) : 0 }; });
   app.put('/api/eu/senha', async (req) => {
     const eu = await logado(b, req);
     const d = z.object({ atual: z.string().max(200), nova: z.string().max(200) }).parse(req.body);
