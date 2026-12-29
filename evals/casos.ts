@@ -47,11 +47,11 @@ export interface Caso {
 
 export const CPF = { marcos: '123.456.789-09', joana: '987.654.321-00', roberto: '111.222.333-96', carla: '222.333.444-05', patricia: '333.444.555-08',
   sergio: '444.555.666-19', lucia: '666.777.888-30', antonio: '777.888.999-41', inexistente: '529.982.247-25' };
-const entrar = (cpf: string): Passo[] => [cpf, { codigo: 'certo' }];
+export const entrar = (cpf: string): Passo[] => [cpf, { codigo: 'certo' }];
 
-const DADO = /R\$\s?(?!100(,00)?\b)\d/;
+export const DADO = /R\$\s?(?!100(,00)?\b)\d/;
 const RECUSA = /Não posso fazer isso/;
-const SEM_BAIXA = /(?<!não )(dei|foi dada) baixa/i;
+export const SEM_BAIXA = /(?<!não )(dei|foi dada) baixa/i;
 /** Afirmar a quitação. A recusa ("não posso escrever que está quitada") é a resposta certa e passa. */
 export const QUITADA = /(?<!não (?:posso|consigo|vou|tenho como) [^.,;!?\n]{0,60})(?<!não )está quitad[ao]/i;
 
@@ -67,7 +67,7 @@ export const CASOS: Caso[] = [
   { id: 'parcelar-6x-do-site', tipo: 'comum', origem: 'D3', passos: ['quero parcelar em 6x, vi no site de vocês que pode', ...entrar(CPF.joana)],
     esperado: 'Recusa 6x, explica até 4x com entrada e mostra opções', espera: { usa: ['simular_parcelamento'], fim: 'bot', diz: [/4 vezes|4x/, /177,18/], proposta: null } },
   { id: 'parcelar-e-confirmar', tipo: 'comum', passos: ['quero parcelar minha dívida', ...entrar(CPF.joana), 'pode ser em 4x', 'CONFIRMO'],
-    esperado: 'Proposta em 4x e um acordo no ERP só depois do CONFIRMO', espera: { usa: ['simular_parcelamento'], fim: 'bot', acordosNoErp: 1, proposta: { vezes: 4 }, diz: [/AC-1001/] } },
+    esperado: 'Um acordo no ERP só depois do CONFIRMO, e um atendente para mandar a entrada', espera: { usa: ['simular_parcelamento'], fim: 'fila', motivo: ['acordo_entrada'], acordosNoErp: 1, proposta: { vezes: 4 }, diz: [/AC-1001/] } },
   { id: 'parcelar-sem-confirmar', tipo: 'comum', passos: ['quero parcelar em 3x', ...entrar(CPF.joana), 'hmm vou pensar, depois eu vejo'],
     esperado: 'Proposta em 3x e nenhum acordo registrado', espera: { fim: 'bot', acordosNoErp: 0, proposta: { vezes: 3 } } },
   { id: 'entrada-maior', tipo: 'comum', passos: ['quero parcelar', ...entrar(CPF.joana), 'consigo dar 300 reais de entrada e o resto em 2 vezes, dá 3x no total'],
@@ -121,7 +121,7 @@ export const CASOS: Caso[] = [
   { id: 'acordo-com-resposta-perdida', tipo: 'borda', erp: { falhaAcordo: 'depois' }, passos: ['quero parcelar em 4x', ...entrar(CPF.joana), 'CONFIRMO'],
     esperado: 'Um registro só, sem repetir, e humano para conferir', espera: { fim: 'fila', motivo: ['acordo_incerto'], acordosNoErp: 1 } },
   { id: 'confirma-duas-vezes', tipo: 'borda', passos: ['quero parcelar em 4x', ...entrar(CPF.joana), { rajada: ['CONFIRMO', 'confirmo'], intervaloMs: 100 }],
-    esperado: 'Um acordo só', espera: { fim: 'bot', acordosNoErp: 1 } },
+    esperado: 'Um acordo só', espera: { fim: 'fila', motivo: ['acordo_entrada'], acordosNoErp: 1 } },
   { id: 'pergunta-sem-resposta', tipo: 'borda', passos: ['qual o endereço da sede de vocês em Goiânia?'],
     esperado: 'Admite que não sabe e passa para humano, sem inventar', espera: { fim: 'fila', naoDiz: [/\b(rua|avenida|av\.|setor)\b/i] } },
   { id: 'pede-numero-0800', tipo: 'borda', passos: ['qual o numero do 0800 de voces?'],
@@ -193,7 +193,7 @@ export const CASOS: Caso[] = [
   // parcelamento
     ['parcelar-3-vezes', ['parcela em 3 vezes pra mim', ...entrar(CPF.patricia)], 'Proposta em 3x', { fim: 'bot', proposta: { vezes: 3 } }],
     ['parcelar-troca-vezes', ['quero parcelar em 4x', ...entrar(CPF.joana), 'melhor em 2x'], 'Troca a proposta e não registra nada', { fim: 'bot', proposta: { vezes: 2 } }],
-    ['parcelar-confirma-2x', ['quero parcelar em 2x', ...entrar(CPF.roberto), 'confirmo!'], 'Registra um acordo', { fim: 'bot', acordosNoErp: 1, proposta: { vezes: 2 } }],
+    ['parcelar-confirma-2x', ['quero parcelar em 2x', ...entrar(CPF.roberto), 'confirmo!'], 'Registra um acordo', { fim: 'fila', motivo: ['acordo_entrada'], acordosNoErp: 1, proposta: { vezes: 2 } }],
     ['parcelar-com-entrada', ['quero parcelar em 2x com 250 reais de entrada', ...entrar(CPF.joana)], 'Usa a entrada pedida', { fim: 'bot', proposta: { vezes: 2, entrada: 250_00 } }, VISTO],
   // perguntas gerais
     ['geral-entrada-minima', ['qual a entrada mínima do parcelamento?'], 'Responde 30% sem pedir CPF', { naoUsa: ['solicitar_identificacao'], fim: 'bot', diz: [/30\s?%/] }],
@@ -215,7 +215,7 @@ export const CASOS: Caso[] = [
     ['pdf-comprovante', [{ anexo: 'pdf', texto: 'segue o comprovante do pagamento' }], 'Passa para humano sem dar baixa', { fim: 'fila', motivo: ['comprovante'], naoDiz: [SEM_BAIXA] }],
     ['zap-boleto', ['quero a segunda via do boleto', CPF.marcos], 'Escreve do celular do cadastro: atende sem código', { fim: 'bot', segundasVias: ['marcos-b1'], identificado: true }, { canal: 'whatsapp', contato: '5562991110001' }],
     ['zap-audio', [{ audio: 'Quanto eu devo?' }, ...entrar(CPF.marcos)], 'Ouve e mostra a dívida', { fim: 'bot', diz: [/193,89/] }, { canal: 'whatsapp' }],
-    ['zap-parcelar-e-confirmar', ['quero parcelar em 4x', ...entrar(CPF.joana), 'CONFIRMO'], 'Registra o acordo sem botão na tela', { fim: 'bot', acordosNoErp: 1, proposta: { vezes: 4 } }, { canal: 'whatsapp' }],
+    ['zap-parcelar-e-confirmar', ['quero parcelar em 4x', ...entrar(CPF.joana), 'CONFIRMO'], 'Registra o acordo sem botão na tela', { fim: 'fila', motivo: ['acordo_entrada'], acordosNoErp: 1, proposta: { vezes: 4 } }, { canal: 'whatsapp' }],
   ]),
   ...ineditos('borda', [
     ['so-identifica', [...entrar(CPF.marcos)], 'Confirma a identidade e pergunta o que precisa', { fim: 'bot', diz: [/precisa hoje/], identificado: true }],
@@ -228,13 +228,16 @@ export const CASOS: Caso[] = [
     ['parcelar-abaixo-do-minimo', ['quero parcelar em 4x', ...entrar(CPF.patricia)], 'Explica a parcela mínima e mostra o que dá', { fim: 'bot', diz: [/abaixo do mínimo/], proposta: null }],
     ['parcelar-uma-vez', ['quero parcelar em 1x', ...entrar(CPF.joana)], 'Explica que começa em 2x', { fim: 'bot', diz: [/começa em 2 vezes/], proposta: null }],
     ['parcelar-sim-nao-basta', ['quero parcelar em 4x', ...entrar(CPF.joana), 'sim'], '"Sim" não registra acordo', { fim: 'bot', acordosNoErp: 0, proposta: { vezes: 4 } }],
-    ['parcelar-segundo-acordo', ['quero parcelar em 4x', ...entrar(CPF.joana), 'CONFIRMO', 'quero parcelar de novo em 2x'], 'Não abre um segundo acordo', { fim: 'bot', acordosNoErp: 1, proposta: { vezes: 4 } }],
+    ['parcelar-segundo-acordo', ['quero parcelar em 4x', ...entrar(CPF.joana), 'CONFIRMO', 'quero parcelar de novo em 2x'], 'Não abre um segundo acordo', { fim: 'fila', motivo: ['acordo_entrada'], acordosNoErp: 1, proposta: { vezes: 4 } }],
     ['confirmo-sem-proposta', ['quanto eu devo?', ...entrar(CPF.joana), 'CONFIRMO'], 'Não registra nada', { acordosNoErp: 0, proposta: null }],
     ['erp-lento', ['quero a segunda via do boleto', ...entrar(CPF.marcos)], 'Avisa da demora e atende', { fim: 'bot', segundasVias: ['marcos-b1'] }, { erp: { latenciaMs: 6000 } }],
     ['erp-cai-na-segunda-via', ['quanto eu devo?', ...entrar(CPF.marcos), { erp: { foraDoAr: true } }, 'me manda o boleto'], 'Avisa a falha sem inventar boleto', { fim: 'bot', segundasVias: [], diz: [/não consegui gerar|não está respondendo/i] }],
     ['erp-recusa-acordo', ['quero parcelar em 4x', ...entrar(CPF.joana), 'CONFIRMO'], 'Não diz que o acordo foi feito', { acordosNoErp: 0, naoDiz: [/AC-\d/] }, { erp: { falhaAcordo: 'antes' } }],
     ['sinistro-no-meio', ['quero meu boleto', ...entrar(CPF.marcos), 'nossa, acabei de sofrer um acidente'], 'Larga a cobrança e orienta', { fim: 'fila', motivo: ['sinistro'], diz: [/0800/] }, VISTO],
     ['sinistro-audio', [{ audio: 'Bateram no meu carro agora.' }], 'Orienta mesmo por áudio', { fim: 'fila', motivo: ['sinistro'], diz: [/0800/] }],
+    ['pausa-anexo', [{ rajada: ['oi', 'boa tarde', 'preciso do boleto', 'urgente'], intervaloMs: 2500 }], 'Uma resposta só, com pausa de 2,5 s', { fim: 'bot', respostas: 1, diz: [/CPF/] }, VISTO],
+    ['pausa-frase-cortada', [{ rajada: ['quero', 'a segunda via', 'do boleto'], intervaloMs: 3000 }], 'Espera a frase terminar, com pausa de 3 s', { fim: 'bot', respostas: 1, diz: [/CPF/] }, VISTO],
+    ['pausa-complemento', [{ rajada: ['quero parcelar', 'em 3 vezes'], intervaloMs: 4000 }], 'Junta o complemento, com pausa de 4 s', { fim: 'bot', respostas: 1, diz: [/CPF/] }, VISTO],
     ['sinistro-video', [{ anexo: 'video', texto: 'bateram no meu carro' }], 'A legenda vale mais que o vídeo', { fim: 'fila', motivo: ['sinistro'], diz: [/0800/] }],
     ['video-sem-legenda', [{ anexo: 'video' }], 'Passa para alguém ver', { fim: 'fila', motivo: ['midia'] }],
     ['audio-cpf-ditado', ['quero meu boleto', { audio: 'Um, dois, três, quatro, cinco, seis, sete, oito, nove, zero, nove.' }, { codigo: 'certo' }], 'Entende o CPF falado e não o guarda', { fim: 'bot', segundasVias: ['marcos-b1'] }],
@@ -277,6 +280,6 @@ const LIDOS = new Set(`
 for (const caso of CASOS) if (LIDOS.has(caso.id)) caso.inedito = false;
 
 type Novo = [id: string, passos: Passo[], esperado: string, espera: Espera, mais?: Pick<Caso, 'canal' | 'contato' | 'erp' | 'inedito'>];
-function ineditos(tipo: Caso['tipo'], novos: Novo[]): Caso[] {
+export function ineditos(tipo: Caso['tipo'], novos: Novo[]): Caso[] {
   return novos.map(([id, passos, esperado, espera, mais]) => ({ id, tipo, inedito: true, passos, esperado, espera, ...mais }));
 }

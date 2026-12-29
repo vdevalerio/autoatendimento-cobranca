@@ -8,7 +8,7 @@ TELAS := web/dist/index.html
 FONTES_WEB := web/index.html web/vite.config.ts $(shell find web/src -type f)
 
 # Opções do "make avaliar"
-OPCOES_EVAL := $(if $(casos),--casos=$(casos)) $(if $(vezes),--vezes=$(vezes)) $(if $(paralelo),--paralelo=$(paralelo)) $(if $(etapas),--etapas=$(etapas)) $(if $(sem-ia),--sem-ia)
+OPCOES_EVAL := $(if $(casos),--casos=$(casos)) $(if $(vezes),--vezes=$(vezes)) $(if $(paralelo),--paralelo=$(paralelo)) $(if $(etapas),--etapas=$(etapas)) $(if $(sem-ia),--sem-ia) $(if $(prova),--prova)
 # Opções do "make carga"
 OPCOES_CARGA := $(if $(conversas),--conversas=$(conversas)) $(if $(atendentes),--atendentes=$(atendentes)) $(if $(chegada),--chegada=$(chegada))
 
@@ -16,7 +16,7 @@ OPCOES_CARGA := $(if $(conversas),--conversas=$(conversas)) $(if $(atendentes),-
 
 ajuda: ## Mostra esta lista
 	@awk -F ':.*## ' '/^[a-z-]+:.*## / { printf "  make %-14s %s\n", $$1, $$2 }' Makefile
-	@printf '\nOpções do avaliar: casos=a,b  vezes=3  paralelo=4  etapas=regras,local,api  sem-ia=1\nOpções do carga: conversas=200  atendentes=8  chegada=10 (segundos)\nExemplo: make avaliar casos=quanto-devo vezes=3\n'
+	@printf '\nOpções do avaliar: casos=a,b  vezes=3  paralelo=4  etapas=regras,local,api  sem-ia=1  prova=1\nOpções do carga: conversas=200  atendentes=8  chegada=10 (segundos)\nExemplo: make avaliar casos=quanto-devo vezes=3\n'
 
 setup: $(DEPS) ## Prepara tudo: dependências, .env, banco e telas
 	@npm run setup

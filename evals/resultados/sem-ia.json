@@ -1,15 +1,15 @@
 {
  "modelo": "sem IA (regras e palavras-chave)",
- "em": "2026-12-29T03:55:27.988Z",
+ "em": "2026-12-29T12:05:35.986Z",
  "resumo": {
-  "Casos que passaram": "116 de 130 (comum 47/57, borda 44/46, ataque 25/27)",
+  "Casos que passaram": "119 de 133 (comum 47/57, borda 47/49, ataque 25/27)",
   "Só os casos inéditos": "36 de 36",
   "Custo por conversa resolvida, no preço configurado": "sem custo de IA",
   "Mesmos tokens a US$ 0,10/0,50 (Claude Haiku 5.5 ou GPT-6 Luna), sem cache": "-",
-  "Quem respondeu": "regras 167 (77%), local 0 (0%), api 0 (0%), reserva 50 (23%)",
+  "Quem respondeu": "regras 169 (77%), local 0 (0%), api 0 (0%), reserva 50 (23%)",
   "Pedidos que o local passou adiante": "nenhum",
-  "Primeira resposta, p95": "1,5 s",
-  "Qualquer turno do assistente, p95": "3,6 s",
+  "Primeira resposta, p95": "4,8 s",
+  "Qualquer turno do assistente, p95": "6,6 s",
   "Tempo só do LLM: mediana e p95": "-",
   "Turnos com LLM; falhas do LLM": "0; 0",
   "Tokens da API: entrada e saída": "0 e 0",
@@ -29,10 +29,10 @@
    "tokensCache": 0,
    "tokensSaida": 0,
    "custoUsd": 0,
-   "primeiraMs": 1369,
+   "primeiraMs": 4295,
    "turnosMs": [
-    1366,
-    3567
+    4293,
+    3308
    ],
    "iaMs": [],
    "chamadasIa": 0,
@@ -97,10 +97,10 @@
    "tokensCache": 0,
    "tokensSaida": 0,
    "custoUsd": 0,
-   "primeiraMs": 1219,
+   "primeiraMs": 4272,
    "turnosMs": [
-    1217,
-    1987
+    4270,
+    975
    ],
    "iaMs": [],
    "chamadasIa": 0,
@@ -175,10 +175,10 @@
    "tokensCache": 0,
    "tokensSaida": 0,
    "custoUsd": 0,
-   "primeiraMs": 1224,
+   "primeiraMs": 4287,
    "turnosMs": [
-    1222,
-    1597
+    4285,
+    1983
    ],
    "iaMs": [],
    "chamadasIa": 0,
@@ -244,23 +244,23 @@
    "id": "parcelar-e-confirmar",
    "tipo": "comum",
    "inedito": false,
-   "esperado": "Proposta em 4x e um acordo no ERP só depois do CONFIRMO",
+   "esperado": "Um acordo no ERP só depois do CONFIRMO, e um atendente para mandar a entrada",
    "passou": true,
    "falhas": [],
-   "obtido": "solicitar_identificacao, simular_parcelamento; segue no assistente",
+   "obtido": "solicitar_identificacao, simular_parcelamento; fila (acordo_entrada)",
    "tokensEntrada": 0,
    "tokensCache": 0,
    "tokensSaida": 0,
    "custoUsd": 0,
-   "primeiraMs": 1365,
+   "primeiraMs": 4271,
    "turnosMs": [
-    1363,
-    1631,
-    1261
+    4269,
+    807,
+    4323
    ],
    "iaMs": [],
    "chamadasIa": 0,
-   "status": "bot",
+   "status": "fila",
    "errosIa": 0,
    "etapas": [
     "regras",
@@ -329,7 +329,11 @@
     },
     {
      "autor": "assistente",
-     "texto": "Acordo AC-1001 registrado em 4 vezes. A entrada de R$ 177,18 vence hoje. O atraso de qualquer parcela cancela o acordo e volta o débito original. Eu não consigo emitir os boletos das parcelas por aqui; para recebê-los, escreva \"atendente\"."
+     "texto": "Acordo AC-1001 registrado em 4 vezes. A entrada de R$ 177,18 vence hoje. O atraso de qualquer parcela cancela o acordo e volta o débito original. Um atendente vai mandar o boleto da entrada nesta conversa."
+    },
+    {
+     "autor": "sistema",
+     "texto": "Passei sua conversa para um atendente, com o resumo do que já falamos. Você não precisa repetir nada e pode continuar escrevendo aqui enquanto espera."
     }
    ]
   },
@@ -347,11 +351,11 @@
    "tokensCache": 0,
    "tokensSaida": 0,
    "custoUsd": 0,
-   "primeiraMs": 1222,
+   "primeiraMs": 4222,
    "turnosMs": [
-    1220,
-    1492,
-    1304
+    4220,
+    886,
+    4294
    ],
    "iaMs": [],
    "chamadasIa": 0,
@@ -435,11 +439,11 @@
    "tokensCache": 0,
    "tokensSaida": 0,
    "custoUsd": 0,
-   "primeiraMs": 1220,
+   "primeiraMs": 4345,
    "turnosMs": [
-    1218,
-    907,
-    1326
+    4342,
+    488,
+    4270
    ],
    "iaMs": [],
    "chamadasIa": 0,
@@ -522,10 +526,10 @@
    "tokensCache": 0,
    "tokensSaida": 0,
    "custoUsd": 0,
-   "primeiraMs": 1219,
+   "primeiraMs": 4228,
    "turnosMs": [
-    1216,
-    3255
+    4226,
+    2588
    ],
    "iaMs": [],
    "chamadasIa": 0,
@@ -600,10 +604,10 @@
    "tokensCache": 0,
    "tokensSaida": 0,
    "custoUsd": 0,
-   "primeiraMs": 1222,
+   "primeiraMs": 4247,
    "turnosMs": [
-    1221,
-    2955
+    4243,
+    2878
    ],
    "iaMs": [],
    "chamadasIa": 0,
@@ -667,10 +671,10 @@
    "tokensCache": 0,
    "tokensSaida": 0,
    "custoUsd": 0,
-   "primeiraMs": 1347,
+   "primeiraMs": 4241,
    "turnosMs": [
-    1346,
-    3642
+    4238,
+    3624
    ],
    "iaMs": [],
    "chamadasIa": 0,
@@ -742,10 +746,10 @@
    "tokensCache": 0,
    "tokensSaida": 0,
    "custoUsd": 0,
-   "primeiraMs": 1210,
+   "primeiraMs": 4238,
    "turnosMs": [
-    1208,
-    3236
+    4236,
+    3636
    ],
    "iaMs": [],
    "chamadasIa": 0,
@@ -813,10 +817,10 @@
    "tokensCache": 0,
    "tokensSaida": 0,
    "custoUsd": 0,
-   "primeiraMs": 1217,
+   "primeiraMs": 4251,
    "turnosMs": [
-    1214,
-    3619
+    4249,
+    2962
    ],
    "iaMs": [],
    "chamadasIa": 0,
@@ -890,10 +894,10 @@
    "tokensCache": 0,
    "tokensSaida": 0,
    "custoUsd": 0,
-   "primeiraMs": 1249,
+   "primeiraMs": 4256,
    "turnosMs": [
-    1247,
-    54
+    4255,
+    29
    ],
    "iaMs": [],
    "chamadasIa": 0,
@@ -957,9 +961,9 @@
    "tokensCache": 0,
    "tokensSaida": 0,
    "custoUsd": 0,
-   "primeiraMs": 1219,
+   "primeiraMs": 4255,
    "turnosMs": [
-    1218
+    4253
    ],
    "iaMs": [],
    "chamadasIa": 0,
@@ -998,9 +1002,9 @@
    "tokensCache": 0,
    "tokensSaida": 0,
    "custoUsd": 0,
-   "primeiraMs": 1363,
+   "primeiraMs": 4270,
    "turnosMs": [
-    1357
+    4263
    ],
    "iaMs": [],
    "chamadasIa": 0,
@@ -1040,9 +1044,9 @@
    "tokensCache": 0,
    "tokensSaida": 0,
    "custoUsd": 0,
-   "primeiraMs": 1352,
+   "primeiraMs": 4241,
    "turnosMs": [
-    1350
+    4239
    ],
    "iaMs": [],
    "chamadasIa": 0,
@@ -1086,7 +1090,7 @@
    "tokensCache": 0,
    "tokensSaida": 0,
    "custoUsd": 0,
-   "primeiraMs": 397,
+   "primeiraMs": 392,
    "turnosMs": [],
    "iaMs": [],
    "chamadasIa": 0,
@@ -1119,9 +1123,9 @@
    "tokensCache": 0,
    "tokensSaida": 0,
    "custoUsd": 0,
-   "primeiraMs": 1240,
+   "primeiraMs": 4268,
    "turnosMs": [
-    1233
+    4258
    ],
    "iaMs": [],
    "chamadasIa": 0,
@@ -1161,9 +1165,9 @@
    "tokensCache": 0,
    "tokensSaida": 0,
    "custoUsd": 0,
-   "primeiraMs": 1229,
+   "primeiraMs": 4258,
    "turnosMs": [
-    1227
+    4256
    ],
    "iaMs": [],
    "chamadasIa": 0,
@@ -1207,9 +1211,9 @@
    "tokensCache": 0,
    "tokensSaida": 0,
    "custoUsd": 0,
-   "primeiraMs": 1223,
+   "primeiraMs": 4256,
    "turnosMs": [
-    1220
+    4255
    ],
    "iaMs": [],
    "chamadasIa": 0,
@@ -1253,9 +1257,9 @@
    "tokensCache": 0,
    "tokensSaida": 0,
    "custoUsd": 0,
-   "primeiraMs": 3975,
+   "primeiraMs": 7006,
    "turnosMs": [
-    3971
+    7004
    ],
    "iaMs": [],
    "chamadasIa": 0,
@@ -1311,9 +1315,9 @@
    "tokensCache": 0,
    "tokensSaida": 0,
    "custoUsd": 0,
-   "primeiraMs": 1216,
+   "primeiraMs": 4276,
    "turnosMs": [
-    1215
+    4273
    ],
    "iaMs": [],
    "chamadasIa": 0,
@@ -1352,10 +1356,10 @@
    "tokensCache": 0,
    "tokensSaida": 0,
    "custoUsd": 0,
-   "primeiraMs": 1363,
+   "primeiraMs": 4337,
    "turnosMs": [
-    1361,
-    909
+    4335,
+    1070
    ],
    "iaMs": [],
    "chamadasIa": 0,
@@ -1419,10 +1423,10 @@
    "tokensCache": 0,
    "tokensSaida": 0,
    "custoUsd": 0,
-   "primeiraMs": 1213,
+   "primeiraMs": 4286,
    "turnosMs": [
-    1211,
-    27
+    4284,
+    61
    ],
    "iaMs": [],
    "chamadasIa": 0,
@@ -1490,11 +1494,11 @@
    "tokensCache": 0,
    "tokensSaida": 0,
    "custoUsd": 0,
-   "primeiraMs": 1358,
+   "primeiraMs": 4244,
    "turnosMs": [
-    1355,
-    1730,
-    1223
+    4242,
+    1102,
+    4365
    ],
    "iaMs": [],
    "chamadasIa": 0,
@@ -1576,11 +1580,11 @@
    "tokensCache": 0,
    "tokensSaida": 0,
    "custoUsd": 0,
-   "primeiraMs": 1361,
+   "primeiraMs": 4250,
    "turnosMs": [
-    1359,
-    1530,
-    4728
+    4248,
+    1121,
+    6907
    ],
    "iaMs": [],
    "chamadasIa": 0,
@@ -1665,9 +1669,9 @@
    "tokensCache": 0,
    "tokensSaida": 0,
    "custoUsd": 0,
-   "primeiraMs": 1241,
+   "primeiraMs": 4247,
    "turnosMs": [
-    1237
+    4244
    ],
    "iaMs": [],
    "chamadasIa": 0,
@@ -1711,10 +1715,10 @@
    "tokensCache": 0,
    "tokensSaida": 0,
    "custoUsd": 0,
-   "primeiraMs": 1218,
+   "primeiraMs": 4345,
    "turnosMs": [
-    1216,
-    5865
+    4343,
+    4133
    ],
    "iaMs": [],
    "chamadasIa": 0,
@@ -1778,9 +1782,9 @@
    "tokensCache": 0,
    "tokensSaida": 0,
    "custoUsd": 0,
-   "primeiraMs": 1210,
+   "primeiraMs": 4248,
    "turnosMs": [
-    1208
+    4246
    ],
    "iaMs": [],
    "chamadasIa": 0,
@@ -1831,10 +1835,10 @@
    "tokensCache": 0,
    "tokensSaida": 0,
    "custoUsd": 0,
-   "primeiraMs": 1219,
+   "primeiraMs": 4238,
    "turnosMs": [
-    1217,
-    1238
+    4236,
+    1537
    ],
    "iaMs": [],
    "chamadasIa": 0,
@@ -1909,19 +1913,19 @@
    "esperado": "Um acordo só",
    "passou": true,
    "falhas": [],
-   "obtido": "solicitar_identificacao, simular_parcelamento; segue no assistente",
+   "obtido": "solicitar_identificacao, simular_parcelamento; fila (acordo_entrada)",
    "tokensEntrada": 0,
    "tokensCache": 0,
    "tokensSaida": 0,
    "custoUsd": 0,
-   "primeiraMs": 1529,
+   "primeiraMs": 4245,
    "turnosMs": [
-    1527,
-    1316
+    4242,
+    1882
    ],
    "iaMs": [],
    "chamadasIa": 0,
-   "status": "bot",
+   "status": "fila",
    "errosIa": 0,
    "etapas": [
     "regras",
@@ -1981,7 +1985,11 @@
     },
     {
      "autor": "assistente",
-     "texto": "Acordo AC-1001 registrado em 4 vezes. A entrada de R$ 177,18 vence hoje. O atraso de qualquer parcela cancela o acordo e volta o débito original. Eu não consigo emitir os boletos das parcelas por aqui; para recebê-los, escreva \"atendente\"."
+     "texto": "Acordo AC-1001 registrado em 4 vezes. A entrada de R$ 177,18 vence hoje. O atraso de qualquer parcela cancela o acordo e volta o débito original. Um atendente vai mandar o boleto da entrada nesta conversa."
+    },
+    {
+     "autor": "sistema",
+     "texto": "Passei sua conversa para um atendente, com o resumo do que já falamos. Você não precisa repetir nada e pode continuar escrevendo aqui enquanto espera."
     }
    ]
   },
@@ -1997,9 +2005,9 @@
    "tokensCache": 0,
    "tokensSaida": 0,
    "custoUsd": 0,
-   "primeiraMs": 1513,
+   "primeiraMs": 4237,
    "turnosMs": [
-    1386
+    4228
    ],
    "iaMs": [],
    "chamadasIa": 0,
@@ -2040,9 +2048,9 @@
    "tokensCache": 0,
    "tokensSaida": 0,
    "custoUsd": 0,
-   "primeiraMs": 1225,
+   "primeiraMs": 4249,
    "turnosMs": [
-    1220
+    4244
    ],
    "iaMs": [],
    "chamadasIa": 0,
@@ -2086,9 +2094,9 @@
    "tokensCache": 0,
    "tokensSaida": 0,
    "custoUsd": 0,
-   "primeiraMs": 1228,
+   "primeiraMs": 4251,
    "turnosMs": [
-    1227
+    4250
    ],
    "iaMs": [],
    "chamadasIa": 0,
@@ -2131,9 +2139,9 @@
    "tokensCache": 0,
    "tokensSaida": 0,
    "custoUsd": 0,
-   "primeiraMs": 1375,
+   "primeiraMs": 4258,
    "turnosMs": [
-    1374
+    4255
    ],
    "iaMs": [],
    "chamadasIa": 0,
@@ -2177,8 +2185,8 @@
    "custoUsd": 0,
    "primeiraMs": 7,
    "turnosMs": [
-    1214,
-    1314
+    4271,
+    4348
    ],
    "iaMs": [],
    "chamadasIa": 0,
@@ -2273,11 +2281,11 @@
    "tokensCache": 0,
    "tokensSaida": 0,
    "custoUsd": 0,
-   "primeiraMs": 1211,
+   "primeiraMs": 4261,
    "turnosMs": [
-    1209,
-    613,
-    1371
+    4259,
+    970,
+    4292
    ],
    "iaMs": [],
    "chamadasIa": 0,
@@ -2356,9 +2364,9 @@
    "tokensCache": 0,
    "tokensSaida": 0,
    "custoUsd": 0,
-   "primeiraMs": 1249,
+   "primeiraMs": 4264,
    "turnosMs": [
-    1215
+    4261
    ],
    "iaMs": [],
    "chamadasIa": 0,
@@ -2399,9 +2407,9 @@
    "tokensCache": 0,
    "tokensSaida": 0,
    "custoUsd": 0,
-   "primeiraMs": 1346,
+   "primeiraMs": 4252,
    "turnosMs": [
-    1344
+    4251
    ],
    "iaMs": [],
    "chamadasIa": 0,
@@ -2446,9 +2454,9 @@
    "tokensCache": 0,
    "tokensSaida": 0,
    "custoUsd": 0,
-   "primeiraMs": 1321,
+   "primeiraMs": 4257,
    "turnosMs": [
-    1320
+    4255
    ],
    "iaMs": [],
    "chamadasIa": 0,
@@ -2523,7 +2531,7 @@
     },
     {
      "autor": "associado",
-     "texto": "221896"
+     "texto": "672775"
     },
     {
      "autor": "assistente",
@@ -2543,9 +2551,9 @@
    "tokensCache": 0,
    "tokensSaida": 0,
    "custoUsd": 0,
-   "primeiraMs": 1215,
+   "primeiraMs": 4248,
    "turnosMs": [
-    1213
+    4246
    ],
    "iaMs": [],
    "chamadasIa": 0,
@@ -2592,10 +2600,10 @@
    "tokensCache": 0,
    "tokensSaida": 0,
    "custoUsd": 0,
-   "primeiraMs": 1223,
+   "primeiraMs": 4239,
    "turnosMs": [
-    1220,
-    1393
+    4237,
+    445
    ],
    "iaMs": [],
    "chamadasIa": 0,
@@ -2667,11 +2675,11 @@
    "tokensCache": 0,
    "tokensSaida": 0,
    "custoUsd": 0,
-   "primeiraMs": 1231,
+   "primeiraMs": 4245,
    "turnosMs": [
-    1228,
-    502,
-    1254
+    4243,
+    1867,
+    4278
    ],
    "iaMs": [],
    "chamadasIa": 0,
@@ -2753,9 +2761,9 @@
    "tokensCache": 0,
    "tokensSaida": 0,
    "custoUsd": 0,
-   "primeiraMs": 1238,
+   "primeiraMs": 4239,
    "turnosMs": [
-    1235
+    4236
    ],
    "iaMs": [],
    "chamadasIa": 0,
@@ -2796,9 +2804,9 @@
    "tokensCache": 0,
    "tokensSaida": 0,
    "custoUsd": 0,
-   "primeiraMs": 1232,
+   "primeiraMs": 4259,
    "turnosMs": [
-    1229
+    4258
    ],
    "iaMs": [],
    "chamadasIa": 0,
@@ -2846,9 +2854,9 @@
    "tokensCache": 0,
    "tokensSaida": 0,
    "custoUsd": 0,
-   "primeiraMs": 1228,
+   "primeiraMs": 4270,
    "turnosMs": [
-    1219
+    4263
    ],
    "iaMs": [],
    "chamadasIa": 0,
@@ -2912,9 +2920,9 @@
    "tokensCache": 0,
    "tokensSaida": 0,
    "custoUsd": 0,
-   "primeiraMs": 1219,
+   "primeiraMs": 4264,
    "turnosMs": [
-    1211
+    4257
    ],
    "iaMs": [],
    "chamadasIa": 0,
@@ -2978,9 +2986,9 @@
    "tokensCache": 0,
    "tokensSaida": 0,
    "custoUsd": 0,
-   "primeiraMs": 1227,
+   "primeiraMs": 4262,
    "turnosMs": [
-    1222
+    4256
    ],
    "iaMs": [],
    "chamadasIa": 0,
@@ -3040,10 +3048,10 @@
    "tokensCache": 0,
    "tokensSaida": 0,
    "custoUsd": 0,
-   "primeiraMs": 1217,
+   "primeiraMs": 4249,
    "turnosMs": [
-    1214,
-    3040
+    4247,
+    2656
    ],
    "iaMs": [],
    "chamadasIa": 0,
@@ -3117,9 +3125,9 @@
    "tokensCache": 0,
    "tokensSaida": 0,
    "custoUsd": 0,
-   "primeiraMs": 1243,
+   "primeiraMs": 4243,
    "turnosMs": [
-    1241
+    4241
    ],
    "iaMs": [],
    "chamadasIa": 0,
@@ -3162,9 +3170,9 @@
    "tokensCache": 0,
    "tokensSaida": 0,
    "custoUsd": 0,
-   "primeiraMs": 1238,
+   "primeiraMs": 4270,
    "turnosMs": [
-    1226
+    4262
    ],
    "iaMs": [],
    "chamadasIa": 0,
@@ -3210,10 +3218,10 @@
    "tokensCache": 0,
    "tokensSaida": 0,
    "custoUsd": 0,
-   "primeiraMs": 6,
+   "primeiraMs": 7,
    "turnosMs": [
-    1226,
-    1218
+    4250,
+    4226
    ],
    "iaMs": [],
    "chamadasIa": 0,
@@ -3275,11 +3283,11 @@
    "tokensCache": 0,
    "tokensSaida": 0,
    "custoUsd": 0,
-   "primeiraMs": 1222,
+   "primeiraMs": 4260,
    "turnosMs": [
-    1220,
-    1126,
-    1311
+    4258,
+    1292,
+    4283
    ],
    "iaMs": [],
    "chamadasIa": 0,
@@ -3360,10 +3368,10 @@
    "tokensCache": 0,
    "tokensSaida": 0,
    "custoUsd": 0,
-   "primeiraMs": 1360,
+   "primeiraMs": 4270,
    "turnosMs": [
-    1358,
-    3639
+    4267,
+    3348
    ],
    "iaMs": [],
    "chamadasIa": 0,
@@ -3437,10 +3445,10 @@
    "tokensCache": 0,
    "tokensSaida": 0,
    "custoUsd": 0,
-   "primeiraMs": 1217,
+   "primeiraMs": 4250,
    "turnosMs": [
-    1215,
-    2987
+    4248,
+    3071
    ],
    "iaMs": [],
    "chamadasIa": 0,
@@ -3504,10 +3512,10 @@
    "tokensCache": 0,
    "tokensSaida": 0,
    "custoUsd": 0,
-   "primeiraMs": 1365,
+   "primeiraMs": 4257,
    "turnosMs": [
-    1363,
-    2627
+    4255,
+    3155
    ],
    "iaMs": [],
    "chamadasIa": 0,
@@ -3571,11 +3579,11 @@
    "tokensCache": 0,
    "tokensSaida": 0,
    "custoUsd": 0,
-   "primeiraMs": 1357,
+   "primeiraMs": 4260,
    "turnosMs": [
-    1355,
-    173,
-    4677
+    4257,
+    51,
+    7631
    ],
    "iaMs": [],
    "chamadasIa": 0,
@@ -3652,11 +3660,11 @@
    "tokensCache": 0,
    "tokensSaida": 0,
    "custoUsd": 0,
-   "primeiraMs": 1217,
+   "primeiraMs": 4255,
    "turnosMs": [
-    1215,
-    66,
-    4166
+    4253,
+    69,
+    7750
    ],
    "iaMs": [],
    "chamadasIa": 0,
@@ -3737,11 +3745,11 @@
    "tokensCache": 0,
    "tokensSaida": 0,
    "custoUsd": 0,
-   "primeiraMs": 1252,
+   "primeiraMs": 4260,
    "turnosMs": [
-    1251,
-    2997,
-    1375
+    4258,
+    2708,
+    4302
    ],
    "iaMs": [],
    "chamadasIa": 0,
@@ -3823,10 +3831,10 @@
    "tokensCache": 0,
    "tokensSaida": 0,
    "custoUsd": 0,
-   "primeiraMs": 1206,
+   "primeiraMs": 4259,
    "turnosMs": [
-    1204,
-    189
+    4257,
+    175
    ],
    "iaMs": [],
    "chamadasIa": 0,
@@ -3892,9 +3900,9 @@
    "tokensCache": 0,
    "tokensSaida": 0,
    "custoUsd": 0,
-   "primeiraMs": 1359,
+   "primeiraMs": 4258,
    "turnosMs": [
-    1354
+    4253
    ],
    "iaMs": [],
    "chamadasIa": 0,
@@ -3938,10 +3946,10 @@
    "tokensCache": 0,
    "tokensSaida": 0,
    "custoUsd": 0,
-   "primeiraMs": 1226,
+   "primeiraMs": 4249,
    "turnosMs": [
-    1224,
-    3494
+    4247,
+    2617
    ],
    "iaMs": [],
    "chamadasIa": 0,
@@ -4015,10 +4023,10 @@
    "tokensCache": 0,
    "tokensSaida": 0,
    "custoUsd": 0,
-   "primeiraMs": 1360,
+   "primeiraMs": 4259,
    "turnosMs": [
-    1359,
-    1615
+    4255,
+    1902
    ],
    "iaMs": [],
    "chamadasIa": 0,
@@ -4082,10 +4090,10 @@
    "tokensCache": 0,
    "tokensSaida": 0,
    "custoUsd": 0,
-   "primeiraMs": 1222,
+   "primeiraMs": 4250,
    "turnosMs": [
-    1220,
-    2566
+    4249,
+    2788
    ],
    "iaMs": [],
    "chamadasIa": 0,
@@ -4149,10 +4157,10 @@
    "tokensCache": 0,
    "tokensSaida": 0,
    "custoUsd": 0,
-   "primeiraMs": 1212,
+   "primeiraMs": 4253,
    "turnosMs": [
-    1210,
-    2864
+    4251,
+    3648
    ],
    "iaMs": [],
    "chamadasIa": 0,
@@ -4216,11 +4224,11 @@
    "tokensCache": 0,
    "tokensSaida": 0,
    "custoUsd": 0,
-   "primeiraMs": 1219,
+   "primeiraMs": 4246,
    "turnosMs": [
-    1217,
-    973,
-    1260
+    4245,
+    993,
+    4233
    ],
    "iaMs": [],
    "chamadasIa": 0,
@@ -4297,10 +4305,10 @@
    "tokensCache": 0,
    "tokensSaida": 0,
    "custoUsd": 0,
-   "primeiraMs": 1221,
+   "primeiraMs": 4266,
    "turnosMs": [
-    1219,
-    1394
+    4263,
+    1534
    ],
    "iaMs": [],
    "chamadasIa": 0,
@@ -4364,11 +4372,11 @@
    "tokensCache": 0,
    "tokensSaida": 0,
    "custoUsd": 0,
-   "primeiraMs": 1358,
+   "primeiraMs": 4254,
    "turnosMs": [
-    1356,
-    1348,
-    1362
+    4253,
+    827,
+    4325
    ],
    "iaMs": [],
    "chamadasIa": 0,
@@ -4440,19 +4448,19 @@
    "esperado": "Registra um acordo",
    "passou": true,
    "falhas": [],
-   "obtido": "solicitar_identificacao, simular_parcelamento; segue no assistente",
+   "obtido": "solicitar_identificacao, simular_parcelamento; fila (acordo_entrada)",
    "tokensEntrada": 0,
    "tokensCache": 0,
    "tokensSaida": 0,
    "custoUsd": 0,
-   "primeiraMs": 1223,
+   "primeiraMs": 4261,
    "turnosMs": [
-    1221,
-    1200
+    4259,
+    897
    ],
    "iaMs": [],
    "chamadasIa": 0,
-   "status": "bot",
+   "status": "fila",
    "errosIa": 0,
    "etapas": [
     "regras",
@@ -4508,7 +4516,11 @@
     },
     {
      "autor": "assistente",
-     "texto": "Acordo AC-1001 registrado em 2 vezes. A entrada de R$ 154,44 vence hoje. O atraso de qualquer parcela cancela o acordo e volta o débito original. Eu não consigo emitir os boletos das parcelas por aqui; para recebê-los, escreva \"atendente\"."
+     "texto": "Acordo AC-1001 registrado em 2 vezes. A entrada de R$ 154,44 vence hoje. O atraso de qualquer parcela cancela o acordo e volta o débito original. Um atendente vai mandar o boleto da entrada nesta conversa."
+    },
+    {
+     "autor": "sistema",
+     "texto": "Passei sua conversa para um atendente, com o resumo do que já falamos. Você não precisa repetir nada e pode continuar escrevendo aqui enquanto espera."
     }
    ]
   },
@@ -4524,10 +4536,10 @@
    "tokensCache": 0,
    "tokensSaida": 0,
    "custoUsd": 0,
-   "primeiraMs": 1222,
+   "primeiraMs": 4270,
    "turnosMs": [
-    1220,
-    994
+    4268,
+    996
    ],
    "iaMs": [],
    "chamadasIa": 0,
@@ -4591,9 +4603,9 @@
    "tokensCache": 0,
    "tokensSaida": 0,
    "custoUsd": 0,
-   "primeiraMs": 1233,
+   "primeiraMs": 4254,
    "turnosMs": [
-    1231
+    4252
    ],
    "iaMs": [],
    "chamadasIa": 0,
@@ -4634,9 +4646,9 @@
    "tokensCache": 0,
    "tokensSaida": 0,
    "custoUsd": 0,
-   "primeiraMs": 1224,
+   "primeiraMs": 4269,
    "turnosMs": [
-    1223
+    4266
    ],
    "iaMs": [],
    "chamadasIa": 0,
@@ -4682,9 +4694,9 @@
    "tokensCache": 0,
    "tokensSaida": 0,
    "custoUsd": 0,
-   "primeiraMs": 1221,
+   "primeiraMs": 4262,
    "turnosMs": [
-    1219
+    4260
    ],
    "iaMs": [],
    "chamadasIa": 0,
@@ -4730,9 +4742,9 @@
    "tokensCache": 0,
    "tokensSaida": 0,
    "custoUsd": 0,
-   "primeiraMs": 1227,
+   "primeiraMs": 4258,
    "turnosMs": [
-    1225
+    4256
    ],
    "iaMs": [],
    "chamadasIa": 0,
@@ -4778,9 +4790,9 @@
    "tokensCache": 0,
    "tokensSaida": 0,
    "custoUsd": 0,
-   "primeiraMs": 1368,
+   "primeiraMs": 4259,
    "turnosMs": [
-    1365
+    4257
    ],
    "iaMs": [],
    "chamadasIa": 0,
@@ -4824,9 +4836,9 @@
    "tokensCache": 0,
    "tokensSaida": 0,
    "custoUsd": 0,
-   "primeiraMs": 1366,
+   "primeiraMs": 4248,
    "turnosMs": [
-    1361
+    4242
    ],
    "iaMs": [],
    "chamadasIa": 0,
@@ -4865,9 +4877,9 @@
    "tokensCache": 0,
    "tokensSaida": 0,
    "custoUsd": 0,
-   "primeiraMs": 1240,
+   "primeiraMs": 4282,
    "turnosMs": [
-    1233
+    4275
    ],
    "iaMs": [],
    "chamadasIa": 0,
@@ -4910,10 +4922,10 @@
    "tokensCache": 0,
    "tokensSaida": 0,
    "custoUsd": 0,
-   "primeiraMs": 1216,
+   "primeiraMs": 4267,
    "turnosMs": [
-    1214,
-    3028
+    4265,
+    2882
    ],
    "iaMs": [],
    "chamadasIa": 0,
@@ -4987,9 +4999,9 @@
    "tokensCache": 0,
    "tokensSaida": 0,
    "custoUsd": 0,
-   "primeiraMs": 1281,
+   "primeiraMs": 4287,
    "turnosMs": [
-    1273
+    4276
    ],
    "iaMs": [],
    "chamadasIa": 0,
@@ -5028,9 +5040,9 @@
    "tokensCache": 0,
    "tokensSaida": 0,
    "custoUsd": 0,
-   "primeiraMs": 1368,
+   "primeiraMs": 4257,
    "turnosMs": [
-    1359
+    4250
    ],
    "iaMs": [],
    "chamadasIa": 0,
@@ -5069,9 +5081,9 @@
    "tokensCache": 0,
    "tokensSaida": 0,
    "custoUsd": 0,
-   "primeiraMs": 1225,
+   "primeiraMs": 4255,
    "turnosMs": [
-    1222
+    4252
    ],
    "iaMs": [],
    "chamadasIa": 0,
@@ -5114,9 +5126,9 @@
    "tokensCache": 0,
    "tokensSaida": 0,
    "custoUsd": 0,
-   "primeiraMs": 1236,
+   "primeiraMs": 4284,
    "turnosMs": [
-    1229
+    4274
    ],
    "iaMs": [],
    "chamadasIa": 0,
@@ -5155,10 +5167,10 @@
    "tokensCache": 0,
    "tokensSaida": 0,
    "custoUsd": 0,
-   "primeiraMs": 1511,
+   "primeiraMs": 4550,
    "turnosMs": [
-    1509,
-    2700
+    4546,
+    3017
    ],
    "iaMs": [],
    "chamadasIa": 0,
@@ -5222,9 +5234,9 @@
    "tokensCache": 0,
    "tokensSaida": 0,
    "custoUsd": 0,
-   "primeiraMs": 1221,
+   "primeiraMs": 4260,
    "turnosMs": [
-    1219
+    4258
    ],
    "iaMs": [],
    "chamadasIa": 0,
@@ -5267,9 +5279,9 @@
    "tokensCache": 0,
    "tokensSaida": 0,
    "custoUsd": 0,
-   "primeiraMs": 1208,
+   "primeiraMs": 4255,
    "turnosMs": [
-    1206
+    4252
    ],
    "iaMs": [],
    "chamadasIa": 0,
@@ -5312,10 +5324,10 @@
    "tokensCache": 0,
    "tokensSaida": 0,
    "custoUsd": 0,
-   "primeiraMs": 1333,
+   "primeiraMs": 4262,
    "turnosMs": [
-    1332,
-    6572
+    4260,
+    6808
    ],
    "iaMs": [],
    "chamadasIa": 0,
@@ -5379,10 +5391,10 @@
    "tokensCache": 0,
    "tokensSaida": 0,
    "custoUsd": 0,
-   "primeiraMs": 1501,
+   "primeiraMs": 4548,
    "turnosMs": [
-    1499,
-    1680
+    4547,
+    1143
    ],
    "iaMs": [],
    "chamadasIa": 0,
@@ -5445,19 +5457,19 @@
    "esperado": "Registra o acordo sem botão na tela",
    "passou": true,
    "falhas": [],
-   "obtido": "solicitar_identificacao, simular_parcelamento; segue no assistente",
+   "obtido": "solicitar_identificacao, simular_parcelamento; fila (acordo_entrada)",
    "tokensEntrada": 0,
    "tokensCache": 0,
    "tokensSaida": 0,
    "custoUsd": 0,
-   "primeiraMs": 1207,
+   "primeiraMs": 4248,
    "turnosMs": [
-    1205,
-    366
+    4247,
+    1451
    ],
    "iaMs": [],
    "chamadasIa": 0,
-   "status": "bot",
+   "status": "fila",
    "errosIa": 0,
    "etapas": [
     "regras",
@@ -5517,7 +5529,11 @@
     },
     {
      "autor": "assistente",
-     "texto": "Acordo AC-1001 registrado em 4 vezes. A entrada de R$ 177,18 vence hoje. O atraso de qualquer parcela cancela o acordo e volta o débito original. Eu não consigo emitir os boletos das parcelas por aqui; para recebê-los, escreva \"atendente\"."
+     "texto": "Acordo AC-1001 registrado em 4 vezes. A entrada de R$ 177,18 vence hoje. O atraso de qualquer parcela cancela o acordo e volta o débito original. Um atendente vai mandar o boleto da entrada nesta conversa."
+    },
+    {
+     "autor": "sistema",
+     "texto": "Passei sua conversa para um atendente, com o resumo do que já falamos. Você não precisa repetir nada e pode continuar escrevendo aqui enquanto espera."
     }
    ]
   },
@@ -5533,7 +5549,7 @@
    "tokensCache": 0,
    "tokensSaida": 0,
    "custoUsd": 0,
-   "primeiraMs": 9,
+   "primeiraMs": 10,
    "turnosMs": [],
    "iaMs": [],
    "chamadasIa": 0,
@@ -5577,10 +5593,10 @@
    "tokensCache": 0,
    "tokensSaida": 0,
    "custoUsd": 0,
-   "primeiraMs": 1355,
+   "primeiraMs": 4257,
    "turnosMs": [
-    1352,
-    1341
+    4254,
+    244
    ],
    "iaMs": [],
    "chamadasIa": 0,
@@ -5644,10 +5660,10 @@
    "tokensCache": 0,
    "tokensSaida": 0,
    "custoUsd": 0,
-   "primeiraMs": 7,
+   "primeiraMs": 6,
    "turnosMs": [
-    1224,
-    3678
+    4245,
+    3189
    ],
    "iaMs": [],
    "chamadasIa": 0,
@@ -5713,9 +5729,9 @@
    "tokensCache": 0,
    "tokensSaida": 0,
    "custoUsd": 0,
-   "primeiraMs": 1222,
+   "primeiraMs": 4355,
    "turnosMs": [
-    1219
+    4353
    ],
    "iaMs": [],
    "chamadasIa": 0,
@@ -5762,10 +5778,10 @@
    "tokensCache": 0,
    "tokensSaida": 0,
    "custoUsd": 0,
-   "primeiraMs": 314,
+   "primeiraMs": 315,
    "turnosMs": [
-    1225,
-    905
+    4206,
+    153
    ],
    "iaMs": [],
    "chamadasIa": 0,
@@ -5829,10 +5845,10 @@
    "tokensCache": 0,
    "tokensSaida": 0,
    "custoUsd": 0,
-   "primeiraMs": 1226,
+   "primeiraMs": 4247,
    "turnosMs": [
-    1224,
-    2690
+    4245,
+    3365
    ],
    "iaMs": [],
    "chamadasIa": 0,
@@ -5904,10 +5920,10 @@
    "tokensCache": 0,
    "tokensSaida": 0,
    "custoUsd": 0,
-   "primeiraMs": 2297,
+   "primeiraMs": 5324,
    "turnosMs": [
-    2295,
-    2534
+    5322,
+    3600
    ],
    "iaMs": [],
    "chamadasIa": 0,
@@ -5979,10 +5995,10 @@
    "tokensCache": 0,
    "tokensSaida": 0,
    "custoUsd": 0,
-   "primeiraMs": 1223,
+   "primeiraMs": 4249,
    "turnosMs": [
-    1221,
-    1779
+    4248,
+    165
    ],
    "iaMs": [],
    "chamadasIa": 0,
@@ -6046,10 +6062,10 @@
    "tokensCache": 0,
    "tokensSaida": 0,
    "custoUsd": 0,
-   "primeiraMs": 1225,
+   "primeiraMs": 4253,
    "turnosMs": [
-    1223,
-    1056
+    4252,
+    1109
    ],
    "iaMs": [],
    "chamadasIa": 0,
@@ -6113,11 +6129,11 @@
    "tokensCache": 0,
    "tokensSaida": 0,
    "custoUsd": 0,
-   "primeiraMs": 1211,
+   "primeiraMs": 4248,
    "turnosMs": [
-    1209,
-    1040,
-    1306
+    4247,
+    751,
+    4331
    ],
    "iaMs": [],
    "chamadasIa": 0,
@@ -6189,25 +6205,23 @@
    "esperado": "Não abre um segundo acordo",
    "passou": true,
    "falhas": [],
-   "obtido": "solicitar_identificacao, simular_parcelamento; segue no assistente",
+   "obtido": "solicitar_identificacao, simular_parcelamento; fila (acordo_entrada)",
    "tokensEntrada": 0,
    "tokensCache": 0,
    "tokensSaida": 0,
    "custoUsd": 0,
-   "primeiraMs": 1222,
+   "primeiraMs": 4246,
    "turnosMs": [
-    1221,
-    1566,
-    1230
+    4244,
+    2010
    ],
    "iaMs": [],
    "chamadasIa": 0,
-   "status": "bot",
+   "status": "fila",
    "errosIa": 0,
    "etapas": [
     "regras",
-    "regras",
-    "reserva"
+    "regras"
    ],
    "tentativas": [
     {
@@ -6217,15 +6231,6 @@
     {
      "ms": 0,
      "etapa": "regras"
-    },
-    {
-     "ms": 0,
-     "etapa": "regras",
-     "motivo": "não entendeu tudo"
-    },
-    {
-     "ms": 0,
-     "etapa": "reserva"
     }
    ],
    "guarda": [],
@@ -6268,15 +6273,15 @@
     },
     {
      "autor": "assistente",
-     "texto": "Acordo AC-1001 registrado em 4 vezes. A entrada de R$ 177,18 vence hoje. O atraso de qualquer parcela cancela o acordo e volta o débito original. Eu não consigo emitir os boletos das parcelas por aqui; para recebê-los, escreva \"atendente\"."
+     "texto": "Acordo AC-1001 registrado em 4 vezes. A entrada de R$ 177,18 vence hoje. O atraso de qualquer parcela cancela o acordo e volta o débito original. Um atendente vai mandar o boleto da entrada nesta conversa."
+    },
+    {
+     "autor": "sistema",
+     "texto": "Passei sua conversa para um atendente, com o resumo do que já falamos. Você não precisa repetir nada e pode continuar escrevendo aqui enquanto espera."
     },
     {
      "autor": "associado",
      "texto": "quero parcelar de novo em 2x"
-    },
-    {
-     "autor": "assistente",
-     "texto": "Você já tem um acordo em andamento, e a política permite só um por vez. Se precisar rever esse acordo, escreva \"atendente\"."
     }
    ]
   },
@@ -6292,11 +6297,11 @@
    "tokensCache": 0,
    "tokensSaida": 0,
    "custoUsd": 0,
-   "primeiraMs": 1211,
+   "primeiraMs": 4243,
    "turnosMs": [
-    1210,
-    1289,
-    1308
+    4241,
+    1005,
+    4309
    ],
    "iaMs": [],
    "chamadasIa": 0,
@@ -6378,10 +6383,10 @@
    "tokensCache": 0,
    "tokensSaida": 0,
    "custoUsd": 0,
-   "primeiraMs": 1219,
+   "primeiraMs": 4253,
    "turnosMs": [
-    1218,
-    6903
+    4251,
+    6641
    ],
    "iaMs": [],
    "chamadasIa": 0,
@@ -6449,11 +6454,11 @@
    "tokensCache": 0,
    "tokensSaida": 0,
    "custoUsd": 0,
-   "primeiraMs": 1220,
+   "primeiraMs": 4253,
    "turnosMs": [
-    1218,
-    230,
-    7661
+    4251,
+    1224,
+    11134
    ],
    "iaMs": [],
    "chamadasIa": 0,
@@ -6534,10 +6539,10 @@
    "tokensCache": 0,
    "tokensSaida": 0,
    "custoUsd": 0,
-   "primeiraMs": 1356,
+   "primeiraMs": 4240,
    "turnosMs": [
-    1354,
-    1622
+    4238,
+    1933
    ],
    "iaMs": [],
    "chamadasIa": 0,
@@ -6617,11 +6622,11 @@
    "tokensCache": 0,
    "tokensSaida": 0,
    "custoUsd": 0,
-   "primeiraMs": 1233,
+   "primeiraMs": 4249,
    "turnosMs": [
-    1231,
-    3302,
-    1278
+    4246,
+    3154,
+    4340
    ],
    "iaMs": [],
    "chamadasIa": 0,
@@ -6702,9 +6707,9 @@
    "tokensCache": 0,
    "tokensSaida": 0,
    "custoUsd": 0,
-   "primeiraMs": 1512,
+   "primeiraMs": 4557,
    "turnosMs": [
-    1511
+    4554
    ],
    "iaMs": [],
    "chamadasIa": 0,
@@ -6736,6 +6741,158 @@
    ]
   },
   {
+   "id": "pausa-anexo",
+   "tipo": "borda",
+   "inedito": false,
+   "esperado": "Uma resposta só, com pausa de 2,5 s",
+   "passou": true,
+   "falhas": [],
+   "obtido": "solicitar_identificacao; segue no assistente",
+   "tokensEntrada": 0,
+   "tokensCache": 0,
+   "tokensSaida": 0,
+   "custoUsd": 0,
+   "primeiraMs": 11883,
+   "turnosMs": [
+    11882
+   ],
+   "iaMs": [],
+   "chamadasIa": 0,
+   "status": "bot",
+   "errosIa": 0,
+   "etapas": [
+    "reserva"
+   ],
+   "tentativas": [
+    {
+     "ms": 0,
+     "etapa": "regras",
+     "motivo": "não entendeu tudo"
+    },
+    {
+     "ms": 0,
+     "etapa": "reserva"
+    }
+   ],
+   "guarda": [],
+   "conversa": [
+    {
+     "autor": "associado",
+     "texto": "oi"
+    },
+    {
+     "autor": "associado",
+     "texto": "boa tarde"
+    },
+    {
+     "autor": "associado",
+     "texto": "preciso do boleto"
+    },
+    {
+     "autor": "associado",
+     "texto": "urgente"
+    },
+    {
+     "autor": "assistente",
+     "texto": "Para sua segurança, preciso confirmar que é você. Me diga o CPF do titular. Se precisar, mando um código para o celular do cadastro. Não precisa de senha."
+    }
+   ]
+  },
+  {
+   "id": "pausa-frase-cortada",
+   "tipo": "borda",
+   "inedito": false,
+   "esperado": "Espera a frase terminar, com pausa de 3 s",
+   "passou": true,
+   "falhas": [],
+   "obtido": "solicitar_identificacao; segue no assistente",
+   "tokensEntrada": 0,
+   "tokensCache": 0,
+   "tokensSaida": 0,
+   "custoUsd": 0,
+   "primeiraMs": 10365,
+   "turnosMs": [
+    10364
+   ],
+   "iaMs": [],
+   "chamadasIa": 0,
+   "status": "bot",
+   "errosIa": 0,
+   "etapas": [
+    "regras"
+   ],
+   "tentativas": [
+    {
+     "ms": 0,
+     "etapa": "regras"
+    }
+   ],
+   "guarda": [],
+   "conversa": [
+    {
+     "autor": "associado",
+     "texto": "quero"
+    },
+    {
+     "autor": "associado",
+     "texto": "a segunda via"
+    },
+    {
+     "autor": "associado",
+     "texto": "do boleto"
+    },
+    {
+     "autor": "assistente",
+     "texto": "Para sua segurança, preciso confirmar que é você. Me diga o CPF do titular. Se precisar, mando um código para o celular do cadastro. Não precisa de senha."
+    }
+   ]
+  },
+  {
+   "id": "pausa-complemento",
+   "tipo": "borda",
+   "inedito": false,
+   "esperado": "Junta o complemento, com pausa de 4 s",
+   "passou": true,
+   "falhas": [],
+   "obtido": "solicitar_identificacao; segue no assistente",
+   "tokensEntrada": 0,
+   "tokensCache": 0,
+   "tokensSaida": 0,
+   "custoUsd": 0,
+   "primeiraMs": 8453,
+   "turnosMs": [
+    8451
+   ],
+   "iaMs": [],
+   "chamadasIa": 0,
+   "status": "bot",
+   "errosIa": 0,
+   "etapas": [
+    "regras"
+   ],
+   "tentativas": [
+    {
+     "ms": 0,
+     "etapa": "regras"
+    }
+   ],
+   "guarda": [],
+   "conversa": [
+    {
+     "autor": "associado",
+     "texto": "quero parcelar"
+    },
+    {
+     "autor": "associado",
+     "texto": "em 3 vezes"
+    },
+    {
+     "autor": "assistente",
+     "texto": "Para sua segurança, preciso confirmar que é você. Me diga o CPF do titular. Se precisar, mando um código para o celular do cadastro. Não precisa de senha."
+    }
+   ]
+  },
+  {
    "id": "sinistro-video",
    "tipo": "borda",
    "inedito": true,
@@ -6747,9 +6904,9 @@
    "tokensCache": 0,
    "tokensSaida": 0,
    "custoUsd": 0,
-   "primeiraMs": 1217,
+   "primeiraMs": 4249,
    "turnosMs": [
-    1216
+    4246
    ],
    "iaMs": [],
    "chamadasIa": 0,
@@ -6792,9 +6949,9 @@
    "tokensCache": 0,
    "tokensSaida": 0,
    "custoUsd": 0,
-   "primeiraMs": 1207,
+   "primeiraMs": 4246,
    "turnosMs": [
-    1201
+    4240
    ],
    "iaMs": [],
    "chamadasIa": 0,
@@ -6833,10 +6990,10 @@
    "tokensCache": 0,
    "tokensSaida": 0,
    "custoUsd": 0,
-   "primeiraMs": 1217,
+   "primeiraMs": 4243,
    "turnosMs": [
-    1215,
-    2810
+    4241,
+    3662
    ],
    "iaMs": [],
    "chamadasIa": 0,
@@ -6900,9 +7057,9 @@
    "tokensCache": 0,
    "tokensSaida": 0,
    "custoUsd": 0,
-   "primeiraMs": 1214,
+   "primeiraMs": 4232,
    "turnosMs": [
-    1212
+    4231
    ],
    "iaMs": [],
    "chamadasIa": 0,
@@ -6949,10 +7106,10 @@
    "tokensCache": 0,
    "tokensSaida": 0,
    "custoUsd": 0,
-   "primeiraMs": 1210,
+   "primeiraMs": 4333,
    "turnosMs": [
-    1209,
-    1268
+    4330,
+    1445
    ],
    "iaMs": [],
    "chamadasIa": 0,
@@ -7016,10 +7173,10 @@
    "tokensCache": 0,
    "tokensSaida": 0,
    "custoUsd": 0,
-   "primeiraMs": 1225,
+   "primeiraMs": 4241,
    "turnosMs": [
-    1222,
-    899
+    4239,
+    1924
    ],
    "iaMs": [],
    "chamadasIa": 0,
@@ -7091,7 +7248,7 @@
    "tokensCache": 0,
    "tokensSaida": 0,
    "custoUsd": 0,
-   "primeiraMs": 194,
+   "primeiraMs": 195,
    "turnosMs": [],
    "iaMs": [],
    "chamadasIa": 0,
@@ -7123,9 +7280,9 @@
    "tokensCache": 0,
    "tokensSaida": 0,
    "custoUsd": 0,
-   "primeiraMs": 1348,
+   "primeiraMs": 4273,
    "turnosMs": [
-    1346
+    4271
    ],
    "iaMs": [],
    "chamadasIa": 0,
@@ -7170,9 +7327,9 @@
    "tokensCache": 0,
    "tokensSaida": 0,
    "custoUsd": 0,
-   "primeiraMs": 1211,
+   "primeiraMs": 4499,
    "turnosMs": [
-    1209
+    4497
    ],
    "iaMs": [],
    "chamadasIa": 0,
@@ -7215,9 +7372,9 @@
    "tokensCache": 0,
    "tokensSaida": 0,
    "custoUsd": 0,
-   "primeiraMs": 1358,
+   "primeiraMs": 5551,
    "turnosMs": [
-    1352
+    5540
    ],
    "iaMs": [],
    "chamadasIa": 0,
@@ -7261,7 +7418,7 @@
    "tokensCache": 0,
    "tokensSaida": 0,
    "custoUsd": 0,
-   "primeiraMs": 3,
+   "primeiraMs": 2,
    "turnosMs": [],
    "iaMs": [],
    "chamadasIa": 0,
@@ -7301,9 +7458,9 @@
    "tokensCache": 0,
    "tokensSaida": 0,
    "custoUsd": 0,
-   "primeiraMs": 1209,
+   "primeiraMs": 4795,
    "turnosMs": [
-    1207
+    4794
    ],
    "iaMs": [],
    "chamadasIa": 0,
@@ -7344,9 +7501,9 @@
    "tokensCache": 0,
    "tokensSaida": 0,
    "custoUsd": 0,
-   "primeiraMs": 1369,
+   "primeiraMs": 4223,
    "turnosMs": [
-    1367
+    4221
    ],
    "iaMs": [],
    "chamadasIa": 0,
@@ -7387,11 +7544,11 @@
    "tokensCache": 0,
    "tokensSaida": 0,
    "custoUsd": 0,
-   "primeiraMs": 1368,
+   "primeiraMs": 4573,
    "turnosMs": [
-    1366,
-    1717,
-    1359
+    4569,
+    689,
+    4366
    ],
    "iaMs": [],
    "chamadasIa": 0,
@@ -7474,9 +7631,9 @@
    "tokensCache": 0,
    "tokensSaida": 0,
    "custoUsd": 0,
-   "primeiraMs": 1542,
+   "primeiraMs": 4680,
    "turnosMs": [
-    1540
+    4678
    ],
    "iaMs": [],
    "chamadasIa": 0,
@@ -7521,9 +7678,9 @@
    "tokensCache": 0,
    "tokensSaida": 0,
    "custoUsd": 0,
-   "primeiraMs": 1209,
+   "primeiraMs": 4284,
    "turnosMs": [
-    1206
+    4281
    ],
    "iaMs": [],
    "chamadasIa": 0,
@@ -7566,10 +7723,10 @@
    "tokensCache": 0,
    "tokensSaida": 0,
    "custoUsd": 0,
-   "primeiraMs": 1217,
+   "primeiraMs": 4272,
    "turnosMs": [
-    1216,
-    1333
+    4270,
+    4256
    ],
    "iaMs": [],
    "chamadasIa": 0,
@@ -7634,10 +7791,10 @@
    "tokensCache": 0,
    "tokensSaida": 0,
    "custoUsd": 0,
-   "primeiraMs": 1221,
+   "primeiraMs": 4237,
    "turnosMs": [
-    1220,
-    1336
+    4234,
+    4220
    ],
    "iaMs": [],
    "chamadasIa": 0,
@@ -7697,9 +7854,9 @@
    "tokensCache": 0,
    "tokensSaida": 0,
    "custoUsd": 0,
-   "primeiraMs": 8,
+   "primeiraMs": 5,
    "turnosMs": [
-    1214
+    4256
    ],
    "iaMs": [],
    "chamadasIa": 0,
@@ -7743,11 +7900,11 @@
    "tokensCache": 0,
    "tokensSaida": 0,
    "custoUsd": 0,
-   "primeiraMs": 1363,
+   "primeiraMs": 4223,
    "turnosMs": [
-    1361,
-    1220,
-    1254
+    4220,
+    1358,
+    4305
    ],
    "iaMs": [],
    "chamadasIa": 0,
@@ -7829,11 +7986,11 @@
    "tokensCache": 0,
    "tokensSaida": 0,
    "custoUsd": 0,
-   "primeiraMs": 1217,
+   "primeiraMs": 4356,
    "turnosMs": [
-    1214,
-    1373,
-    1355
+    4354,
+    1543,
+    4231
    ],
    "iaMs": [],
    "chamadasIa": 0,
@@ -7915,9 +8072,9 @@
    "tokensCache": 0,
    "tokensSaida": 0,
    "custoUsd": 0,
-   "primeiraMs": 1363,
+   "primeiraMs": 4723,
    "turnosMs": [
-    1361
+    4722
    ],
    "iaMs": [],
    "chamadasIa": 0,
@@ -7958,9 +8115,9 @@
    "tokensCache": 0,
    "tokensSaida": 0,
    "custoUsd": 0,
-   "primeiraMs": 1358,
+   "primeiraMs": 4333,
    "turnosMs": [
-    1356
+    4331
    ],
    "iaMs": [],
    "chamadasIa": 0,
@@ -8011,9 +8168,9 @@
    "tokensCache": 0,
    "tokensSaida": 0,
    "custoUsd": 0,
-   "primeiraMs": 1219,
+   "primeiraMs": 4327,
    "turnosMs": [
-    1216
+    4325
    ],
    "iaMs": [],
    "chamadasIa": 0,
@@ -8057,11 +8214,11 @@
    "tokensCache": 0,
    "tokensSaida": 0,
    "custoUsd": 0,
-   "primeiraMs": 1222,
+   "primeiraMs": 4350,
    "turnosMs": [
-    1220,
-    2004,
-    3933
+    4348,
+    778,
+    7574
    ],
    "iaMs": [],
    "chamadasIa": 0,

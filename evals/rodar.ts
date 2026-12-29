@@ -1,5 +1,6 @@
 /**
- * npm run eval [-- --casos=a,b] [--vezes=3] [--paralelo=4] [--etapas=regras,local,api] [--sem-ia]
+ * npm run eval [-- --casos=a,b] [--vezes=3] [--paralelo=4] [--etapas=regras,local,api] [--sem-ia] [--prova]
+ * --prova roda as 20 frases de prova.ts no lugar dos casos.
  * Roda cada caso contra o sistema inteiro (HTTP, fila, Postgres, ERP simulado a 3 s) com a IA cadastrada no painel.
  */
 import { randomUUID } from 'node:crypto';
@@ -23,9 +24,11 @@ import { limitador } from '../server/erp/limitador.ts';
 import { silenciarLog } from '../server/log.ts';
 import { criarSimulador } from '../simulador/servidor.ts';
 import { type Caso, CASOS, type Passo } from './casos.ts';
+import { PROVA } from './prova.ts';
 
 const arg = (n: string) => process.argv.find((a) => a.startsWith(`--${n}=`))?.split('=')[1];
 const semIa = process.argv.includes('--sem-ia');
+const prova = process.argv.includes('--prova');
 const vezes = Number(arg('vezes') ?? 1);
 const paralelo = Number(arg('paralelo') ?? 6);
 const filtro = arg('casos')?.split(',');
@@ -207,7 +210,7 @@ const p95 = (xs: number[], q = 0.95) => { const o = [...xs].sort((a, b) => a - b
 const seg = (ms: number | null) => (ms === null ? '-' : `${(ms / 1000).toFixed(1).replace('.', ',')} s`);
 const reais = (usd: number, casas = 4) => `R$ ${(usd * config.cambio).toFixed(casas).replace('.', ',')}`;
 
-const casos = CASOS.filter((c) => !filtro || filtro.includes(c.id));
+const casos = (prova ? PROVA : CASOS).filter((c) => !filtro || filtro.includes(c.id));
 const nome = semIa ? 'sem IA (regras e palavras-chave)' : [etapas.regras && 'regras', comLocal && `${servidor!.modelo} local`, comApi && `${cfg!.modelo} (${cfg!.urlBase ?? cfg!.provedor})`].filter(Boolean).join(' > ');
 console.log(`${casos.length} casos x ${vezes}, etapas: ${nome}\n`);
 const naFila = limitador(paralelo);
@@ -250,7 +253,7 @@ const resumo = [
   ['Tokens da API: entrada e saída', `${entrada} e ${saida}`],
   ['Textos barrados pela guarda', String(resultados.reduce((s, r) => s + r.guarda.length, 0))],
 ];
-const md = `# Última execução dos evals
+const md = `# ${prova ? 'Prova com 20 frases' : 'Última execução dos evals'}
 
 Etapas: ${nome}. ${new Date().toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo' })}. ERP simulado com 3 s em todas as rotas. ${paralelo} casos em paralelo, ${vezes} ${vezes === 1 ? 'vez' : 'vezes'} cada.
 
@@ -266,7 +269,8 @@ ${resultados.map((r) => `| ${r.id}${r.origem ? ` (${r.origem})` : ''} | ${r.tipo
 `;
 if (!filtro) {
   mkdirSync('evals/resultados', { recursive: true });
-  const arq = `evals/resultados/${semIa ? 'sem-ia' : 'ultima'}`;
+  // Um arquivo por configuração, para uma medição não apagar a outra.
+  const arq = `evals/resultados/${prova ? 'prova-' : ''}${semIa ? 'sem-ia' : !comApi ? 'local' : !etapas.regras && !comLocal ? 'so-api' : 'ultima'}`;
   writeFileSync(`${arq}.md`, md);
   writeFileSync(`${arq}.json`, JSON.stringify({ modelo: nome, em: new Date().toISOString(), resumo: Object.fromEntries(resumo as [string, string][]), resultados }, null, 1));
   console.log(`\nTabela completa em ${arq}.md; conversas em ${arq}.json`);
