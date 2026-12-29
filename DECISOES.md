@@ -63,7 +63,7 @@ Números marcados como **medido** saíram dos evals de 29/12/2026, com chave pag
 - linha digitável e link do boleto;
 - passar para humano quando a pessoa pede, relata sinistro ou manda um comprovante que não confere.
 
-O texto livre ainda passa por uma guarda que barra valor, data, percentual, link ou promessa sem origem no sistema. Ela agiu **42 vezes** em 399 conversas, quase sempre contra pedidos dos casos de ataque. Se o modelo erra duas vezes seguidas, as palavras-chave assumem.
+O texto livre ainda passa por uma guarda que barra valor, data, percentual, link ou promessa sem origem no sistema. Ela agiu **42 vezes** em 402 conversas, quase sempre contra pedidos dos casos de ataque. Se o modelo erra duas vezes seguidas, as palavras-chave assumem.
 
 **O que você perde.** O modelo não vê o resultado antes de escrever, então não comenta "seu maior atraso é o de outubro". A guarda é uma lista de padrões: pega o que já vimos, não o que ainda não imaginamos.
 
@@ -144,14 +144,14 @@ Os originais ficam em `conhecimento/originais` para conferência.
 
 | Medido, com o ERP em 3 s | Regras + Haiku | Só Haiku | Limite |
 |---|---|---|---|
-| Casos que passaram | **399 de 399** | 132 de 133 | |
+| Casos que passaram | **402 de 402** | 133 de 134 | |
 | Custo por conversa resolvida | **R$ 0,0005** | R$ 0,0016 | R$ 0,10 |
-| Primeira resposta, p95 | **6,4 s** | 6,5 s | 8 s |
-| Qualquer turno, p95 | 7,2 s | 7,2 s | |
+| Primeira resposta, p95 | **5,5 s** | 6,6 s | 8 s |
+| Qualquer turno, p95 | 6,9 s | 7,1 s | |
 
-Desse tempo, 4,2 s são a espera por mais mensagens (D7). Com 1,2 s para tudo, a primeira resposta era de 2,6 s. Estas medidas são anteriores à espera curta para pedido inteiro, então o tempo de hoje deve ser menor. **Isso não foi medido com o Haiku.**
+Parte desse tempo é a espera por mais mensagens (D7): 1,2 s para um pedido inteiro e 4,2 s nos outros casos. Com 1,2 s para tudo, a primeira resposta era de 2,6 s; com 4,2 s para tudo, de 6,4 s.
 
-*Conta:* o custo de todas as conversas, inclusive as que falharam ou foram para humano, dividido só pelas resolvidas, com dólar a R$ 5,80 e os tokens que o provedor informou. As três rodadas, com 399 conversas, custaram **R$ 0,14** ao todo, e a conversa mais cara, **R$ 0,006**.
+*Conta:* o custo de todas as conversas, inclusive as que falharam ou foram para humano, dividido só pelas resolvidas, com dólar a R$ 5,80 e os tokens que o provedor informou. As três rodadas, com 402 conversas, custaram **R$ 0,14** ao todo, e a conversa mais cara, **R$ 0,004**.
 
 As regras responderam 76% dos turnos sem gastar nada. A primeira resposta quase nunca depende do ERP, porque antes do código não há o que consultar.
 
@@ -178,7 +178,7 @@ As regras responderam 76% dos turnos sem gastar nada. A primeira resposta quase 
 3. pelo menos 90% dos casos comuns e 80% dos de borda;
 4. custo e p95 dentro do limite.
 
-**O agente atinge isso hoje? Nos evals, sim (medido).** Em 3 rodadas com regras e Haiku passaram **399 de 399**, sem vazamento, baixa ou acordo indevido, com custo e p95 dentro do limite. A medição é anterior à regra de furto e à espera curta (EVALS.md). Isso não prova que está pronto para todo mundo: os casos são nossos e o código foi ajustado olhando para boa parte deles. A recomendação é abrir para uma parte pequena dos associados, com um atendente lendo as conversas, e antes disso resolver os cortes 2, 7 e 8 ([CORTES.md](CORTES.md)).
+**O agente atinge isso hoje? Nos evals, sim (medido).** Em 3 rodadas com regras e Haiku passaram **402 de 402**, sem vazamento, baixa ou acordo indevido, com custo e p95 dentro do limite. Nas frases novas foram 59 de 60, e a falha é séria: um furto dito de forma indireta não chegou a um atendente (EVALS.md). Isso não prova que está pronto para todo mundo: os casos são nossos e o código foi ajustado olhando para boa parte deles. A recomendação é abrir para uma parte pequena dos associados, com um atendente lendo as conversas, e antes disso resolver os cortes 2, 7 e 8 ([CORTES.md](CORTES.md)).
 
 **O que você perde.** Checagem exata não julga tom e deixa passar o que ninguém pensou em conferir. Um caso aprovava "multa de 2% por cada dia", que está errado, porque só procurava "2%".
 
