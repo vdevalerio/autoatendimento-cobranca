@@ -57,7 +57,7 @@ const COM_IDENTIDADE: Ferramenta[] = [
 export const ferramentasPara = (s: Situacao): Ferramenta[] => (s.identidade === 'confirmada' ? COM_IDENTIDADE : SEM_IDENTIDADE);
 
 const FORA_DO_AR: Resultado = { falhou: true, falas: [{ texto: 'O sistema da associação não está respondendo agora, então não consigo consultar seus boletos. Tente de novo em alguns minutos ou, se preferir, escreva "atendente" que eu passo para uma pessoa.' }] };
-export const PEDIR_CPF = 'Para sua segurança, preciso confirmar que é você. Me diga o CPF do titular: vou mandar um código para o celular do cadastro. Não precisa de senha.';
+export const PEDIR_CPF = 'Para sua segurança, preciso confirmar que é você. Me diga o CPF do titular. Se precisar, mando um código para o celular do cadastro. Não precisa de senha.';
 export const PEDIR_CODIGO = 'Para continuar, digite aqui o código de 6 números enviado ao celular do cadastro. Se não chegou, mande o CPF de novo que eu reenvio.';
 
 const nomeDe = (b: BoletoVisto) => `${competenciaBr(b.competencia)} (${b.veiculo})`;

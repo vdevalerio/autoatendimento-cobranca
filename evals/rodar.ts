@@ -94,7 +94,7 @@ async function rodar(caso: Caso): Promise<Resultado> {
     }
     const mandar = async (texto: string, id = randomUUID(), anexo?: { tipo: string; base64: string }, avulso?: 'figurinha' | 'outro') => {
       if (caso.canal) {
-        await receberDoCanal(servicos, caso.canal, { contato: '5562900000000', idExterno: id, texto, avulso,
+        await receberDoCanal(servicos, caso.canal, { contato: caso.contato ?? '5562900000000', idExterno: id, texto, avulso,
           midia: anexo && { classe: classeDe(anexo.tipo), tipo: anexo.tipo, dados: Buffer.from(anexo.base64, 'base64') } });
         cid ||= (await banco.query('SELECT id FROM conversas')).rows[0].id;
         return;
@@ -107,7 +107,7 @@ async function rodar(caso: Caso): Promise<Resultado> {
     const assentar = async () => {
       const fim = Date.now() + LIMITE_PASSO_MS;
       for (;;) {
-        const r = await uma(`SELECT c.status, c.processar_em IS NULL AND c.trava IS NULL AS livre,
+        const r = await uma(`SELECT c.status, c.processar_em IS NULL AND c.trava IS NULL AND c.conferindo_ate IS NULL AS livre,
           NOT EXISTS (SELECT 1 FROM propostas WHERE conversa_id=c.id AND estado='enviando') AS sem_envio,
           NOT EXISTS (SELECT 1 FROM anexos WHERE conversa_id=c.id AND estado IN ('baixar','transcrever')) AS ouvido,
           (SELECT autor FROM mensagens WHERE conversa_id=c.id ORDER BY id DESC LIMIT 1) AS ultimo FROM conversas c WHERE id=$1`);
