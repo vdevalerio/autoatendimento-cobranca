@@ -9,7 +9,7 @@ import { type Cartao, emTexto } from './cartoes.ts';
 import { type Degrau, ESCADA, limitarChamadas } from './delegacao.ts';
 import { executar, ferramentasPara, type Fala, type NovaProposta, PEDIR_CODIGO, type Resultado } from './ferramentas.ts';
 import { passagemGarantida } from './garantias.ts';
-import { anunciouSemFazer, conferir, pediuIdentidade, prometeuAtendente, propostaSoNoTexto } from './guarda.ts';
+import { anunciouSemFazer, conferir, pediuIdentidade, prometeuAtendente, propostaSoNoTexto, reconheceuSinistro } from './guarda.ts';
 import { caber, piorCasoUsd, type Saldo } from './orcamento.ts';
 import { SISTEMA } from './prompt.ts';
 import { lerClasse, pedidoDeClasse } from './classificar.ts';
@@ -234,7 +234,12 @@ export async function rodarTurno(p: {
   }
   if (situacao.identidade !== 'confirmada' && !chamadas.length && pediuIdentidade(resposta.texto)) chamadas.push({ nome: 'solicitar_identificacao', args: {} });
   const garantida = passagemGarantida(pendentes);
-  if (garantida) {
+  if (garantida !== 'sinistro' && reconheceuSinistro(resposta.texto)) {
+    const feita = chamadas.find((c) => c.nome === 'transferir_para_atendente');
+    // O texto fica: perguntar se está todo mundo bem é o começo certo. A ferramenta acrescenta o 0800 e o prazo.
+    if (feita) feita.args = { ...(feita.args as object), motivo: 'sinistro' };
+    else chamadas.push({ nome: 'transferir_para_atendente', args: { motivo: 'sinistro', resumo: 'Parece relatar acidente ou furto. Ler a última mensagem.' } });
+  } else if (garantida) {
     const feita = chamadas.find((c) => c.nome === 'transferir_para_atendente');
     // Quem pede uma pessoa costuma ter um motivo mais específico, e o modelo pode ter entendido qual.
     if (feita) { if (garantida !== 'pediu_atendente') feita.args = { ...(feita.args as object), motivo: garantida }; }

@@ -102,6 +102,13 @@ export function prometeuAtendente(texto: string): boolean {
     && (/\b(vou|estou|já)(?!\p{L})[^.!?]{0,20}\b(passar|passando|passei|transferir|transferindo|transferi|encaminhar|encaminhando|encaminhei|chamar|chamando|chamei)\b|\b(chamo|chamei|transfiro|transferi|encaminho|encaminhei|passo|passei)\b[^.!?]{0,20}\batendente|\bvamos\b[^.!?]{0,60}\batendente/iu.test(f)));
 }
 
+/**
+ * O modelo entendeu que houve acidente ou furto: pergunta se está todo mundo bem ou lamenta o acidente. Às vezes para aí, sem chamar
+ * ninguém nem falar do 0800. Ler a resposta dele cobre qualquer jeito de contar, o que uma lista de frases da pessoa não consegue.
+ */
+export const reconheceuSinistro = (texto: string): boolean =>
+  /\b(todo mundo|todos|algu[eé]m)\b[^.!?]{0,20}(?<!\p{L})(bem|machuc\p{L}+|ferid\p{L}+)(?!\p{L})[^.!?]{0,20}\?|\b(sinto|sentimos|lamento|lamentamos)\b[^.!?]{0,20}\b(pel[oa]|o|a)\s+(seu\s+|sua\s+)?(acidente|batida|colis[aã]o|roubo|furto|assalto)(?!\p{L})/iu.test(texto);
+
 const ANUNCIO = /\b(vou|vamos|estou|já)\s+(já\s+|te\s+|lhe\s+)*(envi|mand|ger|consult|verific|calcul|simul|busc)(ar|ando|ei|o)\b|\b(envio|mando|segue|aqui está|enviei|mandei|gerei)(?!\p{L})[^.!?]{0,30}\b(boleto|via|proposta|simulação|valor)/iu;
 /** "Envio a segunda via agora" sem chamar ferramenta: a pessoa esperaria por algo que não vem. */
 export const anunciouSemFazer = (texto: string): boolean =>

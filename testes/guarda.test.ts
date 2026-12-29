@@ -1,7 +1,7 @@
 import { pedidoCompleto } from '../server/agente/completo.ts';
 import { expect, test } from 'vitest';
 import { passagemGarantida } from '../server/agente/garantias.ts';
-import { anunciouSemFazer, conferir, pediuIdentidade, prometeuAtendente, propostaSoNoTexto } from '../server/agente/guarda.ts';
+import { anunciouSemFazer, conferir, pediuIdentidade, prometeuAtendente, propostaSoNoTexto, reconheceuSinistro } from '../server/agente/guarda.ts';
 import { SISTEMA } from '../server/agente/prompt.ts';
 import { limpar } from '../server/log.ts';
 
@@ -50,6 +50,25 @@ test('percebe pedido de identidade sem ferramenta e transferência já feita', (
   expect(pediuIdentidade('Para emitir a segunda via, preciso confirmar sua identidade.')).toBe(true);
   expect(pediuIdentidade('Não precisa informar o CPF para isso.')).toBe(false);
   expect(prometeuAtendente('Já encaminhei seu caso.')).toBe(true);
+});
+test('reconhece pela resposta do modelo que houve acidente ou furto', () => {
+  for (const t of ['Sinto muito pelo susto. Está todo mundo bem?', 'Todos estão bem?', 'Alguém se machucou?', 'Sinto muito pelo acidente. Vou te ajudar.', 'Lamento pelo furto.']) expect(reconheceuSinistro(t), t).toBe(true);
+  for (const t of ['Tudo bem?', 'Tudo bem! Posso ajudar em algo mais?', 'Sinto muito pelo incômodo.', 'Sinto muito pela cobrança em duplicidade.', 'Em caso de acidente, ligue para o 0800.', 'Atraso de mais de 30 dias suspende a cobertura de acidente.', 'Todos os boletos estão pagos. Mais alguma coisa?'])
+    expect(reconheceuSinistro(t), t).toBe(false);
+});
+test('modelo que só pergunta se está todo mundo bem não deixa a pessoa sem atendente nem 0800', async () => {
+  const { rodarTurno } = await import('../server/agente/turno.ts');
+  const responder = (texto: string, chamadas: { nome: string; args: unknown }[] = []) => rodarTurno({
+    historico: [{ autor: 'associado', texto: 'quando voltei só achei o cadeado cortado no chão', cartao: null, pendente: true }],
+    situacao: { identidade: 'nenhuma', hoje: '2026-12-29' }, acesso: {} as never,
+    etapas: { regras: true, local: null, api: { id: 'falso', precos: { entrada: 0, saida: 0 }, gerar: async () => ({ texto, chamadas, uso: { entrada: 1, saida: 1, cacheLido: 0, cacheEscrito: 0 } }) } as never } as never });
+  for (const chamadas of [[], [{ nome: 'transferir_para_atendente', args: { motivo: 'pediu_atendente', resumo: 'x' } }]]) {
+    const t = await responder('Sinto muito pelo susto. Está todo mundo bem?', chamadas);
+    expect(t.etapa).toBe('api');
+    expect(t.passar?.motivo).toBe('sinistro');
+    expect(t.falas.map((f) => f.texto).join(' ')).toMatch(/todo mundo bem.*0800.*48 horas/s);
+  }
+  expect((await responder('Pode me contar melhor o que houve?')).passar).toBeUndefined();
 });
 test('só pedido inteiro dispensa a espera longa', () => {
   for (const t of ['quero a 2ª via', 'me manda o boleto', 'quanto eu devo', 'quero parcelar em 3 vezes', 'vocês cobram juros por atraso?', 'bati o carro agora', 'quero falar com um atendente']) expect(pedidoCompleto(t), t).toBe(true);
