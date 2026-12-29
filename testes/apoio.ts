@@ -40,7 +40,7 @@ export async function subir(erp: Partial<Comportamento> = {}) {
   // Só a API por padrão: cada teste liga a etapa que quer ver.
   const rede: { buscar: Buscar } = { buscar: async () => { throw new Error('teste sem internet'); } };
   const etapas: Etapas = { regras: false, local: null, api: modelo, ouvintes: [] };
-  const servicos: Servicos = { banco, consulta: new ConsultaErp(new ClienteErp(url)), etapas: async () => etapas, deposito: new Deposito(banco, async (u, o) => rede.buscar(u, o), 5) };
+  const servicos: Servicos = { banco, consulta: new ConsultaErp(new ClienteErp(url)), etapas: async () => etapas, deposito: new Deposito(banco, async (u, o) => rede.buscar(u, o), 5), buscar: async (u, o) => rede.buscar(u, o) };
   const processador = new Processador(servicos);
   const entregador = new Entregador(banco, 20);
   const midias = new Midias(servicos, 20);

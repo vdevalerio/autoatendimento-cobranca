@@ -28,7 +28,7 @@ export interface DadosConfig {
 
 export class ErroConfig extends Error {}
 
-function validarUrl(u: string | null) {
+export function validarUrl(u: string | null) {
   if (!u) return;
   let url: URL;
   try { url = new URL(u); } catch { throw new ErroConfig('URL base inválida.'); }
@@ -43,7 +43,7 @@ export async function lerConfigPublica(b: Executor) {
     precoEntrada: Number(r.preco_entrada), precoSaida: Number(r.preco_saida), atualizadaEm: r.atualizada_em as Date };
 }
 
-async function chaveParaUsar(b: Executor, d: DadosConfig): Promise<string> {
+export async function chaveParaUsar(b: Executor, d: Pick<DadosConfig, 'provedor' | 'urlBase' | 'chave'>): Promise<string> {
   if (d.chave) return d.chave;
   const atual = (await b.query('SELECT * FROM config_ia')).rows[0];
   if (!atual) throw new ErroConfig('Informe a chave da API.');

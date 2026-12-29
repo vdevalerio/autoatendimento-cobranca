@@ -3,11 +3,14 @@ import { transacao, type Banco, type Executor } from '../banco.ts';
 import { type Cartao, paraCanal } from '../agente/cartoes.ts';
 import type { ConsultaErp } from '../erp/consulta.ts';
 import type { Etapas } from '../ia/config.ts';
+import type { Buscar } from '../modelos/buscar.ts';
 import type { Deposito } from '../modelos/deposito.ts';
 import { canalPorId, dividir } from '../canais/registro.ts';
 import { hmac, iguais } from '../segredos.ts';
 
-export interface Servicos { banco: Banco; consulta: ConsultaErp; etapas: () => Promise<Etapas>; deposito: Deposito }
+export interface Servicos { banco: Banco; consulta: ConsultaErp; etapas: () => Promise<Etapas>; deposito: Deposito;
+  /** Baixa de endereço público. Só os testes informam, para não usar a internet. */
+  buscar?: Buscar }
 
 export type Status = 'bot' | 'fila' | 'humano' | 'encerrada';
 export interface Conversa {

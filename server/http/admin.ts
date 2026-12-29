@@ -2,10 +2,12 @@ import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import { config } from '../config.ts';
 import type { Servicos } from '../conversa/conversa.ts';
+import { atualizarCatalogo, lerCatalogo, SERVICOS } from '../ia/catalogo.ts';
 import { ErroConfig, lerConfigPublica, lerEtapas, modeloParaTeste, ouvinteApi, ouvinteLocal, PRECOS, salvarConfig, salvarEtapas, servidorLocal, validarUrlLocal } from '../ia/config.ts';
 import { LIMITE_LOCAL_MS, modeloLocal } from '../ia/local.ts';
 import { custoUsd } from '../ia/tipos.ts';
 import { limpar, log } from '../log.ts';
+import { buscar } from '../modelos/buscar.ts';
 import { modelosAtivos } from '../modelos/motores.ts';
 import { exigir } from './sessao.ts';
 
@@ -14,6 +16,8 @@ const Config = z.object({
   modelo: z.string().trim().min(1).max(120), chave: z.string().trim().max(500).optional().transform((c) => c || undefined),
   precoEntrada: z.number().min(0).max(1000), precoSaida: z.number().min(0).max(1000),
 });
+
+const Alvo = Config.pick({ provedor: true, urlBase: true, chave: true });
 
 const Externo = (max: number) => z.string().trim().max(max).transform((v) => v || null).nullable().default(null);
 const EtapasEntrada = z.object({ regras: z.boolean(), localAtivo: z.boolean(), localUrl: Externo(300), localModelo: Externo(120),
@@ -43,7 +47,7 @@ function explicar(e: unknown, chave?: string): string {
 
 export function rotasAdmin(app: FastifyInstance, s: Servicos): void {
   const b = s.banco;
-  app.get('/api/admin/ia', async (req) => { await exigir(b, req, 'ia.configurar'); return { atual: (await lerConfigPublica(b)) ?? null, precos: PRECOS, etapas: await lerEtapas(b), ativos: await modelosAtivos(b) }; });
+  app.get('/api/admin/ia', async (req) => { await exigir(b, req, 'ia.configurar'); return { atual: (await lerConfigPublica(b)) ?? null, precos: PRECOS, servicos: SERVICOS.map(({ fonte: _f, ...x }) => x), etapas: await lerEtapas(b), ativos: await modelosAtivos(b) }; });
 
   app.put('/api/admin/ia', async (req, r) => {
     const eu = await exigir(b, req, 'ia.configurar');
@@ -51,6 +55,20 @@ export function rotasAdmin(app: FastifyInstance, s: Servicos): void {
     try { await salvarConfig(b, d); } catch (e) { if (e instanceof ErroConfig) return r.code(400).send({ erro: e.message }); throw e; }
     log.info('config_ia_alterada', { por: eu.id, provedor: d.provedor, modelo: d.modelo, trocouChave: !!d.chave });
     return { atual: await lerConfigPublica(b) };
+  });
+
+  /** O que está guardado. POST porque o endereço é livre e pode ser interno: não deve parar no registro de acessos. */
+  app.post('/api/admin/ia/catalogo', async (req) => { await exigir(b, req, 'ia.configurar'); return lerCatalogo(b, Alvo.parse(req.body)); });
+
+  app.post('/api/admin/ia/catalogo/buscar', async (req, r) => {
+    const eu = await exigir(b, req, 'ia.configurar');
+    const d = Alvo.parse(req.body);
+    try {
+      const { aviso } = await atualizarCatalogo(b, s.buscar ?? buscar, d);
+      const c = await lerCatalogo(b, d);
+      log.info('catalogo_api_atualizado', { por: eu.id, provedor: d.provedor, modelos: c.modelos.length });
+      return { ...c, aviso };
+    } catch (e) { if (e instanceof ErroConfig) return r.code(400).send({ erro: e.message }); throw e; }
   });
 
   app.put('/api/admin/etapas', async (req, r) => {
