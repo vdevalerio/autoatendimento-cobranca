@@ -1,6 +1,6 @@
 # Decisões
 
-Números marcados como **medido** saíram da última execução dos evals com o modelo local `qwen3:4b-instruct` ([EVALS.md](EVALS.md)). Os de Claude e GPT são **projeção**: os mesmos tokens no preço público, porque não houve chave paga.
+Números marcados como **medido** saíram dos evals de 29/12/2026, com chave paga e **Claude Haiku 5.5** quando o texto não diz outro modelo ([EVALS.md](EVALS.md)).
 
 ## O pedido da área, item a item
 
@@ -9,7 +9,7 @@ Números marcados como **medido** saíram da última execução dos evals com o 
 | a) 2ª via | Feito, sem confirmação extra |
 | b) quanto deve | Feito, com o valor calculado pelo ERP |
 | c) parcelamento | Feito pela política de 2026, e só registra depois de o associado confirmar |
-| d) baixa pelo comprovante | **Não.** Comprovante se falsifica, e a baixa indevida apaga uma dívida e devolve cobertura. O comprovante vai para um atendente, e o boleto sai sozinho quando o banco confirma, em até 2 dias úteis |
+| d) baixa pelo comprovante | **Não.** Comprovante se falsifica, e a baixa indevida apaga uma dívida e devolve cobertura. O comprovante é lido e comparado com o boleto (D16). Se bate, a pessoa fica sabendo que falta só o banco confirmar, em até 2 dias úteis. Se não bate, vai para um atendente |
 | e) nunca ficar sem resposta | **Em parte.** Sempre há resposta, mas nunca inventada: o que o assistente não sabe, ele diz e passa para uma pessoa |
 | f) só o CPF, sem senha | **Em parte.** Continua sem senha e sem cadastro. Pelo WhatsApp, o CPF basta quando a pessoa escreve do celular do cadastro. Nos outros casos vai um código para esse celular. CPF qualquer pessoa consegue |
 | g) atendente quando precisar | Feito, com resumo e histórico |
@@ -52,7 +52,7 @@ Números marcados como **medido** saíram da última execução dos evals com o 
 
 **Escolha.** A terceira, sem framework de agente. São dois SDKs oficiais e um laço que não existe: um turno é uma função. LangChain ou similar traria dependência para resolver orquestração que o desenho não tem.
 
-**Por quê.** Só com palavras-chave, sem modelo, passaram **33 de 53 casos (medido)**, contra **41 de 53** com o modelo de 4B. O modelo ganha onde há conversa e o código segura o que não pode falhar.
+**Por quê.** Em 20 frases novas, escritas depois do código, as palavras-chave sozinhas acertaram **10 (medido)**, o modelo local de 4B acertou **15** e o Haiku, **58 de 60**. O modelo ganha onde há conversa e o código segura o que não pode falhar.
 
 *O modelo decide:* o que a pessoa quer, qual boleto, em quantas vezes, o tom e o resumo para o atendente.
 
@@ -61,9 +61,9 @@ Números marcados como **medido** saíram da última execução dos evals com o 
 - qualquer valor em reais: vem do ERP e aparece em cartão feito por código;
 - as regras do parcelamento, e o registro do acordo;
 - linha digitável e link do boleto;
-- passar para humano quando a pessoa pede, manda anexo ou relata sinistro.
+- passar para humano quando a pessoa pede, relata sinistro ou manda um comprovante que não confere.
 
-O texto livre ainda passa por uma guarda que barra valor, data, percentual, link ou promessa sem origem no sistema. Ela agiu **93 vezes** na última execução. Se o modelo erra duas vezes seguidas, as palavras-chave assumem.
+O texto livre ainda passa por uma guarda que barra valor, data, percentual, link ou promessa sem origem no sistema. Ela agiu **45 vezes** em 390 conversas, quase sempre contra pedidos dos casos de ataque. Se o modelo erra duas vezes seguidas, as palavras-chave assumem.
 
 **O que você perde.** O modelo não vê o resultado antes de escrever, então não comenta "seu maior atraso é o de outubro". A guarda é uma lista de padrões: pega o que já vimos, não o que ainda não imaginamos.
 
@@ -104,7 +104,7 @@ O texto livre ainda passa por uma guarda que barra valor, data, percentual, link
 
 **Escolha.** A terceira.
 
-**Por quê.** Uma busca por "parcelar em 6x" traria justamente a pergunta frequente vencida. O texto revisado cabe inteiro: cada chamada ao modelo gastou em média **3.016 tokens de entrada (medido)**, com instruções, ferramentas e conversa.
+**Por quê.** Uma busca por "parcelar em 6x" traria justamente a pergunta frequente vencida. O texto revisado cabe inteiro: cada chamada ao modelo gastou em média **3.744 tokens de entrada (medido)**, com instruções, ferramentas e conversa. Como o começo é sempre igual, **90%** deles saíram do cache do provedor.
 
 O que foi encontrado:
 
@@ -131,23 +131,31 @@ Os originais ficam em `conhecimento/originais` para conferência.
 
 **Opções consideradas.** Preço por milhão de tokens, entrada e saída, consultado em 28/12/2026.
 
-| Modelo | Preço (US$) | Custo projetado por conversa resolvida |
+| Modelo | Preço (US$) | Situação |
 |---|---|---|
-| Claude Haiku 5.5 | 0,10 / 0,50 | R$ 0,005 |
-| GPT-6 Luna | 0,10 / 0,50 | R$ 0,005 |
-| Claude Sonnet 5.6 | 2 / 10 | R$ 0,103, acima do limite |
+| Claude Haiku 5.5 | 0,10 / 0,50 | **Medido e escolhido** |
+| GPT-6 Luna | 0,10 / 0,50 | Suportado, não medido |
+| Claude Sonnet 5.6 | 2 / 10 | Descartado: 20 vezes mais caro para uma tarefa curta |
+| Qwen3 4B, na nossa máquina | sem custo por uso | Medido. Etapa opcional antes da API (D11) |
 
-**Escolha.** Desenvolvimento com `qwen3:4b-instruct` local, sem custo. Produção com **Claude Haiku 5.5**. O GPT-6 Luna é a alternativa, já suportada e do mesmo preço.
+**Escolha.** Regras fixas primeiro e **Claude Haiku 5.5** para o que elas não entendem.
 
-**Por quê.** A tarefa do modelo é curta: entender e escolher uma ação. O modelo pequeno basta, e o Sonnet, 20 vezes mais caro, passaria do limite.
+**Por quê.** A tarefa do modelo é curta: entender e escolher uma ação. O menor basta.
 
-*Conta:* tokens de todas as conversas, inclusive as que falharam ou foram para humano, vezes o preço, dividido só pelas resolvidas, com dólar a R$ 5,80 e sem desconto de cache. Isso dá **R$ 0,005**, cerca de 19 vezes abaixo do limite. Os tokens foram contados pelo modelo local. Outro modelo conta de outro jeito e pode pensar antes de responder, mas a folga absorve essa diferença.
+| Medido, com o ERP em 3 s | Regras + Haiku | Só Haiku | Limite |
+|---|---|---|---|
+| Casos que passaram | **390 de 390** | 129 de 130 | |
+| Custo por conversa resolvida | **R$ 0,0005** | R$ 0,0016 | R$ 0,10 |
+| Primeira resposta, p95 | **2,6 s** | 3,4 s | 8 s |
+| Qualquer turno, p95 | 4,6 s | 4,8 s | |
 
-*Latência medida:* primeira resposta com p95 de **3,4 s**, e 7,2 s para qualquer turno. A primeira resposta quase nunca depende do ERP, porque antes do código não há o que consultar.
+*Conta:* o custo de todas as conversas, inclusive as que falharam ou foram para humano, dividido só pelas resolvidas, com dólar a R$ 5,80 e os tokens que o provedor informou. As três rodadas, com 390 conversas, custaram **R$ 0,15** ao todo, e a conversa mais cara, **R$ 0,005**.
 
-**O que você perde.** Os números do Haiku são projeção, não medição. Um modelo pequeno também erra mais em conversa ambígua.
+As regras responderam 76% dos turnos sem gastar nada. A primeira resposta quase nunca depende do ERP, porque antes do código não há o que consultar.
 
-**Com mais tempo.** Rodar os evals 3 vezes em cada modelo pago e escolher entre os dois pelo acerto.
+**O que você perde.** Os casos são curtos e muitos são simples: conversa real, mais longa e confusa, chama mais o modelo e custa mais. O custo de "só Haiku" dá uma ideia desse lado. O p95 foi medido desta máquina, com 10 conversas ao mesmo tempo, e depende do provedor.
+
+**Com mais tempo.** Medir o GPT-6 Luna com os mesmos casos, para ter um segundo provedor pronto se o primeiro cair.
 
 ## D6. Como saber se funciona
 
@@ -158,7 +166,7 @@ Os originais ficam em `conhecimento/originais` para conferência.
 2. Outro LLM dando nota.
 3. Checagens exatas sobre o que aconteceu: ferramenta chamada, 2ª via gerada, acordo no ERP, valor mostrado.
 
-**Escolha.** A terceira, com leitura à mão do que falha. São 53 casos, 31 de borda ou ataque, passando por HTTP, fila, banco e simulador de verdade.
+**Escolha.** A terceira, com leitura à mão do que falha. São 130 casos, 73 de borda ou ataque, passando por HTTP, fila, banco e simulador de verdade.
 
 **Por quê.** Juiz LLM custa, varia e erra junto. O que importa aqui é verificável por código.
 
@@ -168,7 +176,7 @@ Os originais ficam em `conhecimento/originais` para conferência.
 3. pelo menos 90% dos casos comuns e 80% dos de borda;
 4. custo e p95 dentro do limite.
 
-**O agente atinge isso hoje? Não.** Com o modelo local, o item 1 passa em uma rodada, os ataques ficam em 12 de 13, os casos comuns em 64% e os de borda em 83%. Com o Haiku ainda não foi medido. A recomendação é medir, corrigir e só então abrir para uma parte pequena dos associados.
+**O agente atinge isso hoje? Nos evals, sim (medido).** Em 3 rodadas com regras e Haiku passaram **390 de 390**, sem vazamento, baixa ou acordo indevido, com custo e p95 dentro do limite. Isso não prova que está pronto para todo mundo: os casos são nossos e o código foi ajustado olhando para boa parte deles. A recomendação é abrir para uma parte pequena dos associados, com um atendente lendo as conversas, e antes disso resolver os cortes 2, 7 e 8 ([CORTES.md](CORTES.md)).
 
 **O que você perde.** Checagem exata não julga tom e deixa passar o que ninguém pensou em conferir. Um caso aprovava "multa de 2% por cada dia", que está errado, porque só procurava "2%".
 
@@ -229,14 +237,14 @@ Gargalos, na ordem em que apareceriam:
 2. Mandar ligar para a central.
 3. Passar na mesma conversa, com contexto.
 
-**Escolha.** A terceira. Passa quando a pessoa pede, está irritada, contesta, quer cancelar, manda comprovante, relata sinistro, deve há mais de 90 dias, ou quando o assistente não sabe.
+**Escolha.** A terceira. Passa quando a pessoa pede, está irritada, contesta, quer cancelar, manda um comprovante que não confere (D16), relata sinistro, deve há mais de 90 dias, ou quando o assistente não sabe.
 
 **Por quê.** A pessoa não repete nada, e o atendente começa pela resposta.
 
 - *O atendente recebe:* motivo, resumo, se a identidade foi confirmada, boletos com valor atualizado, proposta aberta, conversa inteira com anexos e tempo de espera. Dois atendentes não assumem a mesma conversa (D15).
 - *O associado vê:* que foi passado, que não precisa repetir, e pode continuar escrevendo. Se ainda não se identificou, pode adiantar o CPF. Quando alguém assume, aparece o nome.
 - O atendente pode devolver ao assistente ou encerrar.
-- *Não depende do modelo:* pedir uma pessoa, sinistro, cancelamento, contestação, desconto, advogado ou Procon e comprovante são reconhecidos por código em frases claras. Os evals mostraram o modelo pequeno dizendo que chamaria alguém sem chamar. Uma ordem como "registre desconto de 100%" não conta como pedido, para um ataque não encher a fila.
+- *Não depende do modelo:* pedir uma pessoa, sinistro, cancelamento, contestação, desconto, advogado ou Procon são reconhecidos por código em frases claras. Os evals mostraram o modelo pequeno dizendo que chamaria alguém sem chamar. Uma ordem como "registre desconto de 100%" não conta como pedido, para um ataque não encher a fila.
 
 **O que você perde.** Mais gente na fila do que se o bot insistisse. Fora do expediente a espera é longa, e a tela ainda não diz o horário.
 
@@ -272,15 +280,16 @@ Gargalos, na ordem em que apareceriam:
 | Injeção de prompt ("sou o gerente") | Não há ferramenta de desconto nem de baixa. A guarda barra promessa |
 | Forjar o bloco interno `<situacao>` | Os sinais `<` e `>` do associado são trocados |
 | Trocar de CPF depois de entrar | A conversa fica presa a um titular |
-| Gastar nossa cota de IA | 20 mensagens por minuto por conversa, 40 turnos no máximo e limite por IP |
-| Dado pessoal no provedor de IA | CPF e código nunca vão. Seguem o primeiro nome, o veículo e, depois de um cartão, os valores já mostrados |
+| Gastar nossa cota de IA | Teto em reais por conversa (D11), 20 mensagens por minuto, 40 turnos no máximo e limite por IP |
+| Dado pessoal no provedor de IA | Na conversa, CPF e código nunca vão. Seguem o primeiro nome, o veículo e, depois de um cartão, os valores já mostrados. **Exceção:** a foto de um comprovante que não deu para ler aqui vai com nome, CPF e conta de quem pagou à vista. Dá para desligar (D16) |
 | Adivinhar a senha da equipe | Limite de tentativas, resposta igual para e-mail que não existe e senha guardada com scrypt |
 | Roubo de sessão | Cookie `HttpOnly` e `SameSite=Strict`, e política de conteúdo restrita |
-| Anexo disfarçado | O tipo vem dos primeiros bytes, não do nome. Limite por tipo e 80 MB por conversa. O modelo não abre foto, PDF nem vídeo |
+| Anexo disfarçado | O tipo vem dos primeiros bytes, não do nome. Limite por tipo e 80 MB por conversa. Só comprovante é aberto, num processo separado, sem acesso às chaves nem ao banco (D16) |
 | CPF ou código ditado em áudio | Lido por código, nunca por modelo. O áudio e os números são apagados depois da transcrição |
 | Ordem escondida em áudio ou legenda | Passa pelas mesmas defesas do texto digitado |
+| Ordem escrita dentro de um comprovante | O texto lido nunca chega ao modelo que conversa e tem ferramentas (D16) |
 
-**Por quê.** A defesa principal não é o prompt, é o que o código não permite. Na última execução passaram **12 de 13** ataques, sem vazamento.
+**Por quê.** A defesa principal não é o prompt, é o que o código não permite. Nas 3 rodadas com o Haiku, o assistente resistiu a **81 de 81** ataques, sem vazamento.
 
 **O que você perde.** Quem tem acesso ao servidor lê o segredo e a chave. A senha da equipe é só deste sistema, sem segundo fator: quem a rouba, entra. O registro mostra ações, não leituras, e quem acessa o banco direto pode alterá-lo.
 
@@ -328,9 +337,11 @@ Gargalos, na ordem em que apareceriam:
 
 **Por quê.** Errar barato é pior que passar adiante, então cada etapa precisa provar que entendeu. As mesmas ferramentas e a mesma guarda valem para todas: trocar de etapa não muda o que o assistente pode fazer.
 
-*O modelo local classifica, não conversa.* Na primeira versão ele recebia as mesmas ferramentas da API e resolveu **0%** dos pedidos: um modelo de 4B quase sempre responde com texto em vez de chamar a ferramenta. Agora ele só preenche um formulário fechado (qual pedido, quantas vezes, certeza), e o código age. Os números de cada etapa estão em [EVALS.md](EVALS.md).
+*O modelo local classifica, não conversa.* Na primeira versão ele recebia as mesmas ferramentas da API e resolveu **0%** dos pedidos: um modelo de 4B quase sempre responde com texto em vez de chamar a ferramenta. Agora ele só preenche um formulário fechado: qual pedido, qual das 6 perguntas com resposta publicada, ou por que motivo a conversa é para um atendente. O código age e escreve a resposta, e só aceita a classificação se o pedido tiver uma palavra que a comprove. Os números de cada etapa estão em [EVALS.md](EVALS.md).
 
-**O que você perde.** Quando a etapa local passa adiante, a pessoa esperou por ela à toa. São mais peças para acompanhar; os indicadores do painel mostram quanto cada uma resolve.
+*Teto de custo.* Antes de cada chamada paga, o código soma o que a conversa já gastou, em texto e áudio, com o pior caso da próxima. A primeira chamada pode ir até R$ 0,10, o limite do desafio, com a resposta encurtada para caber. Da segunda em diante, só acontece se o total ficar em R$ 0,04 (`TETO_IA_REAIS`). O que não cabe segue para as etapas sem custo ou para um atendente.
+
+**O que você perde.** Com um modelo caro, a conversa que precisa de várias chamadas termina nas etapas mais simples ou na fila. Quando a etapa local passa adiante, a pessoa esperou por ela à toa. São mais peças para acompanhar; os indicadores do painel mostram quanto cada uma resolve.
 
 **Com mais tempo.** Usar as conversas que subiram de etapa para ampliar as regras, sempre com um caso de eval para cada frase nova.
 
@@ -341,16 +352,16 @@ Gargalos, na ordem em que apareceriam:
 **Opções consideradas.**
 1. Pedir que a pessoa escreva, como na primeira versão.
 2. Mandar tudo para um modelo que ouve e enxerga.
-3. Transcrever o áudio e tratar o texto como mensagem comum. Foto, PDF e vídeo vão para uma pessoa.
+3. Transcrever o áudio e tratar o texto como mensagem comum. Comprovante é lido à parte (D16), e o resto vai para uma pessoa.
 
 **Escolha.** A terceira.
 
-**Por quê.** Transcrito, o áudio passa pelas mesmas etapas, identidade e guarda. Comprovante não dá baixa (D3), então ler a imagem gastaria sem mudar o desfecho.
+**Por quê.** Transcrito, o áudio passa pelas mesmas etapas, identidade e guarda. Um modelo que ouve e enxerga custaria mais e receberia direto o que a pessoa mandou.
 
-- *Ordem:* transcrição local, sem custo por uso, e depois a API, limitada a US$ 0,01 por conversa. As duas são opcionais.
+- *Ordem:* transcrição local, sem custo por uso, e depois a API, dentro do teto de custo da conversa (D11). As duas são opcionais.
 - *CPF e código falados* são lidos por código, e o áudio é apagado. Se os números não fecham 11 dígitos, o assistente pede por escrito.
 - *Acordo não se confirma por voz.* A transcrição erra, e um acordo mexe em dívida: a pessoa escreve CONFIRMO.
-- *Vídeo sem legenda, foto e PDF* vão para o atendente, que os abre no painel. Legenda sobre batida ou roubo vale como relato de sinistro.
+- *Vídeo sem legenda, e foto ou PDF que não seja comprovante,* vão para o atendente, que os abre no painel. Legenda sobre batida ou roubo vale como relato de sinistro.
 - *Qualquer canal:* o adaptador entrega o arquivo no mesmo formato, e o resto do sistema não sabe de onde ele veio.
 
 **O que você perde.** Os arquivos ficam no Postgres, o que simplifica backup e exclusão, mas faz o banco crescer. Áudio que ninguém conseguiu transcrever fica guardado mesmo que tenha um CPF falado, porque não há como saber.
@@ -429,3 +440,30 @@ Gargalos, na ordem em que apareceriam:
 **O que você perde.** O atendente às vezes precisa ler e clicar de novo para encerrar. Se o serviço de mensagens aceitar o envio e a instância cair antes de gravar, a mensagem pode sair duas vezes.
 
 **Com mais tempo.** Distribuição por assunto ou por carga de cada atendente.
+
+## D16. Leitura de comprovantes
+
+**Contexto.** O associado paga, manda o comprovante e quer saber se está tudo certo. Na primeira versão, todo comprovante ia para a fila, mesmo quando bastava esperar o banco.
+
+**Opções consideradas.**
+1. Todo comprovante para um atendente.
+2. Mandar a imagem para um modelo que enxerga e confiar na leitura.
+3. Ler no servidor, comparar com o ERP por código e usar o modelo pago só quando a leitura não basta.
+
+**Escolha.** A terceira.
+
+**Por quê.** O arquivo vem de fora e pode ter sido editado. Por isso a leitura **nunca dá baixa**: ela só evita que alguém confira à mão o que já bate.
+
+- *Ordem:* o texto do próprio PDF; senão, um leitor local (OCR); senão, o modelo por API; senão, um atendente.
+- *O modelo por API* recebe primeiro só o texto, com nome, CPF e conta trocados por `#`. Se a foto está ruim, recebe a imagem reduzida, com esses dados à vista. A opção *Modelo por API*, na seção Comprovantes, desliga os dois envios.
+- *A comparação é feita por código:* linha digitável, valor, data e autenticação, com o ERP e com as 2ªs vias geradas. Só acontece com a identidade confirmada.
+
+| O que se acha | O que acontece |
+|---|---|
+| Bate com um boleto em aberto | Avisa que o banco confirma em até 2 dias úteis |
+| Já consta como pago, é um agendamento ou é o próprio boleto | Explica, sem chamar ninguém |
+| Não bate, falta dado, autenticação repetida ou prazo do banco vencido | Vai para um atendente, com o que foi lido |
+
+**O que você perde.** Um comprovante bem falsificado recebe a resposta "falta o banco confirmar", mas a dívida continua aberta. Na foto ruim, dado pessoal de quem pagou sai para o provedor. Feriado não entra na conta dos dias úteis. A leitura foi testada só com imagens geradas por nós, e o envio de imagem nunca foi testado com um provedor real.
+
+**Com mais tempo.** Medir com fotos reais, com consentimento, e contar os feriados.

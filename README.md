@@ -47,13 +47,15 @@ Cada pedido começa pela etapa mais barata e só sobe quando ela não resolve:
 1. **Regras fixas:** respondem na hora, quando entendem todas as palavras do pedido. Vêm ligadas.
 2. **Modelo local:** roda no seu servidor, sem custo por uso. Vem desligado.
 3. **Modelo por API:** OpenAI ou Anthropic, com a sua chave.
-4. **Atendente:** recebe a conversa com um resumo. Batida, roubo, comprovante e pedido de atendente vão direto para cá.
+4. **Atendente:** recebe a conversa com um resumo. Batida, roubo e pedido de atendente vão direto para cá.
 
 ### Modelo por API
 
 No painel, em **Inteligência artificial**, escolha o provedor, o modelo e informe a chave, use **Testar conexão** e salve. Vale na hora, sem reiniciar. Recomendado: `claude-haiku-5-5` ou `gpt-6-luna`.
 
 A tela lista os modelos e preços atuais de oito provedores (Anthropic, OpenAI, Gemini, Groq, OpenRouter, DeepSeek, Mistral e xAI), e **Buscar de novo** atualiza a lista. Também aceita outro endereço compatível. Sem internet, dá para digitar modelo e preço à mão.
+
+Cada conversa tem um teto de gasto com IA paga, `TETO_IA_REAIS` no `.env`, que vem em R$ 0,04. A primeira chamada pode ir até R$ 0,10. Depois do teto, a conversa segue nas etapas sem custo ou com um atendente. `0` desliga o modelo por API.
 
 Sem nenhum modelo, as regras respondem o que entendem e o resto usa palavras-chave ou vai para um atendente.
 
@@ -74,9 +76,15 @@ Com placa NVIDIA e o suporte dela no Docker, os motores usam a placa sozinhos. S
 
 Quem já tem um servidor compatível com a API da OpenAI, como Ollama ou vLLM, pode informar o endereço em **Inteligência artificial**, na opção **Usar um servidor externo**.
 
-### Áudio (opcional)
+### Áudio, fotos e documentos
 
-O associado pode mandar áudio, foto, PDF e vídeo pelo site e pelo WhatsApp. O áudio vira texto e segue as mesmas etapas; o resto vai para o atendente, que abre o arquivo no painel. Para transcrever, ligue uma das opções em **Inteligência artificial**:
+O associado pode mandar áudio, foto, PDF e vídeo pelo site e pelo WhatsApp.
+
+**Comprovante** é lido no servidor e comparado com o boleto. Se os dados batem, o associado é avisado de que o banco ainda vai confirmar; se não batem, vai para um atendente. O sistema nunca dá baixa. A leitura vem ligada e, na primeira foto, baixa 6 MB. Quando a foto está ruim e há um modelo por API, a imagem é enviada a ele; para impedir isso, desligue **Modelo por API** na seção **Comprovantes** da tela de IA.
+
+**Vídeo e outros arquivos** vão para o atendente, que os abre no painel.
+
+**Áudio** vira texto e segue as mesmas etapas. Para transcrever, ligue uma das opções em **Inteligência artificial**:
 
 - **No seu servidor:** escolha um modelo de áudio em **Modelos** e ligue a **Transcrição local**.
 - **Por API:** usa a chave da OpenAI já cadastrada.
@@ -93,7 +101,7 @@ Para acrescentar outro serviço, escreva um adaptador do contrato em `server/can
 
 ## Experimentar
 
-Os dados são fictícios. Mande o CPF no chat e pegue o código em `/simulador`. Lá também dá para conversar como se fosse pelo WhatsApp, sem ter conta na Meta: escrevendo do celular do cadastro, o CPF basta e não há código. A tela mostra o celular de cada pessoa.
+Os dados são fictícios. Mande o CPF no chat e pegue o código em `/simulador`. Lá também dá para conversar como se fosse pelo WhatsApp, sem ter conta na Meta: escrevendo do celular do cadastro, o CPF basta e não há código. A tela mostra o celular de cada pessoa e tem um comprovante de exemplo para cada boleto em aberto.
 
 | CPF | Situação |
 |---|---|
@@ -103,6 +111,8 @@ Os dados são fictícios. Mande o CPF no chat e pegue o código em `/simulador`.
 | 444.555.666-19 | Sérgio: mais de 90 dias, vai para atendente |
 | 666.777.888-30 | Lúcia: valor baixo demais para parcelar |
 | 777.888.999-41 | Antônio: nada em aberto |
+
+São 60 clientes ao todo, cada um com os boletos em PDF, criados quando o ERP simulado sobe. Todos aparecem em `/simulador`, em **Clientes fictícios**. Os arquivos ficam em `arquivos/`, fora do Git. Para guardar em uma nuvem, troque o armazém em `server/arquivos/armazem.ts`; o adaptador de nuvem não foi escrito.
 
 ## Comandos
 
@@ -140,7 +150,7 @@ make carga conversas=500 atendentes=20 chegada=10   # npm run carga -- --convers
 | `server/agente` | um turno do assistente: etapas, regras fixas, prompt, ferramentas, guarda do texto, modo reserva |
 | `server/conversa` | entrada de mensagens, fila, identidade, acordo, passagem para humano |
 | `server/canais` | contrato dos serviços de mensageria, WhatsApp, download de mídia e envio com repetição |
-| `server/ia`, `server/erp` | adaptadores do provedor de IA, do modelo local, da transcrição e do ERP |
+| `server/ia`, `server/erp` | adaptadores do provedor de IA, do modelo local, da transcrição, da leitura de comprovantes e do ERP |
 | `server/modelos`, `motores` | catálogo, download e troca dos modelos locais, e o script que mantém os motores no ar |
 | `server/acesso` | usuários, perfis, permissões e senhas |
 | `server/http` | rotas e sessões |
