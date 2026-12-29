@@ -360,7 +360,7 @@ Gargalos, na ordem em que apareceriam:
 **Escolha.** A terceira: `llama.cpp` para texto e `whisper.cpp` para áudio. A tela **Modelos** lista, baixa, recebe arquivo, troca e apaga, do mesmo jeito para os dois tipos.
 
 **Por quê.**
-- *Lista pronta em ordem de resultado.* A ordem vem dos nossos testes, em português e com as nossas perguntas, não de um ranking público. As condições estão em [EVALS.md](EVALS.md).
+- *Lista pronta e medida.* Acertos, tempo e memória, que dão a ordem da tela, vêm dos nossos testes, em português e com as nossas perguntas, não de um ranking público. As condições estão em [EVALS.md](EVALS.md).
 - *Qualquer origem.* Aceita link do Hugging Face ou link direto de outro site, e também o envio de um arquivo do computador.
 - *Trocar não derruba nada.* Enquanto o modelo novo carrega, ou se ele não carregar, a conversa segue para a próxima etapa.
 

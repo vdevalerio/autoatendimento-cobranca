@@ -61,7 +61,7 @@ Sem nenhum modelo, as regras respondem o que entendem e o resto usa palavras-cha
 
 Não é preciso instalar nada: o `npm start` liga os motores no Docker, em segundo plano. Na primeira vez, o Docker baixa as imagens, o que pode levar alguns minutos.
 
-No painel, em **Modelos**, há uma lista de modelos de texto e de áudio, do melhor para o pior nos nossos testes. Ali dá para:
+No painel, em **Modelos**, há uma lista de modelos de texto e de áudio medidos por nós. Ela abre por custo-benefício, que favorece os menores; também dá para ordenar por acertos ou por rapidez. Ali dá para:
 
 - **baixar** um modelo da lista e clicar em **Usar**; a troca vale na hora, sem reiniciar;
 - **colar um link** do Hugging Face ou de qualquer outro endereço público com o arquivo;

@@ -82,7 +82,7 @@ Sem `make`, use `npm run eval -- --vezes=3`, `--casos=quanto-devo,dois-veiculos`
 
 ## Ranking dos modelos locais
 
-É a medida que define a ordem da tela **Modelos**.
+São as medidas que a tela **Modelos** usa. Aqui a ordem é a de acertos. A tela abre por custo-benefício: acertos divididos pela memória da placa vezes o tempo médio. Essa conta favorece os menores e põe em primeiro o Qwen3.5 0.8B e o Whisper base, que erram mais. Para atender melhor, ordene por **Mais acertos**.
 
 **Texto.** Os 130 casos com as etapas `regras,local`, sem API. Em 73 deles as regras resolvem sem modelo, então a diferença entre os modelos está nos outros 57. Os tempos são por chamada ao modelo.
 
