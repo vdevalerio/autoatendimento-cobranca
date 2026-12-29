@@ -32,8 +32,8 @@ export class ConsultaErp {
   boletos(associadoId: string, novo = false): Promise<Boleto[]> {
     return this.lembrar(`b:${associadoId}`, () => this.erp.boletosAbertos(associadoId), novo);
   }
-  valor(boletoId: string): Promise<ValorAtualizado> {
-    return this.lembrar(`v:${boletoId}`, () => this.erp.valorAtualizado(boletoId));
+  valor(boletoId: string, novo = false): Promise<ValorAtualizado> {
+    return this.lembrar(`v:${boletoId}`, () => this.erp.valorAtualizado(boletoId), novo);
   }
   aquecer(associadoId: string): void {
     this.boletos(associadoId).then((bs) => Promise.allSettled(bs.map((b) => this.valor(b.id)))).catch(() => {});

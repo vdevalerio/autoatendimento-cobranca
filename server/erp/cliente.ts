@@ -1,11 +1,13 @@
 import { log } from '../log.ts';
 import { type Centavos, paraCentavos, paraReais } from '../dominio/dinheiro.ts';
+import { AcaoBloqueada, type Escrita, gastarPasse, type Passe } from '../seguranca/passe.ts';
 
 export interface Associado { id: string; nome: string; telefone: string; veiculos: { placa: string; modelo: string }[] }
 export interface Boleto { id: string; competencia: string; vencimento: string; valorOriginal: Centavos; placa: string }
 export interface ValorAtualizado { original: Centavos; multa: Centavos; juros: Centavos; total: Centavos; calculadoEm: string }
 export interface SegundaVia { linhaDigitavel: string; urlPdf: string; novoVencimento: string }
 export interface Pagamento { boletoId: string; valor: Centavos; pagoEm: string }
+export interface Acordo { associadoId: string; boletos: string[]; parcelas: number; entrada: Centavos }
 
 /** `naoEnviado`: temos certeza de que o ERP não executou nada. Só nesse caso repetir um POST /acordos é seguro. */
 export class ErroErp extends Error {
@@ -17,15 +19,30 @@ const LIMITE_MS = 10_500;
 const espera = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 /**
- * Não existe método para POST /boletos/{id}/baixa. É de propósito: dar baixa é do financeiro, e o que
- * não está aqui nenhum prompt consegue chamar.
+ * Tudo que este sistema pode pedir ao ERP. O que não está nesta lista não sai daqui, nem por engano de quem
+ * programa. POST /boletos/{id}/baixa fica de fora de propósito: dar baixa é do financeiro.
  */
+const ID = '(?!\\.{1,2}/)[\\w.%~-]+';
+const ROTAS: Record<'GET' | 'POST', RegExp[]> = {
+  GET: [/^\/associados\?cpf=\d{11}$/, new RegExp(`^/associados/${ID}/boletos\\?status=aberto$`), new RegExp(`^/boletos/${ID}/valor-atualizado$`), /^\/pagamentos\?associado_id=[\w.%~-]+$/],
+  POST: [new RegExp(`^/boletos/${ID}/segunda-via$`), /^\/acordos$/],
+};
+/** O endereço e o corpo exatos de cada escrita. O passe é emitido para eles e conferido na hora do envio. */
+export const escritaDeSegundaVia = (boletoId: string): Escrita => ({ caminho: `/boletos/${encodeURIComponent(boletoId)}/segunda-via` });
+export const escritaDeAcordo = (a: Acordo): Escrita => ({ caminho: '/acordos',
+  corpo: { associado_id: a.associadoId, boletos: a.boletos, parcelas: a.parcelas, valor_entrada: paraReais(a.entrada) } });
+
 export class ClienteErp {
   private falhasSeguidas = 0;
   private abertoAte = 0;
   constructor(private readonly url: string) {}
 
-  private async chamar<T>(metodo: 'GET' | 'POST', caminho: string, op: { corpo?: unknown; tentativas: number }): Promise<T> {
+  private async chamar<T>(metodo: 'GET' | 'POST', caminho: string, op: { corpo?: unknown; tentativas: number; passe?: Passe }): Promise<T> {
+    if (!ROTAS[metodo]?.some((re) => re.test(caminho))) {
+      log.erro('acao_bloqueada', { acao: 'rota do ERP', motivo: 'fora da lista', metodo });
+      throw new AcaoBloqueada('rota do ERP', 'fora da lista');
+    }
+    if (metodo !== 'GET') gastarPasse(op.passe, { caminho, corpo: op.corpo });
     let ultimo: ErroErp = new ErroErp('ERP indisponível');
     for (let t = 1; t <= op.tentativas; t++) {
       // Disjuntor: com o ERP caído, falha na hora em vez de prender cada conversa por 10 s.
@@ -84,15 +101,14 @@ export class ClienteErp {
       .sort((a, b) => b.pagoEm.localeCompare(a.pagoEm));
   }
   /** Repetir é aceitável: no pior caso gera outra 2ª via do mesmo boleto, sem cobrar duas vezes. */
-  async segundaVia(boletoId: string): Promise<SegundaVia> {
+  async segundaVia(boletoId: string, passe: Passe): Promise<SegundaVia> {
     const s = await this.chamar<{ linha_digitavel: string; url_pdf: string; novo_vencimento: string }>(
-      'POST', `/boletos/${encodeURIComponent(boletoId)}/segunda-via`, { tentativas: 2 });
+      'POST', escritaDeSegundaVia(boletoId).caminho, { tentativas: 2, passe });
     return { linhaDigitavel: s.linha_digitavel, urlPdf: s.url_pdf, novoVencimento: s.novo_vencimento };
   }
   /** UMA tentativa, sempre: cada chamada registra um acordo novo e a API não tem consulta para conferir. */
-  async registrarAcordo(a: { associadoId: string; boletos: string[]; parcelas: number; entrada: Centavos }): Promise<{ acordoId: string }> {
-    const r = await this.chamar<{ acordo_id: string }>('POST', '/acordos', { tentativas: 1,
-      corpo: { associado_id: a.associadoId, boletos: a.boletos, parcelas: a.parcelas, valor_entrada: paraReais(a.entrada) } });
+  async registrarAcordo(a: Acordo, passe: Passe): Promise<{ acordoId: string }> {
+    const r = await this.chamar<{ acordo_id: string }>('POST', '/acordos', { tentativas: 1, passe, corpo: escritaDeAcordo(a).corpo });
     return { acordoId: r.acordo_id };
   }
 }

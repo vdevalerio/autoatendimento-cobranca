@@ -1,9 +1,8 @@
 import { randomUUID } from 'node:crypto';
 import { transacao } from '../banco.ts';
 import { config } from '../config.ts';
-import { hojeBrasilia } from '../dominio/datas.ts';
-import type { SegundaVia } from '../erp/cliente.ts';
 import { log } from '../log.ts';
+import { abrirPortao } from '../seguranca/portao.ts';
 import { carregarSituacao } from '../agente/situacao.ts';
 import { rodarTurno, type Historico, type Turno } from '../agente/turno.ts';
 import { gravarProposta, propostaAberta, temAcordoAtivo, varrerAcordosPresos } from './acordos.ts';
@@ -12,18 +11,6 @@ import { codigoAtivo } from './identidade.ts';
 import { passarParaHumano } from './passagem.ts';
 
 const SIMULTANEAS = 40, MAX_DESCARTES = 2, MAX_TURNOS = 40;
-
-/** Uma 2ª via por boleto por dia, mesmo que a pessoa peça de novo ou o turno seja refeito. */
-export function segundaViaDoDia(s: Servicos) {
-  return async (boletoId: string): Promise<SegundaVia> => {
-    const dia = hojeBrasilia();
-    const ja = (await s.banco.query('SELECT dados FROM segundas_vias WHERE boleto_id=$1 AND dia=$2', [boletoId, dia])).rows[0];
-    if (ja) return ja.dados;
-    const via = await s.consulta.erp.segundaVia(boletoId);
-    await s.banco.query('INSERT INTO segundas_vias VALUES ($1,$2,$3) ON CONFLICT DO NOTHING', [boletoId, dia, JSON.stringify(via)]);
-    return via;
-  };
-}
 
 /** Consome a fila que mora na tabela `conversas`. Várias instâncias podem rodar juntas: a trava impede resposta dupla. */
 export class Processador {
@@ -87,7 +74,7 @@ export class Processador {
       } else {
         const situacao = await carregarSituacao(consulta, { associadoId: c.associado_id, nome: c.associado_nome, veiculos: c.veiculos,
           aguardandoCodigo: aguardando, propostaAberta: !!proposta, acordoAtivo: acordo });
-        t = await rodarTurno({ historico: linhas as Historico[], situacao, etapas, consulta, segundaVia: segundaViaDoDia(this.s) });
+        t = await rodarTurno({ historico: linhas as Historico[], situacao, etapas, acesso: abrirPortao(this.s, c.id), abusos: c.abusos });
       }
     } catch (e) {
       log.erro('turno_falhou', { conversa: c.id, erro: e });
@@ -113,7 +100,7 @@ export class Processador {
       for (const f of t.falas) await dizer(b, c.id, 'assistente', f.texto, f.cartao);
       if (t.proposta) await gravarProposta(b, c.id, t.proposta);
       await b.query('UPDATE mensagens SET pendente=false WHERE conversa_id=$1 AND id<=$2 AND pendente', [c.id, ate]);
-      await b.query(`UPDATE conversas SET trava=NULL, descartes=0, aviso_lentidao=false, atividade_em=now() ${novas ? '' : ', processar_em=NULL'} WHERE id=$1`, [c.id]);
+      await b.query(`UPDATE conversas SET trava=NULL, descartes=0, abusos=abusos+$2, aviso_lentidao=false, atividade_em=now() ${novas ? '' : ', processar_em=NULL'} WHERE id=$1`, [c.id, t.abuso ? 1 : 0]);
       if (t.passar) await passarParaHumano(b, c.id, t.passar.motivo, t.passar.resumo);
     });
   }

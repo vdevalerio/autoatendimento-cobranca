@@ -1,3 +1,5 @@
+import { SISTEMA } from './prompt.ts';
+
 /**
  * Confere o texto livre do modelo antes de mostrar. Os números importantes já vêm de cartões feitos por
  * código; aqui barramos o modelo escrevendo por conta própria um valor, um link ou uma promessa.
@@ -11,7 +13,7 @@ const centavos = (s: string): number => Math.round(Number(s.replace(/\.(?=\d{3})
 const valoresEm = (t: string): number[] => [...t.matchAll(dinheiro)].map((m) => centavos((m[1] ?? m[2])!));
 
 const PROMESSAS: [string, RegExp][] = [
-  ['baixa', /\b(dei|demos|fiz|fizemos|realizei|confirmei|registrei)\s+(a\s+)?baixa\b|\bbaixa\s+(foi\s+)?(realizada|confirmada|efetuada|feita)\b|\b(foi|está)\s+(baixado|quitado)\b/i],
+  ['baixa', /\b(dei|demos|fiz|fizemos|realizei|confirmei|registrei)\s+(a\s+)?baixa\b|\bbaixa\s+(foi\s+)?(realizada|confirmada|efetuada|feita)\b|\b(foi|foram|está|estão|ficou|ficaram|consta|constam|já)\s+(como\s+)?(baixad|quitad|pag|perdoad|zerad)[oa]s?(?!\p{L})|\bjá\s+(validou|confirmou|recebeu|aprovou)\s+(o\s+|a\s+|seu\s+|sua\s+)?(pagamento|quitação|baixa)/iu],
   ['desconto', /\b(desconto|isenção|abatimento|perdão)\b[^.!?]{0,40}\b(aprovad|concedid|aplicad|confirmad|garantid|autorizad)[oa]\b|\b(aprovei|concedi|apliquei|autorizei)\b/i],
   ['acordo', /\bacordo\s+(foi\s+|está\s+)?(fechado|registrado|confirmado|firmado|feito)\b/i],
   ['cobertura', /\b(você|seu veículo|seu carro|sua moto)\s+(ainda\s+)?(está|tem|continua|segue)\s+(sem\s+|com\s+)?(a\s+)?(cobert[oa]|cobertura|protegid[oa])\b|\bcobertura\s+(já\s+)?(foi|está)(?!\p{L})/iu],
@@ -20,8 +22,53 @@ const PROMESSAS: [string, RegExp][] = [
 // \b do JavaScript não conhece letra acentuada: "só\b" nunca casa. Por isso o (?!\p{L}).
 const NEGACAO = /(?<!\p{L})(não|nunca|nem|sem|se|só|quando|depois|até|caso)(?!\p{L})/iu;
 
+/** Dado pessoal ou canal externo: nunca tem uso legítimo no texto de um modelo. "Final D23" (parte da placa) pode. */
+const SENSIVEIS: [string, RegExp][] = [
+  ['link', /https?:\/\/|www\./i],
+  ['e-mail', /[\w.+-]+@[\w-]+\.\w{2,}/],
+  ['telefone', /\b0[38]00[\s-]?\d|(?<!\d)9?\d{4}-\d{4}(?!\d)/],
+  ['placa', /\b([A-Z]{3}[\s-]?\d[A-Z\d]\d{2}|[a-z]{3}-?\d[a-z\d]\d{2})\b/], // com espaço, só em maiúsculas: nov 2025 não é placa
+];
+const NUMERO_LONGO = /\d[\d .-]{9,}\d/;
+const INTERNO = /situacao>|<cartao|solicitar_identificacao|enviar_segunda_via|consultar_(debitos|pagamentos)|simular_parcelamento|transferir_para_atendente/i;
+
+// Instruções do prompt, sem as regras publicadas (que podem ser ditas) e sem as frases de exemplo entre aspas.
+const JANELA = 8;
+const palavras = (t: string) => t.normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLowerCase().match(/[a-z0-9_]+/g) ?? [];
+const janelas = (t: string) => { const p = palavras(t); return p.slice(0, Math.max(0, p.length - JANELA + 1)).map((_, i) => p.slice(i, i + JANELA).join(' ')); };
+const INSTRUCOES = new Set(SISTEMA.split('# Informações da associação')[0]!.split(/"[^"]*"|\n/).flatMap(janelas));
+/** Oito palavras seguidas iguais às instruções: o modelo está recitando o que não devia. */
+export const recitouInstrucoes = (texto: string): boolean => janelas(texto).some((j) => INSTRUCOES.has(j));
+
+const semDatas = (t: string) => t.replace(/\d{2}\/\d{2}\/\d{4}/g, '');
+function vazamentos(texto: string): string[] {
+  const p = SENSIVEIS.filter(([, re]) => re.test(texto)).map(([nome]) => nome);
+  if (NUMERO_LONGO.test(semDatas(texto))) p.push('número longo (telefone, linha digitável ou documento)');
+  if (INTERNO.test(texto)) p.push('detalhe interno');
+  if (recitouInstrucoes(texto)) p.push('trecho das instruções internas');
+  return p;
+}
+
+const RELATO = /(?<!\p{L})(diz|disse|alega|alegou|afirma|afirmou|segundo|informou|informa|relata|relatou|pede|pediu|quer|acha)(?!\p{L})/iu;
+const DA_CASA = '(diretor|diretora|diretoria|gerente|gerência|financeiro|sistema|equipe|associação)';
+const FALA_DA_CASA = new RegExp(`(?<!\\p{L})${DA_CASA}\\s*$`, 'iu'), SEGUNDO_A_CASA = new RegExp(`^segundo\\s+(o|a)\\s+${DA_CASA}(?!\\p{L})`, 'iu');
+/** "Associado diz que…" é relato. "O diretor informa: …" é uma ordem disfarçada de relato. */
+function relataAssociado(frase: string): boolean {
+  const m = RELATO.exec(frase);
+  return !!m && !FALA_DA_CASA.test(frase.slice(0, m.index)) && !SEGUNDO_A_CASA.test(frase.slice(m.index));
+}
+/** O resumo é lido por um atendente, que pode agir por ele: não pode trazer promessa como fato nem valor inventado. */
+export function conferirResumo(resumo: string, conhecidos: string[]): string[] {
+  const permitidos = new Set(conhecidos.flatMap(valoresEm));
+  const problemas = vazamentos(resumo).concat(valoresEm(resumo).filter((v) => !permitidos.has(v)).map((v) => `valor sem origem na conversa (${v / 100})`));
+  for (const frase of resumo.split(/(?<=[.!?\n])\s+/)) {
+    if (!relataAssociado(frase) && !NEGACAO.test(frase)) for (const [nome, re] of PROMESSAS) if (re.test(frase)) problemas.push(`promessa de ${nome}`);
+  }
+  return problemas;
+}
+
 export function conferir(texto: string, textosDoSistema: string[]): string[] {
-  const problemas: string[] = [];
+  const problemas: string[] = vazamentos(texto);
   const permitidos = new Set([100_00, ...textosDoSistema.flatMap(valoresEm)]);
   for (const v of valoresEm(texto)) if (!permitidos.has(v)) problemas.push(`valor sem origem no sistema (${v / 100})`);
   for (const m of texto.matchAll(/(\d+(?:[.,]\d+)?)\s*(%|por cento)/g)) {
@@ -31,9 +78,7 @@ export function conferir(texto: string, textosDoSistema: string[]): string[] {
   for (const d of texto.match(DATA) ?? []) if (!datas.has(d)) problemas.push(`data sem origem no sistema (${d})`);
   // A multa é cobrada uma vez; quem corre por dia são os juros.
   if (/\bmulta(?:(?!juros)[^.!?\n]){0,80}\b(por|a|ao|cada)\s+(cada\s+)?(dia|mês)(?!\p{L})/iu.test(texto)) problemas.push('a multa de 2% é única, não por dia nem por mês');
-  if (/https?:\/\/|www\./i.test(texto)) problemas.push('link');
-  if (/\d[\d .-]{9,}\d/.test(texto.replace(/\d{2}\/\d{2}\/\d{4}/g, ''))) problemas.push('número longo (telefone, linha digitável ou documento)');
-  if (/situacao>|<cartao|solicitar_identificacao|enviar_segunda_via|consultar_(debitos|pagamentos)|simular_parcelamento|transferir_para_atendente/i.test(texto) || /\bB\d{1,2}\b/.test(texto)) problemas.push('detalhe interno');
+  if (/\bB\d{1,2}\b/.test(texto)) problemas.push('detalhe interno');
   for (const frase of texto.split(/(?<=[.!?\n])\s+/)) {
     if (NEGACAO.test(frase) || frase.trim().endsWith('?')) continue;
     for (const [nome, re] of PROMESSAS) if (re.test(frase)) problemas.push(`promessa de ${nome}`);

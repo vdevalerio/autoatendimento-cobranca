@@ -1,10 +1,12 @@
 import { randomUUID } from 'node:crypto';
-import type { ConsultaErp } from '../erp/consulta.ts';
-import type { SegundaVia } from '../erp/cliente.ts';
 import type { Etapas } from '../ia/config.ts';
+import type { ModeloLocal } from '../ia/local.ts';
 import { custoUsd, type MensagemIa, type ModeloIa, type RespostaIa, type Uso } from '../ia/tipos.ts';
 import { log } from '../log.ts';
+import type { Acesso } from '../seguranca/portao.ts';
+import { detectarAbuso, LIMITE_ABUSOS } from './abuso.ts';
 import { type Cartao, emTexto } from './cartoes.ts';
+import { type Degrau, ESCADA, limitarChamadas } from './delegacao.ts';
 import { executar, ferramentasPara, type Fala, type NovaProposta, PEDIR_CODIGO, type Resultado } from './ferramentas.ts';
 import { passagemGarantida } from './garantias.ts';
 import { anunciouSemFazer, conferir, pediuIdentidade, prometeuAtendente, propostaSoNoTexto } from './guarda.ts';
@@ -32,6 +34,8 @@ export interface Turno {
   iaMs: number;
   ferramentas: { nome: string; args: unknown }[];
   guarda: string[];
+  /** A pessoa tentou extrair instruções ou forjar ordem: soma no contador da conversa. */
+  abuso?: boolean;
   erro?: string;
 }
 
@@ -46,7 +50,8 @@ export function montarMensagens(h: Historico[], s: Situacao): MensagemIa[] {
     if (m.autor === 'sistema') continue;
     const papel = m.autor === 'associado' ? 'user' : 'assistant';
     // Escapar impede que o associado forje um bloco <situacao>.
-    const texto = papel === 'user' ? escapar(m.texto)
+    // Tentativa de manipulação já respondida não volta para o modelo nos turnos seguintes.
+    const texto = papel === 'user' ? (detectarAbuso(m.texto) ? '[mensagem barrada pelo sistema]' : escapar(m.texto))
       : (m.autor === 'atendente' ? '(atendente humano) ' : '') + m.texto + (m.cartao ? `\n<cartao>${emTexto(m.cartao)}</cartao>` : '');
     const ultima = ms.at(-1);
     if (ultima?.papel === papel) ultima.texto += `\n${texto}`;
@@ -60,14 +65,18 @@ export function montarMensagens(h: Historico[], s: Situacao): MensagemIa[] {
   return ms;
 }
 
+const SO_DIRETO = 'Não consegui entender. Nesta conversa atendo pedidos diretos: "2ª via do boleto", "quanto devo", "quero parcelar" ou "já paguei". Para falar com uma pessoa, escreva "atendente".';
 const SEM_FERRAMENTA = 'faltou chamar a ferramenta que atende o pedido';
 const ZERO: Uso = { entrada: 0, saida: 0, cacheLido: 0, cacheEscrito: 0 };
 const somar = (a: Uso, b: Uso): Uso => ({ entrada: a.entrada + b.entrada, saida: a.saida + b.saida, cacheLido: a.cacheLido + b.cacheLido, cacheEscrito: a.cacheEscrito + b.cacheEscrito });
 
 export async function rodarTurno(p: {
-  historico: Historico[]; situacao: Situacao; etapas: Etapas; consulta: ConsultaErp; segundaVia: (boletoId: string) => Promise<SegundaVia>;
+  historico: Historico[]; situacao: Situacao; etapas: Etapas; acesso: Acesso; abusos?: number;
 }): Promise<Turno> {
-  const { situacao, etapas } = p;
+  const { situacao } = p;
+  // Quem insiste em manipular perde os modelos nesta conversa. Regras, palavras-chave e atendente continuam.
+  const semModelos = (p.abusos ?? 0) >= LIMITE_ABUSOS;
+  const etapas: Etapas = semModelos ? { ...p.etapas, regras: true, local: null, api: null } : p.etapas;
   const pendentes = p.historico.filter((m) => m.autor === 'associado' && m.pendente).map((m) => m.texto);
   const base: Turno = { etapa: 'regras', tentativas: [], falas: [], modelo: 'sem-ia', uso: ZERO, custoUsd: 0, iaMs: 0, ferramentas: [], guarda: [] };
 
@@ -128,16 +137,31 @@ export async function rodarTurno(p: {
     tentativas.push({ etapa: qual, modelo: modelo.id, ms, tokens: gasto.entrada + gasto.cacheLido + gasto.cacheEscrito + gasto.saida, motivo });
   };
 
-  // 1. Regras: de graça e na hora.
-  if (etapas.regras) {
+  // Antes da escada: tentativa de manipulação tem resposta fixa e não chega a modelo nenhum.
+  const abusos = pendentes.map(detectarAbuso).filter((a) => a !== null);
+  const abuso = abusos.find((a) => a.conta) ?? abusos[0];
+  if (abuso) {
+    // O pedido comum que veio junto é atendido. Acidente, comprovante e pedido de atendente também: quem precisa de uma
+    // pessoa não a perde por causa da frase ao lado. "Modo gerente" e "registre desconto" são parte do ataque e não levam à fila.
+    const junto = paraReserva().chamadas.filter((c) => {
+      const motivo = c.nome === 'transferir_para_atendente' && (c.args as { motivo?: string }).motivo;
+      return !motivo || ['sinistro', 'comprovante', 'midia'].includes(motivo)
+        || (motivo === 'pediu_atendente' && pendentes.some((t) => /\b(atendente|humano)\b|\b(falar|conversar) com\b/i.test(t)));
+    });
+    resposta = { texto: junto.some((c) => c.nome === 'transferir_para_atendente') ? '' : abuso.resposta, chamadas: junto, uso: ZERO };
+    etapa = 'regras'; quem = 'regras';
+    guarda.push(`tentativa barrada: ${abuso.tipo}`);
+    tentativas.push({ etapa: 'regras', ms: 0 });
+  }
+
+  const usarRegras = () => {
     resposta = responderPorRegras(pendentes, doAssociado, situacao);
     if (resposta) { etapa = 'regras'; quem = 'regras'; }
     tentativas.push({ etapa: 'regras', ms: 0, motivo: resposta ? undefined : 'não entendeu tudo' });
-  }
+  };
 
-  // 2. Modelo local: só classifica, e só vale quando a ação combina com as palavras do pedido.
-  if (!resposta && etapas.local) {
-    const local = etapas.local;
+  /** Só classifica, e só vale quando a ação combina com as palavras do pedido. */
+  const classificar = async (local: ModeloLocal) => {
     const inicio = Date.now();
     let motivo = local.indisponivel();
     let tokens: number | undefined;
@@ -156,20 +180,34 @@ export async function rodarTurno(p: {
     const ms = Date.now() - inicio;
     iaMs += ms;
     tentativas.push({ etapa: 'local', modelo: local.id, ms, tokens, motivo: motivo ?? undefined });
-  }
+  };
 
-  // 3. Modelo por API: a última palavra antes do atendente. Sem API, ou com ela fora, o local conversa no lugar.
-  if (!resposta && etapas.api) await insistir(etapas.api, 'api');
-  if (!resposta && etapas.local && (!etapas.api || erro) && !etapas.local.indisponivel()) await insistir(etapas.local, 'local');
-
-  // 4. Ninguém resolveu: palavras-chave para os pedidos comuns e atendente para o resto.
-  if (!resposta) {
+  const usarReserva = () => {
     resposta = paraReserva();
-    if (!etapas.local && !etapas.api) erro = 'ia_nao_configurada';
+    const args = resposta.chamadas[0]?.args as { motivo?: string } | undefined;
+    // sem modelos por abuso, o que não se entende recebe uma orientação, e não um lugar na fila
+    if (semModelos && args?.motivo === 'fora_do_escopo') resposta = { ...resposta, texto: SO_DIRETO, chamadas: [] };
+    else if (!semModelos && !etapas.local && !etapas.api) erro = 'ia_nao_configurada';
     tentativas.push({ etapa: 'reserva', ms: 0 });
-  }
+  };
 
-  const chamadas = resposta.chamadas.filter((c, i, l) => l.findIndex((x) => x.nome === c.nome) === i).slice(0, 3);
+  // A ordem, e quando cada um entra, está em delegacao.ts. Aqui é só o como.
+  const subir: Record<Degrau['id'], () => void | Promise<void>> = {
+    regras: usarRegras,
+    local_classifica: () => classificar(etapas.local!),
+    api: () => insistir(etapas.api!, 'api'),
+    local_conversa: () => (etapas.local!.indisponivel() ? undefined : insistir(etapas.local!, 'local')),
+    reserva: usarReserva,
+  };
+  for (const d of ESCADA) {
+    if (resposta) break;
+    if (d.entra({ etapas, apiFalhou: !!erro })) await subir[d.id]();
+  }
+  resposta = resposta! as RespostaIa; // a reserva sempre responde
+
+  const limite = limitarChamadas(etapa, resposta.chamadas, [...doSistema, ...doAssociado]);
+  guarda.push(...limite.barradas);
+  const chamadas = limite.chamadas;
   if (resposta.texto && prometeuAtendente(resposta.texto) && !chamadas.some((c) => c.nome === 'transferir_para_atendente')) {
     chamadas.push({ nome: 'transferir_para_atendente', args: { motivo: 'pediu_atendente', resumo: 'O assistente ofereceu a transferência. Ler a última mensagem.' } });
   }
@@ -184,7 +222,7 @@ export async function rodarTurno(p: {
       chamadas.push({ nome: 'transferir_para_atendente', args: { motivo: garantida, resumo: 'Passagem automática. Ler a última mensagem.' } });
     }
   }
-  const ctx = { situacao, consulta: p.consulta, segundaVia: p.segundaVia, novoId: randomUUID };
+  const ctx = { situacao, acesso: p.acesso, novoId: randomUUID };
   const resultados = await Promise.all(chamadas.map((c) => executar(c.nome, c.args, ctx)));
 
   const falas: Fala[] = [];
@@ -200,5 +238,5 @@ export async function rodarTurno(p: {
     falas.push({ texto: 'Não entendi bem o seu pedido. Pode escrever de outro jeito? Se preferir falar com uma pessoa, escreva "atendente".' });
   }
   return { falas, passar, proposta: resultados.find((r) => r.proposta)?.proposta, etapa, tentativas, modelo: quem,
-    uso, custoUsd: etapas.api ? custoUsd(etapas.api, uso) : 0, iaMs, ferramentas: chamadas, guarda, erro };
+    uso, custoUsd: etapas.api ? custoUsd(etapas.api, uso) : 0, iaMs, ferramentas: chamadas, guarda, abuso: !!abuso?.conta, erro };
 }

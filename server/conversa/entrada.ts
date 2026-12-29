@@ -4,6 +4,7 @@ import { config } from '../config.ts';
 import { cpfValido, lerCpf } from '../dominio/cpf.ts';
 import { classeDe, NOME_DA_CLASSE } from '../dominio/midia.ts';
 import { log } from '../log.ts';
+import { detectarAbuso } from '../agente/abuso.ts';
 import { soSaudacao } from '../agente/turno.ts';
 import { confirmarProposta, propostaAberta } from './acordos.ts';
 import { type Conversa, dizer, ErroPedido, lerConversa, type Servicos } from './conversa.ts';
@@ -77,11 +78,14 @@ export async function receber(s: Servicos, conversaId: string, m: Recebida): Pro
   return { duplicada };
 }
 
+/** Vale retomar depois da identificação? Tentativa de manipulação já teve a recusa e não volta. */
+const ehPedido = (t: string) => !SEM_PEDIDO.test(t) && !soSaudacao(t) && !detectarAbuso(t);
+
 /** O número confirmou a identidade: atende o que a pessoa já tinha pedido, ou pergunta. */
 async function retomarPedido(b: Executor, id: string): Promise<void> {
   if ((await lerConversa(b, id)).status !== 'bot') return;
   const ditas = (await b.query(`SELECT id, texto FROM mensagens WHERE conversa_id=$1 AND autor='associado' ORDER BY id DESC LIMIT 4`, [id])).rows as { id: string; texto: string }[];
-  const pedidos = ditas.filter((m) => !SEM_PEDIDO.test(m.texto) && !soSaudacao(m.texto)).map((m) => m.id);
+  const pedidos = ditas.filter((m) => ehPedido(m.texto)).map((m) => m.id);
   await b.query('UPDATE mensagens SET pendente=(id=ANY($2::bigint[])) WHERE conversa_id=$1', [id, pedidos]);
   await b.query(`UPDATE conversas SET trava=NULL, processar_em=CASE WHEN $2 THEN now() END WHERE id=$1`, [id, pedidos.length > 0]);
   if (!pedidos.length) await dizer(b, id, 'assistente', 'O que você precisa hoje?');
@@ -121,7 +125,7 @@ export async function reagir(b: Executor, s: Servicos, c: Conversa, id: string, 
     if (ok && c.status === 'bot') {
       // responde agora o que a pessoa pediu antes de se identificar; quem entrou só com CPF e código ainda não pediu nada
       const ditas = (await b.query(`SELECT texto FROM mensagens WHERE conversa_id=$1 AND autor='associado'`, [c.id])).rows as { texto: string }[];
-      const pediu = ditas.some((m) => !SEM_PEDIDO.test(m.texto) && !soSaudacao(m.texto));
+      const pediu = ditas.some((m) => ehPedido(m.texto));
       if (pediu) await responderEm(0); else await dizer(b, c.id, 'assistente', 'O que você precisa hoje?');
     }
     return depois;

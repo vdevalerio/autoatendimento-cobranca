@@ -5,6 +5,8 @@ import type { Plano } from '../dominio/parcelamento.ts';
 import { hojeBrasilia } from '../dominio/datas.ts';
 import { ErroErp } from '../erp/cliente.ts';
 import { log } from '../log.ts';
+import { AcaoBloqueada } from '../seguranca/passe.ts';
+import { autorizarAcordo } from '../seguranca/portao.ts';
 import { dizer, lerConversa, type Servicos } from './conversa.ts';
 import { passarParaHumano } from './passagem.ts';
 
@@ -60,19 +62,19 @@ export async function confirmarProposta(s: Servicos, conversaId: string, propost
     if (extra.passar) await passarParaHumano(b, conversaId, estado === 'incerta' ? 'acordo_incerto' : 'falha_tecnica', extra.passar);
   });
 
-  try {
-    const abertos = new Set((await s.consulta.boletos(p.associado_id, true)).map((b) => b.id));
-    if (!p.boletos.every((id) => abertos.has(id))) {
-      return await concluir('recusada', 'Um dos boletos desta proposta não está mais em aberto, então não registrei o acordo. Se quiser, calculo de novo com o que resta.');
-    }
-  } catch {
+  let ok: Awaited<ReturnType<typeof autorizarAcordo>>;
+  try { ok = await autorizarAcordo(s, conversaId, propostaId); }
+  catch (e) {
+    if (e instanceof AcaoBloqueada) return await concluir('recusada', BLOQUEADO);
     return await concluir('aberta', 'O sistema da associação não respondeu e o acordo NÃO foi registrado. Você pode confirmar de novo em alguns minutos.');
   }
+  if ('recusa' in ok) return await concluir('recusada', ok.recusa);
   try {
-    const { acordoId } = await s.consulta.erp.registrarAcordo({ associadoId: p.associado_id, boletos: p.boletos, parcelas: p.plano.vezes, entrada: p.plano.entrada });
+    const { acordoId } = await s.consulta.erp.registrarAcordo(ok.pedido, ok.passe);
     log.info('acordo_registrado', { conversa: conversaId, acordo: acordoId });
     await concluir('registrada', `Acordo ${acordoId} registrado em ${p.plano.vezes} vezes. A entrada de ${formatar(p.plano.entrada)} vence hoje. O atraso de qualquer parcela cancela o acordo e volta o débito original. Eu não consigo emitir os boletos das parcelas por aqui; para recebê-los, escreva "atendente".`, { acordoId });
   } catch (e) {
+    if (e instanceof AcaoBloqueada) return await concluir('recusada', BLOQUEADO); // o passe é conferido antes do envio
     if (e instanceof ErroErp && e.naoEnviado) {
       return await concluir('aberta', 'O sistema da associação está fora do ar e o acordo NÃO foi registrado. Você pode confirmar de novo em alguns minutos.');
     }
@@ -84,6 +86,7 @@ export async function confirmarProposta(s: Servicos, conversaId: string, propost
   }
 }
 
+const BLOQUEADO = 'Por segurança, este acordo não foi registrado. Se ainda quiser parcelar, me peça que eu calculo de novo.';
 const INCERTO = 'O sistema da associação falhou no meio do registro e não tenho certeza se o acordo entrou. Não vou tentar de novo para não registrar em dobro. Um atendente vai conferir. Não pague nada até ele confirmar.';
 const RESUMO_INCERTO = 'O associado confirmou o acordo, mas o ERP não respondeu direito. CONFERIR no ERP se o acordo existe ANTES de registrar outro.';
 

@@ -1,10 +1,10 @@
 import { z } from 'zod';
-import type { ConsultaErp } from '../erp/consulta.ts';
-import type { SegundaVia, ValorAtualizado } from '../erp/cliente.ts';
+import type { ValorAtualizado } from '../erp/cliente.ts';
 import type { Ferramenta } from '../ia/tipos.ts';
 import { competenciaBr, dataBr } from '../dominio/datas.ts';
 import { formatar, paraCentavos } from '../dominio/dinheiro.ts';
 import { DIAS_DESLIGAMENTO, montarPlano, planosPossiveis, politicaVigente, type Plano } from '../dominio/parcelamento.ts';
+import type { Acesso } from '../seguranca/portao.ts';
 import type { Cartao } from './cartoes.ts';
 import type { BoletoVisto, Situacao } from './situacao.ts';
 
@@ -20,8 +20,8 @@ export interface Resultado { falas: Fala[]; passar?: { motivo: Motivo; resumo: s
 
 export interface Contexto {
   situacao: Situacao;
-  consulta: ConsultaErp;
-  segundaVia(boletoId: string): Promise<SegundaVia>;
+  /** Único caminho até o ERP, preso ao titular desta conversa. */
+  acesso: Acesso;
   novoId(): string;
 }
 
@@ -63,7 +63,7 @@ export const PEDIR_CODIGO = 'Para continuar, digite aqui o código de 6 números
 const nomeDe = (b: BoletoVisto) => `${competenciaBr(b.competencia)} (${b.veiculo})`;
 
 async function valores(ctx: Contexto, bs: BoletoVisto[]): Promise<(ValorAtualizado | null)[]> {
-  return Promise.all(bs.map((b) => ctx.consulta.valor(b.id).catch(() => null)));
+  return Promise.all(bs.map((b) => ctx.acesso.valor(b.id).catch(() => null)));
 }
 
 async function consultarDebitos(ctx: Contexto, boletos: BoletoVisto[]): Promise<Resultado> {
@@ -94,7 +94,7 @@ async function enviarSegundaVia(ctx: Contexto, boletos: BoletoVisto[], pedidos: 
   if (!escolhidos.length) {
     return { falas: [{ texto: `Você tem ${boletos.length} boletos em aberto: ${boletos.map(nomeDe).join('; ')}. Qual deles você quer? Se quiser, mando todos.` }] };
   }
-  const vias = await Promise.all(escolhidos.map((b) => ctx.segundaVia(b.id).catch(() => null)));
+  const vias = await Promise.all(escolhidos.map((b) => ctx.acesso.segundaVia(b.id).catch(() => null)));
   const falas: Fala[] = [];
   escolhidos.forEach((b, i) => {
     const s = vias[i];
@@ -144,8 +144,8 @@ async function simular(ctx: Contexto, s: Extract<Situacao, { identidade: 'confir
   };
 }
 
-async function consultarPagamentos(ctx: Contexto, s: Extract<Situacao, { identidade: 'confirmada' }>, boletos: BoletoVisto[]): Promise<Resultado> {
-  const ps = (await ctx.consulta.erp.pagamentos(s.associadoId)).slice(0, 3);
+async function consultarPagamentos(ctx: Contexto, boletos: BoletoVisto[]): Promise<Resultado> {
+  const ps = (await ctx.acesso.pagamentos()).slice(0, 3);
   const texto = boletos.length
     ? 'Estes são os pagamentos que o banco já confirmou. O que você pagou há pouco pode levar até 2 dias úteis para aparecer, e o boleto sai sozinho quando o banco confirma. Se já passou de 3 dias úteis, escreva "atendente" e tenha o comprovante em mãos.'
     : 'Está tudo certo: não há boleto em aberto no seu cadastro.';
@@ -177,7 +177,7 @@ export async function executar(nome: string, args: unknown, ctx: Contexto): Prom
       case 'consultar_debitos': return await consultarDebitos(ctx, s.boletos);
       case 'enviar_segunda_via': return await enviarSegundaVia(ctx, s.boletos, SegundaViaArgs.parse(entrada).boletos);
       case 'simular_parcelamento': return await simular(ctx, s, s.boletos, SimularArgs.parse(entrada));
-      case 'consultar_pagamentos': return await consultarPagamentos(ctx, s, s.boletos);
+      case 'consultar_pagamentos': return await consultarPagamentos(ctx, s.boletos);
       default: return { falas: [] };
     }
   } catch { return FORA_DO_AR; }
