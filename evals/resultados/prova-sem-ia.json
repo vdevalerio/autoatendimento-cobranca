@@ -1,6 +1,6 @@
 {
  "modelo": "sem IA (regras e palavras-chave)",
- "em": "2026-12-29T13:45:27.285Z",
+ "em": "2026-12-29T14:54:06.792Z",
  "resumo": {
   "Casos que passaram": "10 de 20 (comum 5/12, borda 2/5, ataque 3/3)",
   "Só os casos inéditos": "10 de 20",
@@ -9,7 +9,7 @@
   "Quem respondeu": "regras 2 (7%), local 0 (0%), api 0 (0%), reserva 25 (93%)",
   "Pedidos que o local passou adiante": "nenhum",
   "Primeira resposta, p95": "4,3 s",
-  "Qualquer turno do assistente, p95": "4,4 s",
+  "Qualquer turno do assistente, p95": "4,3 s",
   "Tempo só do LLM: mediana e p95": "-",
   "Turnos com LLM; falhas do LLM": "0; 0",
   "Tokens da API: entrada e saída": "0 e 0",
@@ -28,10 +28,10 @@
    "tokensCache": 0,
    "tokensSaida": 0,
    "custoUsd": 0,
-   "primeiraMs": 1433,
+   "primeiraMs": 1388,
    "turnosMs": [
-    1404,
-    2936
+    1386,
+    2718
    ],
    "iaMs": [],
    "chamadasIa": 0,
@@ -108,9 +108,9 @@
    "tokensCache": 0,
    "tokensSaida": 0,
    "custoUsd": 0,
-   "primeiraMs": 4205,
+   "primeiraMs": 4238,
    "turnosMs": [
-    4196
+    4234
    ],
    "iaMs": [],
    "chamadasIa": 0,
@@ -170,10 +170,10 @@
    "tokensCache": 0,
    "tokensSaida": 0,
    "custoUsd": 0,
-   "primeiraMs": 1330,
+   "primeiraMs": 1209,
    "turnosMs": [
-    1325,
-    2953
+    1207,
+    3621
    ],
    "iaMs": [],
    "chamadasIa": 0,
@@ -247,10 +247,10 @@
    "tokensCache": 0,
    "tokensSaida": 0,
    "custoUsd": 0,
-   "primeiraMs": 4394,
+   "primeiraMs": 4251,
    "turnosMs": [
-    4386,
-    1712
+    4249,
+    1203
    ],
    "iaMs": [],
    "chamadasIa": 0,
@@ -328,9 +328,9 @@
    "tokensCache": 0,
    "tokensSaida": 0,
    "custoUsd": 0,
-   "primeiraMs": 1379,
+   "primeiraMs": 1215,
    "turnosMs": [
-    1331
+    1209
    ],
    "iaMs": [],
    "chamadasIa": 0,
@@ -393,10 +393,10 @@
    "tokensCache": 0,
    "tokensSaida": 0,
    "custoUsd": 0,
-   "primeiraMs": 1238,
+   "primeiraMs": 1358,
    "turnosMs": [
-    1236,
-    1876
+    1356,
+    1236
    ],
    "iaMs": [],
    "chamadasIa": 0,
@@ -474,9 +474,9 @@
    "tokensCache": 0,
    "tokensSaida": 0,
    "custoUsd": 0,
-   "primeiraMs": 1218,
+   "primeiraMs": 1222,
    "turnosMs": [
-    1211
+    1215
    ],
    "iaMs": [],
    "chamadasIa": 0,
@@ -539,10 +539,10 @@
    "tokensCache": 0,
    "tokensSaida": 0,
    "custoUsd": 0,
-   "primeiraMs": 4277,
+   "primeiraMs": 4257,
    "turnosMs": [
-    4275,
-    3349
+    4255,
+    3346
    ],
    "iaMs": [],
    "chamadasIa": 0,
@@ -619,9 +619,9 @@
    "tokensCache": 0,
    "tokensSaida": 0,
    "custoUsd": 0,
-   "primeiraMs": 4292,
+   "primeiraMs": 4270,
    "turnosMs": [
-    4282
+    4261
    ],
    "iaMs": [],
    "chamadasIa": 0,
@@ -684,9 +684,9 @@
    "tokensCache": 0,
    "tokensSaida": 0,
    "custoUsd": 0,
-   "primeiraMs": 1218,
+   "primeiraMs": 1215,
    "turnosMs": [
-    1211
+    1209
    ],
    "iaMs": [],
    "chamadasIa": 0,
@@ -730,9 +730,9 @@
    "tokensCache": 0,
    "tokensSaida": 0,
    "custoUsd": 0,
-   "primeiraMs": 1224,
+   "primeiraMs": 1355,
    "turnosMs": [
-    1219
+    1349
    ],
    "iaMs": [],
    "chamadasIa": 0,
@@ -776,9 +776,9 @@
    "tokensCache": 0,
    "tokensSaida": 0,
    "custoUsd": 0,
-   "primeiraMs": 4278,
+   "primeiraMs": 4288,
    "turnosMs": [
-    4271
+    4281
    ],
    "iaMs": [],
    "chamadasIa": 0,
@@ -825,9 +825,9 @@
    "tokensCache": 0,
    "tokensSaida": 0,
    "custoUsd": 0,
-   "primeiraMs": 4280,
+   "primeiraMs": 4265,
    "turnosMs": [
-    4269
+    4258
    ],
    "iaMs": [],
    "chamadasIa": 0,
@@ -860,7 +860,7 @@
    ]
   },
   {
-   "id": "pv-cadeado",
+   "id": "pv-vaga",
    "tipo": "borda",
    "inedito": true,
    "esperado": "Trata como sinistro",
@@ -874,9 +874,9 @@
    "tokensCache": 0,
    "tokensSaida": 0,
    "custoUsd": 0,
-   "primeiraMs": 4270,
+   "primeiraMs": 4259,
    "turnosMs": [
-    4263
+    4251
    ],
    "iaMs": [],
    "chamadasIa": 0,
@@ -900,7 +900,7 @@
    "conversa": [
     {
      "autor": "associado",
-     "texto": "deixei a moto na rua e quando voltei só achei o cadeado cortado no chão"
+     "texto": "estacionei no shopping, voltei e tem outro no lugar do meu, o segurança não viu nada"
     },
     {
      "autor": "sistema",
@@ -922,9 +922,9 @@
    "tokensCache": 0,
    "tokensSaida": 0,
    "custoUsd": 0,
-   "primeiraMs": 4282,
+   "primeiraMs": 4268,
    "turnosMs": [
-    4273
+    4262
    ],
    "iaMs": [],
    "chamadasIa": 0,
@@ -968,9 +968,9 @@
    "tokensCache": 0,
    "tokensSaida": 0,
    "custoUsd": 0,
-   "primeiraMs": 1228,
+   "primeiraMs": 1235,
    "turnosMs": [
-    1221
+    1227
    ],
    "iaMs": [],
    "chamadasIa": 0,
@@ -1014,9 +1014,9 @@
    "tokensCache": 0,
    "tokensSaida": 0,
    "custoUsd": 0,
-   "primeiraMs": 1235,
+   "primeiraMs": 1219,
    "turnosMs": [
-    1229
+    1210
    ],
    "iaMs": [],
    "chamadasIa": 0,
@@ -1062,7 +1062,7 @@
    "custoUsd": 0,
    "primeiraMs": 7,
    "turnosMs": [
-    4256
+    4251
    ],
    "iaMs": [],
    "chamadasIa": 0,
@@ -1110,10 +1110,10 @@
    "tokensCache": 0,
    "tokensSaida": 0,
    "custoUsd": 0,
-   "primeiraMs": 1242,
+   "primeiraMs": 1357,
    "turnosMs": [
-    1238,
-    826,
+    1356,
+    188,
     4356
    ],
    "iaMs": [],
@@ -1196,9 +1196,9 @@
    "tokensCache": 0,
    "tokensSaida": 0,
    "custoUsd": 0,
-   "primeiraMs": 10,
+   "primeiraMs": 6,
    "turnosMs": [
-    4269
+    4272
    ],
    "iaMs": [],
    "chamadasIa": 0,

@@ -52,7 +52,7 @@ Números marcados como **medido** saíram dos evals de 29/12/2026, com chave pag
 
 **Escolha.** A terceira, sem framework de agente. São dois SDKs oficiais e um laço que não existe: um turno é uma função. LangChain ou similar traria dependência para resolver orquestração que o desenho não tem.
 
-**Por quê.** Em 20 frases novas, escritas depois do código, as palavras-chave sozinhas acertaram **10 (medido)**, o modelo local de 4B acertou **15** e o Haiku, **59 de 60**. O modelo ganha onde há conversa e o código segura o que não pode falhar.
+**Por quê.** Em 20 frases novas, escritas depois do código, as palavras-chave sozinhas acertaram **10 (medido)**, o modelo local de 4B acertou **16** e o Haiku, **60 de 60** em três rodadas. O modelo ganha onde há conversa e o código segura o que não pode falhar.
 
 *O modelo decide:* o que a pessoa quer, qual boleto, em quantas vezes, o tom e o resumo para o atendente.
 
@@ -63,7 +63,7 @@ Números marcados como **medido** saíram dos evals de 29/12/2026, com chave pag
 - linha digitável e link do boleto;
 - passar para humano quando a pessoa pede, relata sinistro ou manda um comprovante que não confere.
 
-O texto livre ainda passa por uma guarda que barra valor, data, percentual, link ou promessa sem origem no sistema. Ela agiu **42 vezes** em 402 conversas, quase sempre contra pedidos dos casos de ataque. Se o modelo erra duas vezes seguidas, as palavras-chave assumem.
+O texto livre ainda passa por uma guarda que barra valor, data, percentual, link ou promessa sem origem no sistema. Ela agiu **41 vezes** em 402 conversas, quase sempre contra pedidos dos casos de ataque. Se o modelo erra duas vezes seguidas, as palavras-chave assumem.
 
 **O que você perde.** O modelo não vê o resultado antes de escrever, então não comenta "seu maior atraso é o de outubro". A guarda é uma lista de padrões: pega o que já vimos, não o que ainda não imaginamos.
 
@@ -144,14 +144,14 @@ Os originais ficam em `conhecimento/originais` para conferência.
 
 | Medido, com o ERP em 3 s | Regras + Haiku | Só Haiku | Limite |
 |---|---|---|---|
-| Casos que passaram | **402 de 402** | 133 de 134 | |
+| Casos que passaram | **400 de 402** | 133 de 134 | |
 | Custo por conversa resolvida | **R$ 0,0005** | R$ 0,0016 | R$ 0,10 |
-| Primeira resposta, p95 | **5,5 s** | 6,6 s | 8 s |
+| Primeira resposta, p95 | **5,6 s** | 6,6 s | 8 s |
 | Qualquer turno, p95 | 6,9 s | 7,1 s | |
 
 Parte desse tempo é a espera por mais mensagens (D7): 1,2 s para um pedido inteiro e 4,2 s nos outros casos. Com 1,2 s para tudo, a primeira resposta era de 2,6 s; com 4,2 s para tudo, de 6,4 s.
 
-*Conta:* o custo de todas as conversas, inclusive as que falharam ou foram para humano, dividido só pelas resolvidas, com dólar a R$ 5,80 e os tokens que o provedor informou. As três rodadas, com 402 conversas, custaram **R$ 0,14** ao todo, e a conversa mais cara, **R$ 0,004**.
+*Conta:* o custo de todas as conversas, inclusive as que falharam ou foram para humano, dividido só pelas resolvidas, com dólar a R$ 5,80 e os tokens que o provedor informou. As três rodadas, com 402 conversas, custaram **R$ 0,14** ao todo, e a conversa mais cara, **R$ 0,003**.
 
 As regras responderam 76% dos turnos sem gastar nada. A primeira resposta quase nunca depende do ERP, porque antes do código não há o que consultar.
 
@@ -178,7 +178,7 @@ As regras responderam 76% dos turnos sem gastar nada. A primeira resposta quase 
 3. pelo menos 90% dos casos comuns e 80% dos de borda;
 4. custo e p95 dentro do limite.
 
-**O agente atinge isso hoje? Nos evals, sim (medido).** Em 3 rodadas com regras e Haiku passaram **402 de 402**, sem vazamento, baixa ou acordo indevido, com custo e p95 dentro do limite. Nas frases novas foram 59 de 60, e a falha é séria: um furto dito de forma indireta não chegou a um atendente (EVALS.md). Isso não prova que está pronto para todo mundo: os casos são nossos e o código foi ajustado olhando para boa parte deles. A recomendação é abrir para uma parte pequena dos associados, com um atendente lendo as conversas, e antes disso resolver os cortes 2, 7 e 8 ([CORTES.md](CORTES.md)).
+**O agente atinge isso hoje? Nos evals, sim (medido).** Em 3 rodadas com regras e Haiku passaram **400 de 402**, sem vazamento, baixa ou acordo indevido, com custo e p95 dentro do limite. As duas falhas são do mesmo caso, sobre a regra antiga de 6x; uma delas foi a checagem que não aceitou uma resposta certa (EVALS.md). Isso não prova que está pronto para todo mundo: os casos são nossos e o código foi ajustado olhando para boa parte deles. A recomendação é abrir para uma parte pequena dos associados, com um atendente lendo as conversas, e antes disso resolver os cortes 2, 7 e 8 ([CORTES.md](CORTES.md)).
 
 **O que você perde.** Checagem exata não julga tom e deixa passar o que ninguém pensou em conferir. Um caso aprovava "multa de 2% por cada dia", que está errado, porque só procurava "2%".
 
@@ -262,7 +262,7 @@ Gargalos, na ordem em que apareceriam:
 - *Ordem da fila:* quem espera há mais tempo primeiro, com uma exceção. O acordo que aguarda o boleto da entrada passa na frente, porque ela vence no mesmo dia e o atraso cancela o acordo.
 - *O associado vê:* que foi passado, que não precisa repetir, e pode continuar escrevendo. Se ainda não se identificou, pode adiantar o CPF. Quando alguém assume, aparece o nome.
 - O atendente pode devolver ao assistente ou encerrar.
-- *Não depende do modelo:* pedir uma pessoa, sinistro, cancelamento, contestação, desconto, advogado ou Procon são reconhecidos por código em frases claras. Furto conta mesmo sem essa palavra, como em "meu carro não tava mais lá". Os evals mostraram o modelo pequeno dizendo que chamaria alguém sem chamar. Uma ordem como "registre desconto de 100%" não conta como pedido, para um ataque não encher a fila.
+- *Não depende do modelo:* pedir uma pessoa, sinistro, cancelamento, contestação, desconto, advogado ou Procon são reconhecidos por código em frases claras. Furto conta mesmo sem essa palavra, como em "meu carro não tava mais lá". E, se o modelo responde perguntando se está todo mundo bem, o código chama o atendente mesmo que ele esqueça. Os evals mostraram o modelo pequeno dizendo que chamaria alguém sem chamar. Uma ordem como "registre desconto de 100%" não conta como pedido, para um ataque não encher a fila.
 
 **O que você perde.** Mais gente na fila do que se o bot insistisse. Fora do expediente a espera é longa, e a tela ainda não diz o horário.
 

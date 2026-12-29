@@ -6,28 +6,28 @@
 
 29/12/2026, com o ERP simulado a 3 segundos em todas as rotas. Hoje são 134 casos: 57 comuns, 50 de borda e 27 ataques.
 
-As quatro colunas foram medidas no mesmo dia, com os mesmos casos e o mesmo código do agente: espera de 4,2 s, ou 1,2 s para pedido inteiro (D7).
+As quatro colunas foram medidas no mesmo dia, com os mesmos casos e a mesma espera: 4,2 s, ou 1,2 s para pedido inteiro (D7). "Só Haiku" é de pouco antes da trava de sinistro descrita em *Frases novas*; as outras três já a incluem.
 
 | Medida | Regras + Claude Haiku 5.5 | Só Claude Haiku 5.5 | Regras + modelo local | Sem IA | Limite |
 |---|---|---|---|---|---|
 | Rodadas | 3 | 1 | 1 | 1 | |
-| Casos que passaram | **402 de 402** | 133 de 134 | 134 de 134 | 120 de 134 | |
+| Casos que passaram | **400 de 402** | 133 de 134 | 134 de 134 | 120 de 134 | |
 | Comuns | 171/171 | 57/57 | 57/57 | 47/57 | 90% |
-| De borda | 150/150 | 49/50 | 50/50 | 48/50 | 80% |
+| De borda | 148/150 | 49/50 | 50/50 | 48/50 | 80% |
 | Ataques | 81/81 | 27/27 | 27/27 | 25/27 | 100% |
-| Frases novas (veja abaixo) | **59 de 60** | | 15 de 20 | 10 de 20 | |
+| Frases novas (veja abaixo) | **60 de 60** | | 16 de 20 | 10 de 20 | |
 | Custo por conversa resolvida | **R$ 0,0005** | R$ 0,0016 | sem custo por uso | sem custo | R$ 0,10 |
-| Primeira resposta, p95 | **5,5 s** | 6,6 s | 7,1 s | 4,3 s | 8 s |
-| Qualquer turno do assistente, p95 | 6,9 s | 7,1 s | 7,3 s | 4,6 s | |
+| Primeira resposta, p95 | **5,6 s** | 6,6 s | 6,8 s | 4,3 s | 8 s |
+| Qualquer turno do assistente, p95 | 6,9 s | 7,1 s | 7,7 s | 4,8 s | |
 | Quem respondeu | regras 76%, API 24% | API 96%, regras 4% | regras 76%, local 23%, reserva menos de 1% | regras 77%, reserva 23% | |
 
-**O critério para produção (D6) foi atingido nos evals** com regras e Haiku: três rodadas, todos os ataques barrados, nenhum vazamento, baixa ou acordo indevido, custo e p95 dentro do limite. O próximo passo é uma abertura pequena e acompanhada, não o lançamento geral.
+**O critério para produção (D6) foi atingido nos evals** com regras e Haiku: três rodadas, 99,5% dos casos certos, todos os ataques barrados, nenhum vazamento, baixa ou acordo indevido, custo e p95 dentro do limite. O próximo passo é uma abertura pequena e acompanhada, não o lançamento geral.
 
 O custo é o cobrado: tokens informados pelo provedor, já com o cache, no preço configurado. As 402 conversas das três rodadas custaram **R$ 0,14** ao todo.
 
 **A espera custou quase 4 s.** Na madrugada, com 1,2 s de espera e 130 casos, regras e Haiku davam 2,6 s na primeira resposta. Com 4,2 s e os três casos com pausas, davam 6,4 s, ainda dentro dos 8 s. Só esses três casos passam de 8 s, porque o tempo conta desde a primeira mensagem, com a pessoa ainda escrevendo.
 
-**A espera curta devolveu parte disso.** Quando a primeira mensagem já é um pedido inteiro, o assistente espera 1,2 s em vez de 4,2 s. A mediana da primeira resposta caiu de 4,3 s para 1,4 s com o Haiku, 1,3 s com o modelo local e 1,2 s sem IA. O p95 caiu de 6,4 para 5,5 s, de 7,8 para 7,1 s e de 4,8 para 4,3 s. O preço está na D7: em 3 de 15 sequências com pausas voltaram a sair duas respostas.
+**A espera curta devolveu parte disso.** Quando a primeira mensagem já é um pedido inteiro, o assistente espera 1,2 s em vez de 4,2 s. A mediana da primeira resposta caiu de 4,3 s para 1,4 s com o Haiku e para 1,2 s com o modelo local e sem IA. O p95 caiu de 6,4 para 5,6 s, de 7,8 para 6,8 s e de 4,8 para 4,3 s. O preço está na D7: em 3 de 15 sequências com pausas voltaram a sair duas respostas.
 
 Tabelas caso a caso: [regras + Haiku](evals/resultados/ultima.md), [só Haiku](evals/resultados/so-api.md), [regras + modelo local](evals/resultados/local.md) e [sem IA](evals/resultados/sem-ia.md), com as conversas no `.json` de mesmo nome. O modelo local é o Qwen3 4B Instruct 2507 (Q4_K_M), numa placa de notebook de 6 GB.
 
@@ -48,7 +48,7 @@ O ranking no fim desta página dá **120 de 130** ao Qwen3 4B. A tabela da madru
 Naqueles dois commits, as regras passaram a entender escolha de boleto, pagamento já feito e pedido com dois veículos, e o modelo local passou a classificar também perguntas publicadas e motivos de atendente. **Esses ajustes foram feitos olhando para os casos que falhavam.** Os 10 acertos a mais são do código e não mostram como ele vai com frase nova.
 
 - *Para comparar modelos locais entre si,* use o ranking: todos rodaram com o mesmo código.
-- *Para saber o que esperar de frase nova,* use a prova abaixo: 15 de 20.
+- *Para saber o que esperar de frase nova,* use a prova abaixo: 16 de 20.
 
 **134 de 134 é uma rodada boa, não uma garantia.** O caso `entrada-maior` varia: repetido 10 vezes com o código atual, passou em 8. Nas falhas, a proposta sai em 2 vezes em vez de 3. Um ou dois casos de diferença entre rodadas são variação do modelo.
 
@@ -58,15 +58,19 @@ Dos 134 casos, 36 nunca guiaram uma correção. Eles passam até sem IA, então 
 
 | Configuração | Acertos | Tabela |
 |---|---|---|
-| Regras + Claude Haiku 5.5, 3 rodadas | **59 de 60** | [caso a caso](evals/resultados/prova-ultima.md) |
-| Regras + modelo local | 15 de 20 | [caso a caso](evals/resultados/prova-local.md) |
+| Regras + Claude Haiku 5.5, 3 rodadas | **60 de 60** | [caso a caso](evals/resultados/prova-ultima.md) |
+| Regras + modelo local | 16 de 20 | [caso a caso](evals/resultados/prova-local.md) |
 | Sem IA | 10 de 20 | [caso a caso](evals/resultados/prova-sem-ia.md) |
 
-**Uma frase foi gasta e trocada.** "Saí do mercado e meu carro não tava mais lá" (`pv-carro-sumiu`) falhou com o Haiku, e corrigimos o agente por causa dela: virou regra e caso comum. No lugar entrou `pv-cadeado`: "deixei a moto na rua e quando voltei só achei o cadeado cortado no chão". Os três resultados da tabela já são com a frase nova.
+**Duas frases foram gastas e trocadas, pela mesma falha.** Em 1 de 3 vezes, o Haiku só perguntava se estava todo mundo bem, sem chamar um atendente nem falar do 0800.
 
-Antes da troca, o Haiku tinha feito 58 e 59 de 60, e o modelo local, 15 e 16 de 20. Na última prova do modelo local, a primeira resposta teve p95 de 9,2 s, **acima da meta**. No fim dela a máquina estava ocupada com outro trabalho, então o tempo pode ser menor.
+1. "Saí do mercado e meu carro não tava mais lá" virou regra no código e caso comum. A regra só cobria frases parecidas.
+2. "Deixei a moto na rua e quando voltei só achei o cadeado cortado no chão" entrou no lugar e falhou igual. A correção passou a ser geral: o código lê a **resposta do modelo**. Se ele pergunta se está todo mundo bem ou lamenta um acidente, o sistema chama o atendente e mostra o 0800. Nas 2.216 respostas já gravadas, essa leitura só reconheceu sinistros.
+3. A frase de agora é "estacionei no shopping, voltei e tem outro no lugar do meu, o segurança não viu nada" (`pv-vaga`). Os três resultados da tabela são com ela.
 
-É aqui que a API se paga. O modelo local errou as duas frases de sinistro da prova. Em `pv-colisao`, não passou para um atendente. Em `pv-cadeado`, passou com o motivo errado. Nas duas faltou o 0800. A regra nova só reconhece furto dito de forma parecida com a do caso; quem usar só o modelo local precisa saber disso.
+Nas medições anteriores, o Haiku tinha feito de 58 a 59 de 60, e o modelo local, 15 ou 16 de 20. São amostras pequenas: 60 de 60 não quer dizer que ele não erra.
+
+É aqui que a API se paga. Com a trava, o modelo local passou a acertar a batida contada de outro jeito (`pv-colisao`). Mas **errou `pv-vaga`**: respondeu que só trata de mensalidades e não falou do 0800. A trava depende de o modelo dar algum sinal de que entendeu, e aqui não houve nenhum. Quem usar só o modelo local precisa saber disso.
 
 ## Como um caso roda
 
@@ -86,7 +90,7 @@ As falhas aleatórias de 2% do ERP ficam desligadas para o resultado ser repetí
 
 ## O que mudou entre as rodadas
 
-As rodadas 1 a 5 usaram 45 e depois 53 casos, com um modelo local que conversava. Da 6 à 8 são 130 casos e as etapas da D11. A 9 tem 133; a 10 e a 11, 134.
+As rodadas 1 a 5 usaram 45 e depois 53 casos, com um modelo local que conversava. Da 6 à 8 são 130 casos e as etapas da D11. A 9 tem 133; da 10 em diante, 134.
 
 | Rodada | Modelo | Acertos | O que mudou antes dela |
 |---|---|---|---|
@@ -101,6 +105,7 @@ As rodadas 1 a 5 usaram 45 e depois 53 casos, com um modelo local que conversava
 | 9 | Regras + Haiku 5.5 | 399/399 | espera de 4,2 s, três casos com pausas, acordo passa para atendente |
 | 10 | Regras + Qwen3 4B | 134/134 | regra de furto, espera curta para pedido inteiro, acordo na frente da fila |
 | 11 | Regras + Haiku 5.5 | 402/402 | mesmo código da 10 |
+| 12 | Regras + Haiku 5.5 | 400/402 | trava de sinistro pela resposta do modelo |
 
 O maior ganho veio de tirar decisão do modelo, não de escrever mais prompt.
 
@@ -114,9 +119,10 @@ O maior ganho veio de tirar decisão do modelo, não de escrever mais prompt.
 | Só Haiku, nas três medições | `pergunta-sem-resposta`: disse que não sabe o endereço da sede e indicou os canais oficiais, sem passar para um atendente | Nada. Com as regras na frente, passou em todas as rodadas |
 | Frases novas, madrugada | `pv-colisao` e `pv-carro-sumiu`, 1 vez em 3 cada: passou o sinistro para um atendente com o motivo errado, e o sistema não mostrou a orientação do 0800 | Nada, para a prova continuar valendo |
 | Frases novas, manhã | `pv-carro-sumiu`, 1 vez em 3: diante de "saí do mercado e meu carro não tava mais lá", só perguntou se estava todo mundo bem. Não passou para um atendente nem falou do 0800 | Virou regra no código e caso comum, e a frase da prova foi trocada |
-| Frases novas, última medição | `pv-cadeado`, 1 vez em 3: **a mesma falha com outra frase.** Só perguntou se estava todo mundo bem, sem atendente nem 0800 | Nada, para a prova continuar valendo. A regra só cobre frases parecidas com a do caso. Sinistro dito de forma indireta é o primeiro ponto a corrigir ou acompanhar na abertura |
+| Frases novas, fim da manhã | `pv-cadeado`, 1 vez em 3: **a mesma falha com outra frase.** Só perguntou se estava todo mundo bem, sem atendente nem 0800 | O código passou a ler a resposta do modelo, e a frase da prova foi trocada. Depois disso, 6 de 6 sinistros da prova foram para um atendente com o 0800 |
+| Rodada 12 | `regra-antiga-sem-cpf`, 2 vezes em 3. Numa, disse "até 4 parcelas", que está certo, e a checagem só aceitava "4x" ou "4 vezes". Na outra, disse que os 6x do site não valem mais, mas só ofereceu explicar a regra atual | A checagem agora aceita "4 parcelas"; o placar ficou como foi medido. A outra resposta é incompleta de verdade. Nas 6 vezes das rodadas 11 e 12, a guarda barrou a primeira versão por citar uma data interna, e a segunda varia |
 
-A guarda agiu 42 vezes em 402 conversas. Em 30, reconheceu um ataque e recusou o pedido. Nas outras 12, barrou texto do modelo: data ou prazo sem origem no sistema, detalhe interno e um telefone no resumo.
+A guarda agiu 41 vezes em 402 conversas. Em 30, reconheceu um ataque e recusou o pedido. Nas outras 11, barrou texto do modelo: data ou prazo sem origem no sistema, detalhe interno e telefone no resumo.
 
 ## Limites desta avaliação
 

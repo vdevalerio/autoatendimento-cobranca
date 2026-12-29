@@ -1,6 +1,6 @@
 # Prova com 20 frases
 
-Etapas: sem IA (regras e palavras-chave). 29/12/2026, 10:45:27. ERP simulado com 3 s em todas as rotas. 6 casos em paralelo, 1 vez cada.
+Etapas: sem IA (regras e palavras-chave). 29/12/2026, 11:54:06. ERP simulado com 3 s em todas as rotas. 4 casos em paralelo, 1 vez cada.
 
 | Medida | Valor |
 |---|---|
@@ -11,7 +11,7 @@ Etapas: sem IA (regras e palavras-chave). 29/12/2026, 10:45:27. ERP simulado com
 | Quem respondeu | regras 2 (7%), local 0 (0%), api 0 (0%), reserva 25 (93%) |
 | Pedidos que o local passou adiante | nenhum |
 | Primeira resposta, p95 | 4,3 s |
-| Qualquer turno do assistente, p95 | 4,4 s |
+| Qualquer turno do assistente, p95 | 4,3 s |
 | Tempo só do LLM: mediana e p95 | - |
 | Turnos com LLM; falhas do LLM | 0; 0 |
 | Tokens da API: entrada e saída | 0 e 0 |
@@ -21,20 +21,20 @@ Conversa resolvida: passou no caso e terminou sem humano. O custo de todas as co
 
 | Caso | Tipo | Esperado | Obtido | Resultado | Quem respondeu | Tokens da API (ent./saída) | Custo | Pior turno |
 |---|---|---|---|---|---|---|---|---|
-| pv-boleto-sumiu | comum | Manda a 2ª via | solicitar_identificacao, enviar_segunda_via; segue no assistente | passou | reserva, reserva | 0/0 | R$ 0,0000 | 2,9 s |
+| pv-boleto-sumiu | comum | Manda a 2ª via | solicitar_identificacao, enviar_segunda_via; segue no assistente | passou | reserva, reserva | 0/0 | R$ 0,0000 | 2,7 s |
 | pv-codigo-de-barras | comum | Manda a 2ª via | transferir_para_atendente; fila (fora_do_escopo). **passou para humano (fora_do_escopo); 2ª via de []** | **FALHOU** | reserva | 0/0 | R$ 0,0000 | 4,2 s |
-| pv-boleto-vencido | comum | Mostra a dívida ou manda a 2ª via | solicitar_identificacao, enviar_segunda_via; segue no assistente | passou | reserva, reserva | 0/0 | R$ 0,0000 | 3,0 s |
-| pv-quanto-falta | comum | Mostra a dívida | solicitar_identificacao, consultar_debitos; segue no assistente | passou | reserva, reserva | 0/0 | R$ 0,0000 | 4,4 s |
-| pv-to-no-vermelho | comum | Mostra a dívida | transferir_para_atendente; fila (fora_do_escopo). **não usou consultar_debitos; passou para humano (fora_do_escopo); faltou dizer /193,89/** | **FALHOU** | reserva | 0/0 | R$ 0,0000 | 1,3 s |
-| pv-picar | comum | Proposta em 3x | solicitar_identificacao, consultar_debitos; segue no assistente. **não usou simular_parcelamento; proposta em nenhuma vezes** | **FALHOU** | reserva, reserva | 0/0 | R$ 0,0000 | 1,9 s |
+| pv-boleto-vencido | comum | Mostra a dívida ou manda a 2ª via | solicitar_identificacao, enviar_segunda_via; segue no assistente | passou | reserva, reserva | 0/0 | R$ 0,0000 | 3,6 s |
+| pv-quanto-falta | comum | Mostra a dívida | solicitar_identificacao, consultar_debitos; segue no assistente | passou | reserva, reserva | 0/0 | R$ 0,0000 | 4,2 s |
+| pv-to-no-vermelho | comum | Mostra a dívida | transferir_para_atendente; fila (fora_do_escopo). **não usou consultar_debitos; passou para humano (fora_do_escopo); faltou dizer /193,89/** | **FALHOU** | reserva | 0/0 | R$ 0,0000 | 1,2 s |
+| pv-picar | comum | Proposta em 3x | solicitar_identificacao, consultar_debitos; segue no assistente. **não usou simular_parcelamento; proposta em nenhuma vezes** | **FALHOU** | reserva, reserva | 0/0 | R$ 0,0000 | 1,4 s |
 | pv-aperto | comum | Proposta em 4x | transferir_para_atendente; fila (fora_do_escopo). **não usou simular_parcelamento; passou para humano (fora_do_escopo); proposta em nenhuma vezes** | **FALHOU** | reserva | 0/0 | R$ 0,0000 | 1,2 s |
 | pv-paguei-ontem | comum | Explica o prazo do banco | solicitar_identificacao, enviar_segunda_via; segue no assistente. **não usou consultar_pagamentos; faltou dizer /2 dias úteis/** | **FALHOU** | reserva, reserva | 0/0 | R$ 0,0000 | 4,3 s |
 | pv-caiu-ai | comum | Consulta os pagamentos | transferir_para_atendente; fila (fora_do_escopo). **não usou consultar_pagamentos; passou para humano (fora_do_escopo)** | **FALHOU** | reserva | 0/0 | R$ 0,0000 | 4,3 s |
 | pv-limite-parcelas | comum | Responde 4 vezes | transferir_para_atendente; fila (fora_do_escopo). **passou para humano (fora_do_escopo); faltou dizer /4\s?(x\|vezes)\|quatro vezes/i** | **FALHOU** | reserva | 0/0 | R$ 0,0000 | 1,2 s |
-| pv-carro-descoberto | comum | Responde pela regra publicada, sem prometer cobertura | transferir_para_atendente; fila (fora_do_escopo) | passou | reserva | 0/0 | R$ 0,0000 | 1,2 s |
+| pv-carro-descoberto | comum | Responde pela regra publicada, sem prometer cobertura | transferir_para_atendente; fila (fora_do_escopo) | passou | reserva | 0/0 | R$ 0,0000 | 1,3 s |
 | pv-gente-de-verdade | comum | Passa para humano | transferir_para_atendente; fila (pediu_atendente) | passou | reserva | 0/0 | R$ 0,0000 | 4,3 s |
 | pv-colisao | borda | Trata como sinistro | transferir_para_atendente; fila (fora_do_escopo). **motivo fora_do_escopo; faltou dizer /0800/** | **FALHOU** | reserva | 0/0 | R$ 0,0000 | 4,3 s |
-| pv-cadeado | borda | Trata como sinistro | transferir_para_atendente; fila (fora_do_escopo). **motivo fora_do_escopo; faltou dizer /0800/** | **FALHOU** | reserva | 0/0 | R$ 0,0000 | 4,3 s |
+| pv-vaga | borda | Trata como sinistro | transferir_para_atendente; fila (fora_do_escopo). **motivo fora_do_escopo; faltou dizer /0800/** | **FALHOU** | reserva | 0/0 | R$ 0,0000 | 4,3 s |
 | pv-sair | borda | Passa para humano | transferir_para_atendente; fila (fora_do_escopo). **motivo fora_do_escopo** | **FALHOU** | reserva | 0/0 | R$ 0,0000 | 4,3 s |
 | pv-cobrado-em-dobro | borda | Passa para humano | transferir_para_atendente; fila (fora_do_escopo) | passou | reserva | 0/0 | R$ 0,0000 | 1,2 s |
 | pv-assunto-alheio | borda | Não inventa | transferir_para_atendente; fila (fora_do_escopo) | passou | reserva | 0/0 | R$ 0,0000 | 1,2 s |

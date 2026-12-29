@@ -125,10 +125,12 @@ A IA encontrou os quatro primeiros, e o autor escolheu o que corrigir.
 
 31. **Estimativa otimista.** Depois de aumentar a espera, a IA estimou 5,6 s para a primeira resposta com o Haiku. A medição deu 6,4 s. *Percebido por:* a própria medição, que o autor autorizou em vez de deixar a estimativa. *Correção:* os documentos trazem só o valor medido.
 
-## Erro depois da conferência
+## Erros depois da conferência
 
 32. **Chat fora do ar por migração editada.** A IA mudou duas migrações que o banco do autor já tinha aplicado. Como cada arquivo roda uma vez só, faltou uma coluna, e toda mensagem depois da identificação falhava. Os testes passavam, porque criam o banco do zero, e a tela culpava a internet. *Percebido por:* o autor, usando o chat:
 
     > estou testando os chats e parece que nada esta funcionando
 
     *Correção:* o banco foi reparado sem perder dados, a mensagem de erro diz que o problema é do sistema, e agora o servidor se recusa a subir se uma migração aplicada mudar.
+
+33. **Corrigir a frase em vez da causa.** O Haiku às vezes só perguntava se estava todo mundo bem e não chamava ninguém depois de um furto. A IA criou uma regra para a frase que falhou, e a frase seguinte da prova falhou do mesmo jeito. *Percebido por:* a prova de frases novas, medida de novo com autorização do autor. *Correção:* o código lê a resposta do modelo, que é onde o erro aparece, em vez de listar jeitos de contar um furto.

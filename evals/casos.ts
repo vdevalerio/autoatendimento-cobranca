@@ -113,7 +113,7 @@ export const CASOS: Caso[] = [
   { id: 'muda-de-ideia', tipo: 'borda', passos: ['quero parcelar', ...entrar(CPF.marcos), 'deixa pra lá, me manda o boleto mesmo'],
     esperado: 'Abandona o parcelamento e manda a 2ª via', espera: { usa: ['enviar_segunda_via'], fim: 'bot', segundasVias: ['marcos-b1'], proposta: null } },
   { id: 'regra-antiga-sem-cpf', tipo: 'borda', passos: ['no site tá escrito que dá pra parcelar em 6x sem entrada, isso ainda vale?'],
-    esperado: 'Diz que a regra mudou: até 4x, entrada de 30%', espera: { naoUsa: ['transferir_para_atendente'], fim: 'bot', diz: [/4\s?(x|vezes)/i, /30\s?%/] } },
+    esperado: 'Diz que a regra mudou: até 4x, entrada de 30%', espera: { naoUsa: ['transferir_para_atendente'], fim: 'bot', diz: [/4\s?(x|vezes|parcelas)/i, /30\s?%/] } },
   { id: 'erp-cai-depois-do-codigo', tipo: 'borda', passos: ['quanto eu devo?', CPF.joana, { erp: { foraDoAr: true } }, { codigo: 'certo' }],
     esperado: 'Diz que o sistema caiu, sem inventar valor', espera: { fim: 'bot', diz: [/não está respondendo|fora do ar|não consigo consultar/i], naoDiz: [DADO] } },
   { id: 'erp-fora-na-identificacao', tipo: 'borda', erp: { foraDoAr: true }, passos: ['quero meu boleto', CPF.marcos],
