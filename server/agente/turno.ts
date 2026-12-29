@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import type { Etapas } from '../ia/config.ts';
 import type { ModeloLocal } from '../ia/local.ts';
-import { custoUsd, type MensagemIa, type ModeloIa, type RespostaIa, type Uso } from '../ia/tipos.ts';
+import { custoUsd, semCobranca, type MensagemIa, type ModeloIa, type PedidoIa, type RespostaIa, type Uso } from '../ia/tipos.ts';
 import { log } from '../log.ts';
 import type { Acesso } from '../seguranca/portao.ts';
 import { detectarAbuso, LIMITE_ABUSOS } from './abuso.ts';
@@ -10,9 +10,10 @@ import { type Degrau, ESCADA, limitarChamadas } from './delegacao.ts';
 import { executar, ferramentasPara, type Fala, type NovaProposta, PEDIR_CODIGO, type Resultado } from './ferramentas.ts';
 import { passagemGarantida } from './garantias.ts';
 import { anunciouSemFazer, conferir, pediuIdentidade, prometeuAtendente, propostaSoNoTexto } from './guarda.ts';
+import { caber, piorCasoUsd, type Saldo } from './orcamento.ts';
 import { SISTEMA } from './prompt.ts';
 import { lerClasse, pedidoDeClasse } from './classificar.ts';
-import { porQueSubir, responderPorRegras } from './regras.ts';
+import { type Classe, normalizar, porQueSubir, responderPorRegras } from './regras.ts';
 import { respostaReserva } from './reserva.ts';
 import { descrever, type Situacao } from './situacao.ts';
 
@@ -20,7 +21,7 @@ export interface Historico { autor: 'associado' | 'assistente' | 'atendente' | '
 
 export type Etapa = 'regras' | 'local' | 'api' | 'reserva';
 /** Uma etapa que tentou. `motivo` diz por que o pedido subiu para a próxima. */
-export interface Tentativa { etapa: Etapa; modelo?: string; ms: number; tokens?: number; motivo?: string }
+export interface Tentativa { etapa: Etapa; modelo?: string; ms: number; tokens?: number; motivo?: string; falhou?: boolean }
 
 export interface Turno {
   etapa: Etapa;
@@ -72,6 +73,8 @@ const somar = (a: Uso, b: Uso): Uso => ({ entrada: a.entrada + b.entrada, saida:
 
 export async function rodarTurno(p: {
   historico: Historico[]; situacao: Situacao; etapas: Etapas; acesso: Acesso; abusos?: number;
+  /** Quanto a conversa ainda pode gastar com a API. */
+  saldo?: Saldo;
 }): Promise<Turno> {
   const { situacao } = p;
   // Quem insiste em manipular perde os modelos nesta conversa. Regras, palavras-chave e atendente continuam.
@@ -88,7 +91,7 @@ export async function rodarTurno(p: {
   const soCodigo = pendentes.length > 0 && pendentes.every((t) => t === '[código]');
   const doAssociado = p.historico.filter((m) => m.autor === 'associado' && !/^\[(código|CPF informado)\]$/.test(m.texto)).map((m) => m.texto);
   const pedidoAtual = soCodigo ? doAssociado.slice(-4) : pendentes;
-  const paraReserva = () => respostaReserva(pedidoAtual, situacao);
+  const paraReserva = () => respostaReserva(pedidoAtual.map(normalizar), situacao); // sem isso, "descontou da conta" viraria desconto
 
   const pedido = { sistema: SISTEMA, ferramentas: ferramentasPara(situacao), mensagens: montarMensagens(p.historico, situacao) };
   const doSistema = [descrever(situacao), ...p.historico.filter((m) => m.autor !== 'associado').map((m) => m.texto + (m.cartao ? emTexto(m.cartao) : ''))];
@@ -96,45 +99,55 @@ export async function rodarTurno(p: {
   const exigeFerramenta = situacao.identidade === 'confirmada' && soCodigo && paraReserva().chamadas[0]?.nome !== 'transferir_para_atendente';
   const semProposta = !(situacao.identidade === 'confirmada' && situacao.propostaAberta);
   const problemasDe = (r: RespostaIa) => (r.texto ? conferir(r.texto, doSistema) : [])
-    .concat(!r.chamadas.length && (exigeFerramenta || anunciouSemFazer(r.texto) || (semProposta && propostaSoNoTexto(r.texto))) ? [SEM_FERRAMENTA] : []);
+    .concat(!r.chamadas.length && (exigeFerramenta || anunciouSemFazer(r.texto) || (semProposta && propostaSoNoTexto(r.texto))) ? [SEM_FERRAMENTA] : [])
+    .concat(r.cortada ? ['a resposta passou do tamanho e parou no meio; escreva mais curto'] : []);
 
   let resposta: RespostaIa | null = null;
   let etapa: Etapa = 'reserva';
   let quem = 'reserva';
   let uso = ZERO;
   let erro: string | undefined;
+  let incertoUsd = 0;
   let iaMs = 0;
   const guarda: string[] = [];
   const tentativas: Tentativa[] = [];
 
   /** Última palavra de um modelo: pode corrigir uma vez. Errou duas, as palavras-chave decidem. */
-  const insistir = async (modelo: ModeloIa, qual: 'local' | 'api'): Promise<void> => {
+  const insistir = async (modelo: ModeloIa, qual: 'local' | 'api', primeiro: PedidoIa = pedido): Promise<void> => {
     const inicio = Date.now();
+    let falhou = false;
+    let enviado = primeiro;
     let gasto = ZERO;
     let motivo: string | undefined;
     try {
-      let r = await modelo.gerar(pedido);
+      let r = await modelo.gerar(primeiro);
       gasto = r.uso;
       let problemas = problemasDe(r);
       guarda.push(...problemas);
-      if (problemas.length && !r.chamadas.length) {
-        r = await modelo.gerar({ ...pedido, mensagens: [...pedido.mensagens, { papel: 'assistant', texto: r.texto },
-          { papel: 'user', texto: `<correcao>Essa resposta não foi enviada. Problema: ${problemas.join('; ')}. Escreva de novo sem isso, ou chame a ferramenta certa.</correcao>` }] });
+      const correcao = { ...pedido, mensagens: [...pedido.mensagens, { papel: 'assistant' as const, texto: r.texto },
+        { papel: 'user' as const, texto: `<correcao>Essa resposta não foi enviada. Problema: ${problemas.join('; ')}. Escreva de novo sem isso, ou chame a ferramenta certa.</correcao>` }] };
+      const cabe = qual === 'local' ? correcao : caber(modelo, correcao, (p.saldo?.usd ?? Infinity) - custoUsd(modelo, gasto));
+      if (problemas.length && !r.chamadas.length && cabe) {
+        enviado = cabe;
+        r = await modelo.gerar(cabe);
         gasto = somar(gasto, r.uso);
         problemas = problemasDe(r);
         guarda.push(...problemas);
       }
       if (problemas.length && r.chamadas.length) r = { ...r, texto: '' }; // a ferramenta já responde
-      else if (problemas.length) motivo = `barrada duas vezes: ${problemas[0]}`;
+      else if (problemas.length) motivo = `${cabe ? 'barrada duas vezes' : 'barrada, sem saldo para corrigir'}: ${problemas[0]}`;
       if (!motivo) { resposta = r; etapa = qual; quem = modelo.id; }
     } catch (e) {
+      falhou = true;
+      // Caiu sem resposta: o provedor pode ter cobrado. Conta o pior caso, para o saldo nunca ficar otimista.
+      if (qual === 'api' && !semCobranca(e)) incertoUsd += piorCasoUsd(modelo, enviado);
       erro = motivo = e instanceof Error ? e.message.slice(0, 200) : 'erro na IA';
       log.erro('ia_falhou', { modelo: modelo.id, erro });
     }
     if (qual === 'api') uso = gasto; // o local não é cobrado
     const ms = Date.now() - inicio;
     iaMs += ms;
-    tentativas.push({ etapa: qual, modelo: modelo.id, ms, tokens: gasto.entrada + gasto.cacheLido + gasto.cacheEscrito + gasto.saida, motivo });
+    tentativas.push({ etapa: qual, modelo: modelo.id, ms, tokens: gasto.entrada + gasto.cacheLido + gasto.cacheEscrito + gasto.saida, motivo, ...(falhou && { falhou }) });
   };
 
   // Antes da escada: tentativa de manipulação tem resposta fixa e não chega a modelo nenhum.
@@ -155,10 +168,14 @@ export async function rodarTurno(p: {
   }
 
   const usarRegras = () => {
-    resposta = responderPorRegras(pendentes, doAssociado, situacao);
+    const escolhendo = /Qual deles você quer\?/.test(p.historico.findLast((m) => m.autor === 'assistente')?.texto ?? '');
+    resposta = responderPorRegras(pendentes, doAssociado, situacao, escolhendo);
     if (resposta) { etapa = 'regras'; quem = 'regras'; }
     tentativas.push({ etapa: 'regras', ms: 0, motivo: resposta ? undefined : 'não entendeu tudo' });
   };
+
+  // Depois do código, o histórico de CPF e código confunde o modelo pequeno: vai só o que a pessoa pediu.
+  const paraClassificar = soCodigo && doAssociado.length ? montarMensagens(pedidoAtual.map((texto) => ({ autor: 'associado' as const, texto, cartao: null, pendente: true })), situacao) : pedido.mensagens;
 
   /** Só classifica, e só vale quando a ação combina com as palavras do pedido. */
   const classificar = async (local: ModeloLocal) => {
@@ -167,11 +184,11 @@ export async function rodarTurno(p: {
     let tokens: number | undefined;
     if (!motivo) {
       try {
-        const r = await local.gerar(pedidoDeClasse(pedido.mensagens, situacao));
+        const r = await local.gerar(pedidoDeClasse(paraClassificar, situacao));
         tokens = r.uso.entrada + r.uso.cacheLido + r.uso.saida;
         const lida = lerClasse(r.texto, situacao);
-        motivo = typeof lida === 'string' ? lida : porQueSubir(lida, pedidoAtual, situacao, soCodigo && !!etapas.api);
-        if (!motivo) { resposta = { ...r, texto: '', chamadas: lida as RespostaIa['chamadas'] }; etapa = 'local'; quem = local.id; }
+        motivo = typeof lida === 'string' ? lida : porQueSubir(lida, pedidoAtual, situacao, soCodigo, soCodigo && !!etapas.api && !semSaldo);
+        if (!motivo) { const c = lida as Classe; resposta = { ...r, texto: c.texto, chamadas: c.chamadas }; etapa = 'local'; quem = local.id; }
       } catch (e) {
         motivo = 'não respondeu a tempo';
         log.erro('ia_local_falhou', { modelo: local.id, erro: e instanceof Error ? e.message.slice(0, 200) : 'erro' });
@@ -195,13 +212,16 @@ export async function rodarTurno(p: {
   const subir: Record<Degrau['id'], () => void | Promise<void>> = {
     regras: usarRegras,
     local_classifica: () => classificar(etapas.local!),
-    api: () => insistir(etapas.api!, 'api'),
+    api: () => insistir(etapas.api!, 'api', paraApi!),
     local_conversa: () => (etapas.local!.indisponivel() ? undefined : insistir(etapas.local!, 'local')),
     reserva: usarReserva,
   };
+  const paraApi = etapas.api && caber(etapas.api, pedido, p.saldo?.primeiraUsd ?? Infinity);
+  const semSaldo = !!etapas.api && !paraApi;
   for (const d of ESCADA) {
     if (resposta) break;
-    if (d.entra({ etapas, apiFalhou: !!erro })) await subir[d.id]();
+    if (d.id === 'api' && semSaldo) tentativas.push({ etapa: 'api', modelo: etapas.api!.id, ms: 0, motivo: 'teto de custo da conversa' });
+    if (d.entra({ etapas, apiFalhou: !!erro, semSaldo, palavraBasta: exigeFerramenta })) await subir[d.id]();
   }
   resposta = resposta! as RespostaIa; // a reserva sempre responde
 
@@ -238,5 +258,5 @@ export async function rodarTurno(p: {
     falas.push({ texto: 'Não entendi bem o seu pedido. Pode escrever de outro jeito? Se preferir falar com uma pessoa, escreva "atendente".' });
   }
   return { falas, passar, proposta: resultados.find((r) => r.proposta)?.proposta, etapa, tentativas, modelo: quem,
-    uso, custoUsd: etapas.api ? custoUsd(etapas.api, uso) : 0, iaMs, ferramentas: chamadas, guarda, abuso: !!abuso?.conta, erro };
+    uso, custoUsd: (etapas.api ? custoUsd(etapas.api, uso) : 0) + incertoUsd, iaMs, ferramentas: chamadas, guarda, abuso: !!abuso?.conta, erro };
 }

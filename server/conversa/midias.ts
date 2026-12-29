@@ -1,16 +1,16 @@
+import { saldoDa } from '../agente/orcamento.ts';
 import { transacao } from '../banco.ts';
 import { dadosDe } from '../canais/config.ts';
 import { canalPorId } from '../canais/registro.ts';
 import { FalhaCanal } from '../canais/tipos.ts';
 import { classeDe, lerFala, LIMITES, tipoReal } from '../dominio/midia.ts';
 import type { Ouvido } from '../ia/audio.ts';
+import { semCobranca } from '../ia/tipos.ts';
 import { log } from '../log.ts';
 import { type Conversa, dizer, lerConversa, type Servicos } from './conversa.ts';
 import { lerMensagem, reagir } from './entrada.ts';
 
 const LACOS = 3, MAX_DOWNLOADS = 4, MAX_TRANSCRICOES = 2;
-/** Perto de 2 minutos de áudio pago por conversa; depois disso, só o serviço local ou a escrita. */
-const TETO_USD = 0.01;
 const PERDIDO = 'O arquivo que você mandou não chegou até aqui. Pode enviar de novo ou escrever o que precisa?';
 const NAO_OUVI = 'Não consegui ouvir seu áudio. Pode escrever o que você precisa? Se preferir, escreva "atendente" para falar com uma pessoa.';
 const SEM_FALA = 'Não entendi o que foi dito no áudio. Pode gravar de novo, mais perto do microfone, ou escrever?';
@@ -65,12 +65,17 @@ export class Midias {
   private async transcrever(a: Anexo): Promise<void> {
     const { banco } = this.s;
     const { dados } = (await banco.query('SELECT dados FROM anexos WHERE id=$1', [a.id])).rows[0] as { dados: Buffer };
-    const gasto = Number((await banco.query('SELECT COALESCE(sum(custo_usd),0) AS usd FROM anexos WHERE conversa_id=$1', [a.conversa_id])).rows[0].usd);
-    let ouvido: Ouvido | null = null, por: string | null = null, falhou = false;
+    let ouvido: Ouvido | null = null, por: string | null = null, falhou = false, reservado = 0;
     for (const o of (await this.s.etapas()).ouvintes) {
-      if (!o.aceita(a.tipo, dados.length) || (o.id === 'api' && gasto >= TETO_USD)) continue;
-      try { ouvido = await o.transcrever(dados, a.tipo); por = o.id; break; }
-      catch (e) { falhou = true; log.aviso('transcricao_falhou', { conversa: a.conversa_id, etapa: o.id, erro: e }); }
+      if (!o.aceita(a.tipo, dados.length)) continue;
+      const previsto = o.id === 'api' ? o.previsaoUsd?.(dados) ?? 0 : 0;
+      if (o.id === 'api' && !(await this.reservar(a, previsto))) continue;
+      try { ouvido = await o.transcrever(dados, a.tipo); por = o.id; reservado = previsto; break; }
+      catch (e) {
+        falhou = true;
+        if (previsto && semCobranca(e)) await banco.query('UPDATE anexos SET custo_usd=custo_usd-$2 WHERE id=$1', [a.id, previsto]);
+        log.aviso('transcricao_falhou', { conversa: a.conversa_id, etapa: o.id, erro: e });
+      }
     }
     if (!ouvido) {
       if (falhou && a.tentativas < MAX_TRANSCRICOES) return this.repetir(a);
@@ -78,7 +83,7 @@ export class Midias {
     }
 
     const { texto: fala, numeroIncerto } = lerFala(ouvido.texto);
-    const texto = fala.slice(0, 2000), custo = ouvido.custoUsd;
+    const texto = fala.slice(0, 2000), custo = ouvido.custoUsd - reservado;
     const depois: (() => Promise<void>)[] = [];
     await transacao(banco, async (b) => {
       const c = await lerConversa(b, a.conversa_id, true);
@@ -98,6 +103,16 @@ export class Midias {
     for (const f of depois) void f().catch((e) => log.erro('tarefa_falhou', { conversa: a.conversa_id, erro: e }));
   }
 
+  /** Desconta o previsto do saldo ANTES de chamar a API, com a conversa travada: dois áudios juntos não gastam o mesmo saldo. */
+  private async reservar(a: Anexo, usd: number): Promise<boolean> {
+    return transacao(this.s.banco, async (b) => {
+      await lerConversa(b, a.conversa_id, true);
+      const { usd: saldo } = await saldoDa(b, a.conversa_id);
+      if (saldo <= 0 || usd > saldo) return false;
+      await b.query('UPDATE anexos SET custo_usd=custo_usd+$2 WHERE id=$1', [a.id, usd]);
+      return true;
+    });
+  }
   private async repetir(a: Anexo): Promise<void> {
     await this.s.banco.query('UPDATE anexos SET proxima_em=now()+make_interval(secs=>$2) WHERE id=$1', [a.id, (this.esperaBaseMs / 1000) * 3 ** (a.tentativas - 1)]);
   }

@@ -9,6 +9,8 @@ import type { Etapa } from './turno.ts';
  *
  *   regras (código) → modelo local → modelo por API → palavras-chave ou atendente
  *
+ * Só o degrau da API custa, e só enquanto a conversa tem saldo (orcamento.ts).
+ *
  * Nenhum degrau executa nada sozinho. Todos só ESCOLHEM uma ferramenta desta lista; quem confere e executa é
  * código (executar → server/seguranca/portao.ts → server/erp/cliente.ts), igual para todos.
  */
@@ -20,7 +22,9 @@ export interface Degrau {
   sobeQuando: string;
   /** Pode mostrar texto escrito por ele? Se sim, `guarda.conferir` lê antes. */
   textoLivre: boolean;
-  entra(e: { etapas: Etapas; apiFalhou: boolean }): boolean;
+  /** `semSaldo`: a próxima chamada não cabe no teto de custo (orcamento.ts). A primeira da conversa tem limite maior. */
+  /** `palavraBasta`: a pessoa acabou de se identificar e as palavras-chave já sabem a ação. Modelo pequeno conversando só atrasa. */
+  entra(e: { etapas: Etapas; apiFalhou: boolean; semSaldo: boolean; palavraBasta: boolean }): boolean;
 }
 
 export const ESCADA: readonly Degrau[] = [
@@ -28,14 +32,14 @@ export const ESCADA: readonly Degrau[] = [
     resolve: 'Pedidos em que todas as palavras são conhecidas, perguntas com resposta publicada e passagens obrigatórias (sinistro, comprovante, desconto).',
     sobeQuando: 'Sobrou uma palavra desconhecida, ou há dois pedidos que não combinam.', entra: ({ etapas }) => etapas.regras },
   { id: 'local_classifica', etapa: 'local', textoLivre: false,
-    resolve: 'Pedido comum dito de outro jeito. O modelo só devolve a categoria; o texto é do sistema.',
-    sobeQuando: 'Assunto delicado, categoria que não combina com as palavras, número que a pessoa não disse, resposta fora do formato ou lentidão.', entra: ({ etapas }) => !!etapas.local },
+    resolve: 'Pedido comum dito de outro jeito, pergunta com resposta publicada e motivo claro de atendente. O modelo só devolve a categoria; o texto é do sistema.',
+    sobeQuando: 'Assunto delicado sem categoria própria, categoria que não combina com as palavras, número que a pessoa não disse, resposta fora do formato ou lentidão.', entra: ({ etapas }) => !!etapas.local },
   { id: 'api', etapa: 'api', textoLivre: true,
-    resolve: 'O que exige conversa: dúvida fora do comum, assunto delicado, vários pedidos juntos.',
-    sobeQuando: 'O texto foi barrado duas vezes pela guarda, ou o provedor falhou.', entra: ({ etapas }) => !!etapas.api },
+    resolve: 'Só o que sobrou: dúvida fora do comum ou assunto delicado que ninguém acima reconheceu.',
+    sobeQuando: 'A próxima chamada não cabe no teto de custo da conversa, o texto foi barrado duas vezes pela guarda, ou o provedor falhou.', entra: ({ etapas, semSaldo }) => !!etapas.api && !semSaldo },
   { id: 'local_conversa', etapa: 'local', textoLivre: true,
-    resolve: 'O mesmo que a API, quando ela não está configurada ou caiu.',
-    sobeQuando: 'O texto foi barrado duas vezes, ou o modelo falhou.', entra: ({ etapas, apiFalhou }) => !!etapas.local && (!etapas.api || apiFalhou) },
+    resolve: 'O mesmo que a API, quando ela não está configurada, caiu ou não cabe no custo.',
+    sobeQuando: 'O texto foi barrado duas vezes, ou o modelo falhou.', entra: ({ etapas, apiFalhou, semSaldo, palavraBasta }) => !!etapas.local && !palavraBasta && (!etapas.api || apiFalhou || semSaldo) },
   { id: 'reserva', etapa: 'reserva', textoLivre: false,
     resolve: 'Pedidos comuns por palavra-chave. Todo o resto vai para um ATENDENTE HUMANO, com resumo.',
     sobeQuando: 'Não sobe: é o fim da escada.', entra: () => true },

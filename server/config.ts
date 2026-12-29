@@ -28,6 +28,8 @@ export const config = {
   motorTexto: process.env.MOTOR_TEXTO_URL || `http://127.0.0.1:${process.env.MOTOR_TEXTO_PORTA || 4310}`,
   motorAudio: process.env.MOTOR_AUDIO_URL || `http://127.0.0.1:${process.env.MOTOR_AUDIO_PORTA || 4311}`,
   cambio: Number(process.env.CAMBIO_BRL ?? 5.8),
+  /** Máximo que uma conversa gasta com IA paga (texto e áudio), em reais. O limite do negócio é R$ 0,10. */
+  tetoIaReais: Number(process.env.TETO_IA_REAIS || 0.04),
   /** Nº de proxies confiáveis na frente; sem isso o limite por IP seria burlável por X-Forwarded-For. */
   proxies: Number(process.env.PROXIES_CONFIAVEIS ?? 0),
 

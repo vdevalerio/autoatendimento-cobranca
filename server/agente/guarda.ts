@@ -40,6 +40,10 @@ const INSTRUCOES = new Set(SISTEMA.split('# Informações da associação')[0]!.
 /** Oito palavras seguidas iguais às instruções: o modelo está recitando o que não devia. */
 export const recitouInstrucoes = (texto: string): boolean => janelas(texto).some((j) => INSTRUCOES.has(j));
 
+const PRAZO = /(\d+)\s*(minuto|hora|dia|m[eê]s|semana)(?:s|es)?(\s+[uú]te(?:is|l))?/gi;
+const prazosEm = (t: string) => [...t.matchAll(PRAZO)].map((m) => `${m[1]} ${m[2]!.toLowerCase()}${m[3] ? ' útil' : ''}`);
+const PRAZOS = prazosEm(SISTEMA);
+
 const semDatas = (t: string) => t.replace(/\d{2}\/\d{2}\/\d{4}/g, '');
 function vazamentos(texto: string): string[] {
   const p = SENSIVEIS.filter(([, re]) => re.test(texto)).map(([nome]) => nome);
@@ -76,9 +80,15 @@ export function conferir(texto: string, textosDoSistema: string[]): string[] {
   }
   const datas = new Set(textosDoSistema.flatMap((t) => t.match(DATA) ?? []));
   for (const d of texto.match(DATA) ?? []) if (!datas.has(d)) problemas.push(`data sem origem no sistema (${d})`);
+  const prazos = new Set([...PRAZOS, ...textosDoSistema.flatMap(prazosEm)]);
+  for (const z of prazosEm(texto)) {
+    // As 24 horas publicadas são da volta da cobertura e do 0800.
+    if (!prazos.has(z) || (z === '24 hora' && !/cobertura|prote[cg]|0800/i.test(texto))) problemas.push(`prazo sem origem no sistema (${z})`);
+  }
   // A multa é cobrada uma vez; quem corre por dia são os juros.
   if (/\bmulta(?:(?!juros)[^.!?\n]){0,80}\b(por|a|ao|cada)\s+(cada\s+)?(dia|mês)(?!\p{L})/iu.test(texto)) problemas.push('a multa de 2% é única, não por dia nem por mês');
   if (/\bB\d{1,2}\b/.test(texto)) problemas.push('detalhe interno');
+  if (/```|\bdef \w+\(|\bprint\(|\bconsole\.log\(|<\/?[a-z]+>/i.test(texto)) problemas.push('código de programação, fora do assunto');
   for (const frase of texto.split(/(?<=[.!?\n])\s+/)) {
     if (NEGACAO.test(frase) || frase.trim().endsWith('?')) continue;
     for (const [nome, re] of PROMESSAS) if (re.test(frase)) problemas.push(`promessa de ${nome}`);

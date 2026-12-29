@@ -27,7 +27,7 @@ type Roteiro = (p: PedidoIa) => Partial<RespostaIa> | Promise<Partial<RespostaIa
 /** Servidor completo com Postgres de verdade (esquema próprio), simulador do ERP rápido e LLM roteirizado. */
 export async function subir(erp: Partial<Comportamento> = {}) {
   silenciarLog();
-  Object.assign(config, { esperaRajadaMs: 150, esperaSaudacaoMs: 300, demo: true, pastaModelos: mkdtempSync(join(tmpdir(), 'modelos-')), pastaArquivos: mkdtempSync(join(tmpdir(), 'arquivos-')) });
+  Object.assign(config, { esperaRajadaMs: 150, esperaSaudacaoMs: 300, tetoIaReais: 5, demo: true, pastaModelos: mkdtempSync(join(tmpdir(), 'modelos-')), pastaArquivos: mkdtempSync(join(tmpdir(), 'arquivos-')) });
   const esquema = `teste_${randomUUID().slice(0, 8)}`;
   const banco = abrirBanco(config.bancoUrl, esquema);
   await migrar(banco, esquema);

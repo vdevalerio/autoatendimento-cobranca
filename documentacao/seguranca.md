@@ -25,7 +25,7 @@ O pedido começa no primeiro passo e só sobe quando ele não resolve:
 
 1. **Regras em código:** pedidos com palavras conhecidas.
 2. **Modelo local:** só escolhe a categoria do pedido. O texto é do sistema.
-3. **Modelo por API:** o que exige conversa. Se não está configurado ou falha, o modelo local conversa no lugar dele.
+3. **Modelo por API:** o que exige conversa. Só entra se o pior caso da chamada couber no saldo da conversa: R$ 0,10 na primeira chamada, R$ 0,04 no total da segunda em diante. Se não cabe, não está configurado ou falha, o modelo local conversa no lugar dele.
 4. **Palavras-chave ou atendente:** sem resposta dos modelos, palavras-chave resolvem os pedidos comuns. O resto vai para um atendente, com resumo.
 
 A ordem está em `server/agente/delegacao.ts`.

@@ -26,6 +26,7 @@ O arquivo `.env` guarda a configuração. O `npm run setup` cria o arquivo com s
 | `PORTA`, `HOST` | Onde o servidor atende. O padrão é a porta 4200, só nesta máquina. |
 | `MODO_DEMO` | Liga o simulador de mensagens, que mostra os códigos de verificação. |
 | `CAMBIO_BRL` | Câmbio usado para mostrar o custo da IA em reais. |
+| `TETO_IA_REAIS` | Máximo em reais que uma conversa gasta com IA paga, texto e áudio somados. Padrão 0,04. A primeira chamada pode ir até R$ 0,10. `0` desliga o modelo por API. |
 | `ERP_URL` | Endereço do ERP. Vazio, sobe o simulador junto. |
 | `PASTA_MODELOS` | Pasta dos modelos locais. |
 | `PASTA_ARQUIVOS` | Pasta dos boletos em PDF. Vazia, usa `arquivos`, dentro do projeto. |
@@ -70,6 +71,7 @@ Comece por **Notificações**. Cada aviso diz o que houve e aponta a tela certa.
 | Sinal | O que conferir |
 |---|---|
 | O modelo por API falhou | Chave, saldo e nome do modelo em Inteligência artificial. Enquanto isso, o atendimento usa a resposta reserva ou passa para a equipe. |
+| O modelo por API quase não é usado | É o esperado: regras e modelo local vêm antes. Se o turno mostra "teto de custo da conversa", a próxima chamada passaria do limite. Use um modelo mais barato ou aumente `TETO_IA_REAIS`. |
 | O modelo local não responde | Se o motor está ligado e se há memória livre. |
 | O ERP demorou ou recusou | Uma vez ou outra é esperado, e o sistema tenta de novo. Muitas seguidas indicam ERP fora do ar. |
 | Um acordo ficou em dúvida | Confira no ERP se o acordo existe e marque o resultado na conversa. O sistema não reenvia sozinho, para não registrar duas vezes. |
