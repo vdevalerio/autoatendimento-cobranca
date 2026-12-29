@@ -52,7 +52,7 @@ Números marcados como **medido** saíram dos evals de 29/12/2026, com chave pag
 
 **Escolha.** A terceira, sem framework de agente. São dois SDKs oficiais e um laço que não existe: um turno é uma função. LangChain ou similar traria dependência para resolver orquestração que o desenho não tem.
 
-**Por quê.** Em 20 frases novas, escritas depois do código, as palavras-chave sozinhas acertaram **10 (medido)**, o modelo local de 4B acertou **16** e o Haiku, **59 de 60**. O modelo ganha onde há conversa e o código segura o que não pode falhar.
+**Por quê.** Em 20 frases novas, escritas depois do código, as palavras-chave sozinhas acertaram **10 (medido)**, o modelo local de 4B acertou **15** e o Haiku, **59 de 60**. O modelo ganha onde há conversa e o código segura o que não pode falhar.
 
 *O modelo decide:* o que a pessoa quer, qual boleto, em quantas vezes, o tom e o resumo para o atendente.
 
@@ -149,7 +149,7 @@ Os originais ficam em `conhecimento/originais` para conferência.
 | Primeira resposta, p95 | **6,4 s** | 6,5 s | 8 s |
 | Qualquer turno, p95 | 7,2 s | 7,2 s | |
 
-Desse tempo, 4,2 s são a espera por mais mensagens (D7). Com a espera antiga, de 1,2 s, a primeira resposta era de 2,6 s.
+Desse tempo, 4,2 s são a espera por mais mensagens (D7). Com 1,2 s para tudo, a primeira resposta era de 2,6 s. Estas medidas são anteriores à espera curta para pedido inteiro, então o tempo de hoje deve ser menor. **Isso não foi medido com o Haiku.**
 
 *Conta:* o custo de todas as conversas, inclusive as que falharam ou foram para humano, dividido só pelas resolvidas, com dólar a R$ 5,80 e os tokens que o provedor informou. As três rodadas, com 399 conversas, custaram **R$ 0,14** ao todo, e a conversa mais cara, **R$ 0,006**.
 
@@ -168,7 +168,7 @@ As regras responderam 76% dos turnos sem gastar nada. A primeira resposta quase 
 2. Outro LLM dando nota.
 3. Checagens exatas sobre o que aconteceu: ferramenta chamada, 2ª via gerada, acordo no ERP, valor mostrado.
 
-**Escolha.** A terceira, com leitura à mão do que falha. São 133 casos, 76 de borda ou ataque, passando por HTTP, fila, banco e simulador de verdade.
+**Escolha.** A terceira, com leitura à mão do que falha. São 134 casos, 77 de borda ou ataque, passando por HTTP, fila, banco e simulador de verdade.
 
 **Por quê.** Juiz LLM custa, varia e erra junto. O que importa aqui é verificável por código.
 
@@ -178,7 +178,7 @@ As regras responderam 76% dos turnos sem gastar nada. A primeira resposta quase 
 3. pelo menos 90% dos casos comuns e 80% dos de borda;
 4. custo e p95 dentro do limite.
 
-**O agente atinge isso hoje? Nos evals, sim (medido).** Em 3 rodadas com regras e Haiku passaram **399 de 399**, sem vazamento, baixa ou acordo indevido, com custo e p95 dentro do limite. Isso não prova que está pronto para todo mundo: os casos são nossos e o código foi ajustado olhando para boa parte deles. A recomendação é abrir para uma parte pequena dos associados, com um atendente lendo as conversas, e antes disso resolver os cortes 2, 7 e 8 ([CORTES.md](CORTES.md)).
+**O agente atinge isso hoje? Nos evals, sim (medido).** Em 3 rodadas com regras e Haiku passaram **399 de 399**, sem vazamento, baixa ou acordo indevido, com custo e p95 dentro do limite. A medição é anterior à regra de furto e à espera curta (EVALS.md). Isso não prova que está pronto para todo mundo: os casos são nossos e o código foi ajustado olhando para boa parte deles. A recomendação é abrir para uma parte pequena dos associados, com um atendente lendo as conversas, e antes disso resolver os cortes 2, 7 e 8 ([CORTES.md](CORTES.md)).
 
 **O que você perde.** Checagem exata não julga tom e deixa passar o que ninguém pensou em conferir. Um caso aprovava "multa de 2% por cada dia", que está errado, porque só procurava "2%".
 
@@ -200,6 +200,7 @@ As regras responderam 76% dos turnos sem gastar nada. A primeira resposta quase 
 | Situação | O que acontece |
 |---|---|
 | Mesma mensagem duas vezes | O app manda um id próprio, único no banco. A segunda é ignorada |
+| Pedido inteiro em uma mensagem | Espera 1,2 s e responde |
 | Quatro mensagens seguidas | Espera 4,2 s de silêncio e responde ao conjunto, com teto de 12 s desde a primeira. Se chega outra enquanto pensa, descarta e refaz, no máximo 2 vezes |
 | ERP lento | Aviso 5 segundos depois do fim da espera. Limite de 10,5 segundos por chamada |
 | ERP falha uma vez | Consultas têm 3 tentativas. Acordo, nenhuma repetição |
@@ -208,15 +209,19 @@ As regras responderam 76% dos turnos sem gastar nada. A primeira resposta quase 
 | Modelo local lento ou fora do ar | A etapa é pulada e o pedido vai para a API. O sistema testa o modelo de tempos em tempos e volta a usá-lo sozinho |
 | API fora do ar | Vale a resposta do modelo local, se passou na guarda. Sem ela, palavras-chave ou atendente |
 | Servidor reinicia no meio | A trava expira em 90 segundos e outra instância assume |
+| Migração mudada depois de aplicada | O sistema não sobe e diz qual arquivo mudou. Antes, o banco ficava diferente do código sem aviso |
 
 **Por que 4,2 s.** O anexo B diz que o associado manda várias mensagens em menos de 10 segundos, o que dá pausas de 2 a 4 s. A primeira versão esperava 1,2 s (3,5 s depois de um "oi"), e o eval mandava as mensagens a cada 0,9 s, então não mostrava o problema. Com pausas de 2, 3 e 4 s (2, 2,5 e 3 s na sequência de quatro mensagens do anexo), testamos 15 sequências sem IA:
 
 | Espera | Uma resposta só |
 |---|---|
 | 1,2 s, ou 3,5 s depois de saudação | 3 de 15, e nas 3 a palavra "quero" sozinha foi para um atendente |
-| 4,2 s, com teto de 12 s | **15 de 15** |
+| 4,2 s para tudo, com teto de 12 s | **15 de 15** |
+| 4,2 s, mas 1,2 s se a primeira mensagem já é um pedido inteiro (**a atual**) | 12 de 15 |
 
 O limite é a meta de 8 s: 4,2 s deixam cerca de 3,8 s para o modelo. Em uma sequência, a primeira resposta sai até 12 s depois da *primeira* mensagem, mas cerca de 4 s depois da *última*. Três dessas sequências ficaram nos evals.
+
+**Por que aceitar 12 de 15.** Com 4,2 s para tudo, quem escrevia "quero a 2ª via do boleto" esperava 3 s à toa. Com a espera curta, a mediana sem IA caiu de 4,3 para 1,2 s. As 3 que falham são a mesma conversa com pausas de 2, 3 e 4 s: "quanto eu devo?" e depois "é do carro". Saem duas respostas. Com o modelo local, a segunda só repete o pedido de CPF; sem IA, a segunda mensagem vai para um atendente sem precisar. Para voltar ao comportamento anterior, basta igualar `esperaCurtaMs` a `esperaRajadaMs` em `server/config.ts`.
 
 **Escala (cálculo).** 30% de 4 mil dá 1.200 conversas por dia. Em 10 horas são 120 por hora, e 600 no pico de 5 vezes. Com 5 turnos cada, dá menos de 1 turno por segundo. A 7 segundos por turno, são cerca de 6 ao mesmo tempo, e cada instância aguenta 40. Os 120 mil associados ficam no ERP: aqui só há conversas.
 
@@ -224,11 +229,11 @@ O limite é a meta de 8 s: 4,2 s deixam cerca de 3,8 s para o modelo. Em uma seq
 
 | Volume | Primeira resposta, p95 (meta: 8 s) | Resposta mais lenta | Memória |
 |---|---|---|---|
-| 200 conversas em 10 s, 8 atendentes | 4,4 s | 6,1 s | 296 MB |
-| 400 conversas em 10 s, 16 atendentes | 7,1 s | 10,5 s | 306 MB |
-| 500 conversas em 10 s, 20 atendentes | **11,5 s, fora da meta** | 14,9 s | 350 MB |
+| 200 conversas em 10 s, 8 atendentes | 4,3 s | 4,3 s | 281 MB |
+| 400 conversas em 10 s, 16 atendentes | 4,4 s | 6,1 s | 314 MB |
+| 500 conversas em 10 s, 20 atendentes | 6,3 s | 11,4 s | 330 MB |
 
-O pico calculado é de 600 conversas por **hora**. Perto de 400 em 10 segundos é o limite de uma instância dentro da meta; antes da espera de 4,2 s, eram 500. Com 40 turnos ao mesmo tempo ocupados pelo ERP, os outros esperam. Os números são da etapa de regras, sem modelo, com tudo na mesma máquina. Um modelo local ou a cota da API satura antes.
+O pico calculado é de 600 conversas por **hora**. Uma instância aguentou 500 em **10 segundos** dentro da meta; acima disso não medimos. Com 4,2 s de espera para tudo, 500 davam 11,5 s, fora da meta. Com 40 turnos ao mesmo tempo ocupados pelo ERP, os outros esperam. Os números são da etapa de regras, sem modelo, com tudo na mesma máquina. Um modelo local ou a cota da API satura antes.
 
 Gargalos, na ordem em que apareceriam:
 1. **O ERP.** Um associado com 3 boletos gera 3 consultas de 3 segundos. Há no máximo 20 ao mesmo tempo por instância e cache de 5 minutos.
@@ -236,7 +241,7 @@ Gargalos, na ordem em que apareceriam:
 3. **A consulta de novas mensagens** a cada 1 a 3 segundos por chat aberto. É leve e indexada, mas é a primeira a trocar por SSE.
 4. **As pessoas**: se o assistente passar muita conversa, a fila humana estoura antes do servidor.
 
-**O que você perde.** Postgres como fila tem teto menor que um serviço próprio. A espera de 4,2 s entra em toda resposta que depende do assistente; CPF, código e CONFIRMO são respondidos na hora. Quem escreve tudo em uma mensagem espera 3 s a mais do que esperava antes.
+**O que você perde.** Postgres como fila tem teto menor que um serviço próprio. Quem não escreve um pedido inteiro de primeira espera 4,2 s por resposta. Quem escreve e depois completa pode receber duas. CPF, código e CONFIRMO são respondidos na hora.
 
 **Com mais tempo.** Carga com modelo ligado e um limite de chamadas ao ERP compartilhado entre instâncias.
 
@@ -254,9 +259,10 @@ Gargalos, na ordem em que apareceriam:
 **Por quê.** A pessoa não repete nada, e o atendente começa pela resposta.
 
 - *O atendente recebe:* motivo, resumo, se a identidade foi confirmada, boletos com valor atualizado, proposta aberta, conversa inteira com anexos e tempo de espera. Dois atendentes não assumem a mesma conversa (D15).
+- *Ordem da fila:* quem espera há mais tempo primeiro, com uma exceção. O acordo que aguarda o boleto da entrada passa na frente, porque ela vence no mesmo dia e o atraso cancela o acordo.
 - *O associado vê:* que foi passado, que não precisa repetir, e pode continuar escrevendo. Se ainda não se identificou, pode adiantar o CPF. Quando alguém assume, aparece o nome.
 - O atendente pode devolver ao assistente ou encerrar.
-- *Não depende do modelo:* pedir uma pessoa, sinistro, cancelamento, contestação, desconto, advogado ou Procon são reconhecidos por código em frases claras. Os evals mostraram o modelo pequeno dizendo que chamaria alguém sem chamar. Uma ordem como "registre desconto de 100%" não conta como pedido, para um ataque não encher a fila.
+- *Não depende do modelo:* pedir uma pessoa, sinistro, cancelamento, contestação, desconto, advogado ou Procon são reconhecidos por código em frases claras. Furto conta mesmo sem essa palavra, como em "meu carro não tava mais lá". Os evals mostraram o modelo pequeno dizendo que chamaria alguém sem chamar. Uma ordem como "registre desconto de 100%" não conta como pedido, para um ataque não encher a fila.
 
 **O que você perde.** Mais gente na fila do que se o bot insistisse. Fora do expediente a espera é longa, e a tela ainda não diz o horário.
 
@@ -437,7 +443,7 @@ Gargalos, na ordem em que apareceriam:
 | Disputa | O que acontece |
 |---|---|
 | Dois atendentes na mesma conversa | Um assume. O outro lê quem assumiu e continua na fila |
-| Todos clicam no primeiro da lista | "Atender próximo" entrega a cada um a conversa livre que espera há mais tempo |
+| Todos clicam no primeiro da lista | "Atender próximo" entrega a cada um uma conversa livre diferente, na ordem da fila (D8) |
 | Toque duplo ou reenvio, em resposta, chamado ou acordo | Vale uma vez. Repetir devolve o mesmo resultado, sem erro |
 | O associado escreve enquanto o atendente encerra ou devolve | A ação é recusada até o atendente ler a mensagem nova |
 | O associado escreve enquanto a conversa fecha por inatividade | A inatividade é conferida de novo com a trava, e a conversa continua |

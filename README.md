@@ -60,7 +60,13 @@ Sem nenhum modelo, as regras respondem o que entendem e o resto usa palavras-cha
 
 ### Modelos locais (opcional)
 
-Não é preciso instalar nada: o `npm start` liga os motores no Docker, em segundo plano. Na primeira vez, o Docker baixa as imagens, o que pode levar alguns minutos.
+O sistema funciona sem eles, e por isso nem o `npm run setup` nem o `npm start` baixam nada daqui. Para usar, rode uma vez:
+
+```bash
+npm run motores
+```
+
+Ele baixa as imagens do Docker, cerca de 3 GB, ou 13 GB com placa NVIDIA, e liga os motores. Depois disso, o `npm start` os liga sozinho.
 
 No painel, em **Modelos**, há uma lista de modelos de texto e de áudio medidos por nós. Ela abre por custo-benefício, com um mínimo de acertos para ficar no topo; também dá para ordenar por acertos ou por rapidez. Ali dá para:
 
@@ -125,7 +131,7 @@ São 60 clientes ao todo, cada um com os boletos em PDF, criados quando o ERP si
 | `make checar` | tipos e testes | `npm run typecheck && npm test` |
 | `make avaliar` | evals com a IA salva no painel | `npm run eval` |
 | `make carga` | teste de carga: associados e atendentes simulados, sem IA (cerca de 30 s) | `npm run carga` |
-| `make motores` | liga os motores dos modelos locais, se estiverem parados | `npm run motores` |
+| `make motores` | opcional: baixa e liga os motores dos modelos locais | `npm run motores` |
 | `make senhas` | mostra e-mail e senha dos dois acessos iniciais | ver o `.env` |
 | `make psql` | abre o banco | `docker compose exec postgres psql -U cobranca cobranca` |
 | `make parar` | para o Postgres e os motores, e mantém os dados | `docker compose --profile motores stop` |

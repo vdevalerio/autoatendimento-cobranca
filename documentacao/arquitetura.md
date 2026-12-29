@@ -5,7 +5,7 @@ Um processo Node atende a página, o painel e os canais. O Postgres guarda tudo,
 ## Caminho de uma mensagem
 
 1. A mensagem chega pela página ou por um canal e é gravada.
-2. O servidor espera um instante, para juntar mensagens mandadas em sequência.
+2. O servidor espera 4,2 s de silêncio, para juntar mensagens mandadas em sequência. Se a primeira já é um pedido inteiro, espera 1,2 s.
 3. O processador pega a conversa com uma trava no banco, que impede resposta dupla.
 4. As etapas ligadas tentam responder nesta ordem: regras, modelo local, modelo por API.
 5. A resposta passa por uma conferência antes de sair. Se nenhuma etapa serve, entra a resposta reserva ou a passagem para a equipe.
@@ -37,7 +37,7 @@ Nada nesse caminho dá baixa num boleto.
 | `server/dominio` | Contas de parcelamento, datas, dinheiro, CPF e telefone. |
 | `server/acesso` | Equipe, perfis e permissões. |
 | `server/modelos` | Download e troca dos modelos locais. |
-| `server/migrations` | Mudanças do banco, em ordem. |
+| `server/migrations` | Mudanças do banco, em ordem. Arquivo já aplicado não pode mudar: o sistema confere a assinatura de cada um ao subir. |
 | `web/src` | Página do associado e painel. |
 | `simulador` | ERP simulado, base fictícia de clientes e desenho dos boletos em PDF. |
 

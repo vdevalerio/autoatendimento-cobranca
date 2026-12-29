@@ -8,7 +8,7 @@ Como manter o sistema de pé e o que olhar quando algo falha.
 |---|---|
 | `make iniciar` | Sobe o banco e o sistema. Na primeira vez, prepara tudo. |
 | `make parar` | Para o banco e os motores, sem apagar nada. |
-| `make motores` | Liga os motores dos modelos locais. |
+| `make motores` | Opcional. Baixa e liga os motores dos modelos locais. Depois da primeira vez, eles sobem junto com o sistema. |
 | `make senhas` | Mostra as senhas iniciais da equipe. Quem já trocou a senha usa a nova. |
 | `make checar` | Confere os tipos e roda os testes. |
 
@@ -89,10 +89,11 @@ Comece por **Notificações**. Cada aviso diz o que houve e aponta a tela certa.
 |---|---|
 | O modelo por API falhou | Chave, saldo e nome do modelo em Inteligência artificial. Enquanto isso, o atendimento usa a resposta reserva ou passa para a equipe. |
 | O modelo por API quase não é usado | É o esperado: regras e modelo local vêm antes. Se o turno mostra "teto de custo da conversa", a próxima chamada passaria do limite. Use um modelo mais barato ou aumente `TETO_IA_REAIS`. |
-| O modelo local não responde | Se o motor está ligado e se há memória livre. |
+| O modelo local não responde | Se os motores já foram baixados com `make motores`, se estão ligados e se há memória livre. |
+| O sistema não sobe e fala em "Migração alterada" | Alguém mudou um arquivo de `server/migrations` que este banco já tinha aplicado. Desfaça a mudança e escreva uma migração nova. Em banco de teste, `make apagar-banco` e `npm run setup` recriam tudo. |
 | O ERP demorou ou recusou | Uma vez ou outra é esperado, e o sistema tenta de novo. Muitas seguidas indicam ERP fora do ar. |
 | Um acordo ficou em dúvida | Confira no ERP se o acordo existe e marque o resultado na conversa. O sistema não reenvia sozinho, para não registrar duas vezes. |
-| Um atendimento chegou como "Enviar boleto da entrada" | O acordo já está no ERP. Emita o boleto da entrada e anexe na conversa. Ela vence no dia da confirmação, então atenda primeiro. |
+| Um atendimento chegou como "Enviar boleto da entrada" | O acordo já está no ERP. Emita o boleto da entrada e anexe na conversa. Ela vence no dia da confirmação, e por isso esses atendimentos ficam no começo da fila. Se o dia já passou, confirme o novo prazo com a cobrança antes de mandar. |
 | Uma mensagem não foi entregue | O motivo está na tela Canais. São até 5 tentativas. |
 | Um código não foi enviado | O canal de envio. Sem código, o associado não se identifica por esse caminho. |
 
