@@ -28,7 +28,7 @@ rodar('npm', ['run', 'build']);
 console.log(`
 Pronto. Rode: npm start
 
-  Entrada da equipe: http://localhost:${config.porta}/equipe
+  Entrada da equipe: http://localhost:${config.porta}
   Administrador  ${EMAIL_ADMIN}  ${config.senhaAdmin}
   Atendente      ${EMAIL_ATENDENTE}  ${config.senhaAtendente}
   (senhas iniciais, guardadas no .env; valem até alguém trocar no painel)

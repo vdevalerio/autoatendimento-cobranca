@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { api } from '../api.ts';
+import { avisar } from '../avisos.tsx';
 import { Link } from '../navegar.tsx';
 import type { PropsTela } from './casca.tsx';
 
@@ -104,7 +105,7 @@ function EtapasDoAtendimento({ salvas, ativos, aoSalvar, api: modeloApi, openai,
     setOcupado(qual); setAviso(null);
     try {
       if (qual === 'testar') { const r = await api<{ ok: boolean; mensagem: string }>('/api/admin/etapas/testar', { corpo: e, limiteMs: 130_000 }); setAviso({ ok: r.ok, texto: r.mensagem }); }
-      else { const r = await api<{ etapas: Etapas }>('/api/admin/etapas', { metodo: 'PUT', corpo: e }); aoSalvar(r.etapas); setE(r.etapas); setAviso({ ok: true, texto: 'Salvo. As próximas mensagens já passam por estas etapas.' }); }
+      else { const r = await api<{ etapas: Etapas }>('/api/admin/etapas', { metodo: 'PUT', corpo: e }); aoSalvar(r.etapas); setE(r.etapas); avisar('Salvo. As próximas mensagens já passam por estas etapas.'); }
     } catch (x) { setAviso({ ok: false, texto: aoErro(x) }); }
     setOcupado('');
   };

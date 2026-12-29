@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { api, data } from '../api.ts';
+import { avisar } from '../avisos.tsx';
 import { Link } from '../navegar.tsx';
 import { Icone, Modal } from '../pecas.tsx';
 import type { PropsTela } from './casca.tsx';
@@ -37,7 +38,7 @@ function EstadoDoMotor({ m }: { m: Motor }) {
 export function Modelos({ aoErro }: PropsTela) {
   const [d, setD] = useState<Dados | null>(null);
   const [erro, setErro] = useState('');
-  const [aviso, setAviso] = useState<{ ok: boolean; texto: string } | null>(null);
+  const [falha, setFalha] = useState('');
   const [ocupado, setOcupado] = useState('');
   const [apagar, setApagar] = useState<Modelo | null>(null);
   const carregar = useCallback(async () => { try { setD(await api<Dados>('/api/admin/modelos')); setErro(''); } catch (e) { setErro(aoErro(e)); } }, [aoErro]);
@@ -48,8 +49,8 @@ export function Modelos({ aoErro }: PropsTela) {
   if (!d) return <main className="pagina"><p role="status">{erro || 'Abrindo…'}</p>{erro && <div className="linha-acoes"><button type="button" className="botao fantasma" onClick={() => void carregar()}>Tentar de novo</button></div>}</main>;
 
   const fazer = async (chave: string, f: () => Promise<unknown>, certo?: string) => {
-    setOcupado(chave); setAviso(null);
-    try { await f(); if (certo) setAviso({ ok: true, texto: certo }); } catch (e) { setAviso({ ok: false, texto: aoErro(e) }); }
+    setOcupado(chave); setFalha('');
+    try { await f(); if (certo) avisar(certo); } catch (e) { setFalha(aoErro(e)); }
     await carregar(); setOcupado('');
   };
   const acao = (m: Modelo, rota: string, certo?: string) => fazer(m.id, () => api(`/api/admin/modelos/${m.id}/${rota}`, { corpo: {}, limiteMs: 20_000 }), certo);
@@ -86,7 +87,7 @@ export function Modelos({ aoErro }: PropsTela) {
     <main className="pagina">
       <header className="cabecalho"><div><h1>Modelos</h1><p>Rodam neste servidor, sem custo por uso. {tamanho(d.livre)} livres em disco.</p></div></header>
       {erro && <p className="faixa alerta" role="alert">{erro}</p>}
-      {aviso && <p className={`faixa ${aviso.ok ? 'certo' : 'alerta'}`} role={aviso.ok ? 'status' : 'alert'}>{aviso.texto}</p>}
+      {falha && <p className="faixa alerta" role="alert">{falha}</p>}
       {TIPOS.map((t) => {
         const motor = d.motores[t.id], doTipo = d.modelos.filter((m) => m.tipo === t.id && m.estado !== 'recebendo');
         const catalogo = d.catalogo.filter((c) => c.tipo === t.id), outros = doTipo.filter((m) => !catalogo.some((c) => c.url === m.url));
@@ -117,7 +118,7 @@ function Adicionar({ aoErro, recarregar }: { aoErro: PropsTela['aoErro']; recarr
   const [opcoes, setOpcoes] = useState<Opcao[] | null>(null);
   const [escolhida, setEscolhida] = useState('');
   const [envio, setEnvio] = useState<{ nome: string; feito: number; total: number } | null>(null);
-  const [aviso, setAviso] = useState<{ ok: boolean; texto: string } | null>(null);
+  const [falha, setFalha] = useState('');
   const [ocupado, setOcupado] = useState('');
   const pedido = useRef<XMLHttpRequest | null>(null);
   const arquivo = useRef<HTMLInputElement>(null);
@@ -128,9 +129,9 @@ function Adicionar({ aoErro, recarregar }: { aoErro: PropsTela['aoErro']; recarr
   }, [!!envio]);
   useEffect(() => () => pedido.current?.abort(), []);
 
-  const baixar = async (url: string) => { await api('/api/admin/modelos', { corpo: { url }, limiteMs: 40_000 }); setLink(''); setOpcoes(null); setAviso({ ok: true, texto: 'Download iniciado. Acompanhe na lista acima.' }); await recarregar(); };
+  const baixar = async (url: string) => { await api('/api/admin/modelos', { corpo: { url }, limiteMs: 40_000 }); setLink(''); setOpcoes(null); avisar('Download iniciado. Acompanhe na lista acima.'); await recarregar(); };
   const procurar = async () => {
-    setOcupado('link'); setAviso(null);
+    setOcupado('link'); setFalha('');
     try {
       if (opcoes) await baixar(escolhida);
       else {
@@ -138,13 +139,13 @@ function Adicionar({ aoErro, recarregar }: { aoErro: PropsTela['aoErro']; recarr
         if (l.length === 1) await baixar(l[0]!.url);
         else { setOpcoes(l); setEscolhida((l.find((o) => /q4_k_m/i.test(o.arquivo)) ?? l[0]!).url); }
       }
-    } catch (e) { setAviso({ ok: false, texto: aoErro(e) }); }
+    } catch (e) { setFalha(aoErro(e)); }
     setOcupado('');
   };
   const enviar = (f: File) => {
-    setAviso(null); setEnvio({ nome: f.name, feito: 0, total: f.size });
+    setFalha(''); setEnvio({ nome: f.name, feito: 0, total: f.size });
     const x = new XMLHttpRequest(); pedido.current = x; // fetch não informa o progresso do envio
-    const fim = (ok: boolean, texto: string) => { pedido.current = null; setEnvio(null); setAviso({ ok, texto }); void recarregar(); };
+    const fim = (ok: boolean, texto: string) => { pedido.current = null; setEnvio(null); if (ok) avisar(texto); else setFalha(texto); void recarregar(); };
     x.upload.onprogress = (e) => setEnvio({ nome: f.name, feito: e.loaded, total: f.size });
     x.onload = () => { let r: { erro?: string } = {}; try { r = JSON.parse(x.responseText); } catch { /* resposta de proxy */ } fim(x.status === 200, x.status === 200 ? `${f.name} recebido. Já dá para usar.` : r.erro ?? 'O envio falhou. Tente de novo.'); };
     x.onerror = () => fim(false, 'O envio caiu. Tente de novo.');
@@ -171,7 +172,7 @@ function Adicionar({ aoErro, recarregar }: { aoErro: PropsTela['aoErro']; recarr
           <button type="button" className="botao pequeno fantasma" onClick={() => pedido.current?.abort()}>Cancelar envio</button></div>
           : <div className="linha-acoes"><button type="button" className="botao fantasma" onClick={() => arquivo.current?.click()}>Escolher arquivo</button></div>}
       </div>
-      {aviso && <p className={`faixa ${aviso.ok ? 'certo' : 'alerta'}`} role={aviso.ok ? 'status' : 'alert'}>{aviso.texto}</p>}
+      {falha && <p className="faixa alerta" role="alert">{falha}</p>}
       <p className="menor">Baixe só de quem você confia. Um modelo ruim não acessa dados nem dá baixa, mas pode entender errado os pedidos. <Link href="/painel/ia">Ligar e desligar etapas</Link></p>
     </section>
   );

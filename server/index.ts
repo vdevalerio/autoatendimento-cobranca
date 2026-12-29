@@ -34,7 +34,7 @@ midias.iniciar();
 await servicos.deposito.iniciar();
 // Quando um modelo termina de carregar, ele já é aquecido aqui, e não no primeiro atendimento.
 const vigia = setInterval(() => void servicos.etapas().catch(() => {}), 3_000);
-console.log(`\n  Associado   http://localhost:${config.porta}\n  Equipe      http://localhost:${config.porta}/equipe${config.demo ? `\n  Simulador   http://localhost:${config.porta}/simulador` : ''}\n`);
+console.log(`\n  Associado   http://localhost:${config.porta}\n  Equipe      no mesmo endereço, com e-mail e senha${config.demo ? `\n  Simulador   http://localhost:${config.porta}/simulador` : ''}\n`);
 
 let saindo = false;
 for (const sinal of ['SIGINT', 'SIGTERM'] as const) {
