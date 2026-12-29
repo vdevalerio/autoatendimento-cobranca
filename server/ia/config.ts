@@ -1,4 +1,6 @@
 import type { Executor } from '../banco.ts';
+import type { TipoModelo } from '../modelos/arquivo.ts';
+import { enderecoDoMotor, sincronizar, verMotor } from '../modelos/motores.ts';
 import { cifrar, decifrar } from '../segredos.ts';
 import { modeloAnthropic } from './anthropic.ts';
 import { type Ouvinte, ouvinteOpenAi } from './audio.ts';
@@ -87,8 +89,9 @@ function fabricaDeModelo(b: Executor): () => Promise<ModeloIa | null> {
   };
 }
 
-export interface DadosEtapas { regras: boolean; localAtivo: boolean; localUrl: string; localModelo: string;
-  audioLocalAtivo: boolean; audioLocalUrl: string; audioLocalModelo: string; audioApiAtivo: boolean; audioApiModelo: string; audioApiPreco: number }
+/** Endereço nulo = o motor da plataforma, com o modelo em uso. Preenchido = servidor externo. */
+export interface DadosEtapas { regras: boolean; localAtivo: boolean; localUrl: string | null; localModelo: string | null;
+  audioLocalAtivo: boolean; audioLocalUrl: string | null; audioLocalModelo: string | null; audioApiAtivo: boolean; audioApiModelo: string; audioApiPreco: number }
 /** Por onde um pedido passa antes do atendente. Etapa desligada ou sem configuração é pulada. */
 export interface Etapas { regras: boolean; local: ModeloLocal | null; api: ModeloIa | null; ouvintes: Ouvinte[] }
 
@@ -109,17 +112,34 @@ export async function lerEtapas(b: Executor): Promise<DadosEtapas> {
     audioApiAtivo: r.audio_api_ativo, audioApiModelo: r.audio_api_modelo, audioApiPreco: Number(r.audio_api_preco) };
 }
 
+/** O servidor que atende a etapa: externo, se configurado, ou o motor da plataforma. Nulo = nenhum modelo pronto para usar agora. */
+export interface Servidor { url: string; modelo: string; versao: string }
+export async function servidorLocal(b: Executor, tipo: TipoModelo, d: DadosEtapas): Promise<Servidor | null> {
+  const [ativo, url, modelo] = tipo === 'texto' ? [d.localAtivo, d.localUrl, d.localModelo] : [d.audioLocalAtivo, d.audioLocalUrl, d.audioLocalModelo];
+  if (!ativo) return null;
+  if (url) return { url, modelo: modelo!, versao: '' };
+  const m = (await b.query('SELECT nome, arquivo FROM modelos WHERE tipo=$1 AND ativo', [tipo])).rows[0];
+  if (!m) return null;
+  const { estado, versao } = await verMotor(tipo, m.arquivo);
+  return estado === 'pronto' ? { url: new URL('/v1', enderecoDoMotor(tipo)).href, modelo: m.nome, versao } : null;
+}
+
 export async function salvarEtapas(b: Executor, d: DadosEtapas): Promise<void> {
-  if (d.localAtivo) validarUrlLocal(d.localUrl);
-  if (d.audioLocalAtivo) validarUrlLocal(d.audioLocalUrl);
+  for (const [tipo, ativo, url, modelo] of [['texto', d.localAtivo, d.localUrl, d.localModelo], ['audio', d.audioLocalAtivo, d.audioLocalUrl, d.audioLocalModelo]] as const) {
+    if (url) { if (!modelo) throw new ErroConfig('Informe o nome do modelo no servidor externo.'); if (ativo) validarUrlLocal(url); }
+    else if (ativo && !(await b.query('SELECT 1 FROM modelos WHERE tipo=$1 AND ativo', [tipo])).rowCount) {
+      throw new ErroConfig(`Nenhum modelo de ${tipo === 'texto' ? 'texto' : 'áudio'} em uso. Escolha um na tela Modelos.`);
+    }
+  }
   if (d.audioApiAtivo && (await lerConfigPublica(b))?.provedor !== 'openai') throw new ErroConfig('A transcrição por API usa a chave do modelo por API, que precisa ser do tipo OpenAI. A Anthropic não transcreve áudio.');
   await b.query(`UPDATE config_etapas SET regras=$1, local_ativo=$2, local_url=$3, local_modelo=$4, audio_local_ativo=$5, audio_local_url=$6, audio_local_modelo=$7,
     audio_api_ativo=$8, audio_api_modelo=$9, audio_api_preco=$10, atualizada_em=now()`, [d.regras, d.localAtivo, d.localUrl, d.localModelo,
     d.audioLocalAtivo, d.audioLocalUrl, d.audioLocalModelo, d.audioApiAtivo, d.audioApiModelo, d.audioApiPreco]);
+  await sincronizar(b);
 }
 
-export const ouvinteLocal = (d: DadosEtapas, unico: boolean): Ouvinte =>
-  ouvinteOpenAi({ id: 'local', url: d.audioLocalUrl, chave: 'local', modelo: d.audioLocalModelo, precoPorMinuto: 0, limiteMs: unico ? 40_000 : 12_000 });
+export const ouvinteLocal = (s: Pick<Servidor, 'url' | 'modelo'>, unico: boolean): Ouvinte =>
+  ouvinteOpenAi({ id: 'local', url: s.url, chave: 'local', modelo: s.modelo, precoPorMinuto: 0, limiteMs: unico ? 40_000 : 12_000 });
 /** Usa a chave já cadastrada para o modelo por API. */
 export async function ouvinteApi(b: Executor, d: DadosEtapas): Promise<Ouvinte | null> {
   const r = (await b.query(`SELECT url_base, chave_cifrada FROM config_ia WHERE provedor='openai'`)).rows[0];
@@ -132,13 +152,14 @@ export function fabricaDeEtapas(b: Executor): () => Promise<Etapas> {
   let local: ModeloLocal | null = null;
   return async () => {
     const [d, api] = await Promise.all([lerEtapas(b), lerApi()]);
-    const v = d.localAtivo ? `${d.localUrl} ${d.localModelo} ${!api}` : '';
+    const [texto, audio] = await Promise.all([servidorLocal(b, 'texto', d), servidorLocal(b, 'audio', d)]);
+    const v = texto ? `${texto.url} ${texto.modelo} ${texto.versao} ${!api}` : '';
     if (v !== versao) {
       versao = v;
-      local = d.localAtivo ? modeloLocal({ url: d.localUrl, modelo: d.localModelo, unico: !api }) : null;
+      local = texto && modeloLocal({ ...texto, unico: !api });
       void local?.aquecer(); // carregar leva segundos: começa já, sem segurar ninguém
     }
     const pago = d.audioApiAtivo ? await ouvinteApi(b, d) : null;
-    return { regras: d.regras, local, api, ouvintes: [...(d.audioLocalAtivo ? [ouvinteLocal(d, !pago)] : []), ...(pago ? [pago] : [])] };
+    return { regras: d.regras, local, api, ouvintes: [...(audio ? [ouvinteLocal(audio, !pago)] : []), ...(pago ? [pago] : [])] };
   };
 }

@@ -6,6 +6,7 @@ import { Rosto } from '../mascote.tsx';
 import { ir, Link } from '../navegar.tsx';
 import { Avatar, BotaoTema, CampoSenha, Icone, Modal, Selo } from '../pecas.tsx';
 import { Canais } from './canais.tsx';
+import { Modelos } from './modelos.tsx';
 import { Chamados } from './chamados.tsx';
 import { Equipe } from './equipe.tsx';
 import { Ia } from './ia.tsx';
@@ -14,7 +15,7 @@ import { Perfis } from './perfis.tsx';
 
 export interface Eu { id: string; nome: string; email: string; perfil: { id: string; nome: string; cor: string }; permissoes: Permissao[]; inicio: Tela | null; trocarSenha: boolean }
 export interface PropsTela { eu: Eu; pode: (p: Permissao) => boolean; aoErro: (e: unknown) => string }
-const PAGINA: Record<Tela, (p: PropsTela) => React.JSX.Element> = { chamados: Chamados, indicadores: Indicadores, canais: Canais, ia: Ia, equipe: Equipe, perfis: Perfis };
+const PAGINA: Record<Tela, (p: PropsTela) => React.JSX.Element> = { chamados: Chamados, indicadores: Indicadores, canais: Canais, ia: Ia, modelos: Modelos, equipe: Equipe, perfis: Perfis };
 
 function TrocarSenha({ obrigatoria, aoTrocar }: { obrigatoria?: boolean; aoTrocar: () => void }) {
   const [erro, setErro] = useState('');

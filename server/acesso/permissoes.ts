@@ -4,7 +4,7 @@ export const PERMISSOES = {
   'conversas.atender': { grupo: 'Atendimento', nome: 'Atender', descricao: 'Assume, responde, devolve ao assistente e encerra. Inclui ver conversas.' },
   'indicadores.ver': { grupo: 'Gestão', nome: 'Ver indicadores', descricao: 'Custo, tempo de resposta e volume dos últimos 7 dias.' },
   'canais.configurar': { grupo: 'Gestão', nome: 'Configurar canais', descricao: 'Liga e desliga serviços de mensageria e troca as credenciais.' },
-  'ia.configurar': { grupo: 'Gestão', nome: 'Configurar a IA', descricao: 'Troca provedor, modelo e chave.' },
+  'ia.configurar': { grupo: 'Gestão', nome: 'Configurar a IA', descricao: 'Troca provedor, modelo e chave, e baixa, troca e apaga os modelos locais.' },
   'usuarios.gerenciar': { grupo: 'Acesso', nome: 'Gerenciar equipe', descricao: 'Cria e desativa usuários e redefine senhas.' },
   'perfis.gerenciar': { grupo: 'Acesso', nome: 'Gerenciar perfis', descricao: 'Cria perfis e escolhe o que cada um pode fazer.' },
 } as const;
@@ -16,6 +16,7 @@ export const TELAS = {
   indicadores: { nome: 'Indicadores', exige: 'indicadores.ver' },
   canais: { nome: 'Canais', exige: 'canais.configurar' },
   ia: { nome: 'Inteligência artificial', exige: 'ia.configurar' },
+  modelos: { nome: 'Modelos', exige: 'ia.configurar' },
   equipe: { nome: 'Equipe', exige: 'usuarios.gerenciar' },
   perfis: { nome: 'Perfis de acesso', exige: 'perfis.gerenciar' },
 } as const satisfies Record<string, { nome: string; exige: Permissao }>;

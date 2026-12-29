@@ -9,6 +9,7 @@ import { ConsultaErp } from './erp/consulta.ts';
 import { criarApp } from './http/app.ts';
 import { fabricaDeEtapas } from './ia/config.ts';
 import { log } from './log.ts';
+import { Deposito } from './modelos/deposito.ts';
 
 const banco = abrirBanco(config.bancoUrl);
 banco.on('error', (e) => log.erro('banco', { erro: e }));
@@ -21,7 +22,7 @@ if (!erpUrl) {
   erpUrl = await criarSimulador().app.listen({ port: 0, host: '127.0.0.1' });
   log.info('simulador_erp', { url: erpUrl });
 }
-const servicos = { banco, consulta: new ConsultaErp(new ClienteErp(erpUrl)), etapas: fabricaDeEtapas(banco) };
+const servicos = { banco, consulta: new ConsultaErp(new ClienteErp(erpUrl)), etapas: fabricaDeEtapas(banco), deposito: new Deposito(banco) };
 const processador = new Processador(servicos);
 const entregador = new Entregador(banco);
 const midias = new Midias(servicos);
@@ -30,7 +31,9 @@ await app.listen({ port: config.porta, host: config.host });
 processador.iniciar();
 entregador.iniciar();
 midias.iniciar();
-void servicos.etapas().catch(() => {}); // já começa a carregar o modelo local, se houver
+await servicos.deposito.iniciar();
+// Quando um modelo termina de carregar, ele já é aquecido aqui, e não no primeiro atendimento.
+const vigia = setInterval(() => void servicos.etapas().catch(() => {}), 3_000);
 console.log(`\n  Associado   http://localhost:${config.porta}\n  Equipe      http://localhost:${config.porta}/equipe${config.demo ? `\n  Simulador   http://localhost:${config.porta}/simulador` : ''}\n`);
 
 let saindo = false;
@@ -38,6 +41,8 @@ for (const sinal of ['SIGINT', 'SIGTERM'] as const) {
   process.on(sinal, async () => {
     if (saindo) return;
     saindo = true;
+    clearInterval(vigia);
+    await servicos.deposito.parar(); // o que baixou até aqui fica guardado
     await app.close();
     await midias.parar();
     await processador.parar(); // termina os turnos em andamento

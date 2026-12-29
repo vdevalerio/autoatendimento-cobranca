@@ -2,10 +2,11 @@ import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import { config } from '../config.ts';
 import type { Servicos } from '../conversa/conversa.ts';
-import { ErroConfig, lerConfigPublica, lerEtapas, modeloParaTeste, ouvinteApi, ouvinteLocal, PRECOS, salvarConfig, salvarEtapas, validarUrlLocal } from '../ia/config.ts';
+import { ErroConfig, lerConfigPublica, lerEtapas, modeloParaTeste, ouvinteApi, ouvinteLocal, PRECOS, salvarConfig, salvarEtapas, servidorLocal, validarUrlLocal } from '../ia/config.ts';
 import { LIMITE_LOCAL_MS, modeloLocal } from '../ia/local.ts';
 import { custoUsd } from '../ia/tipos.ts';
 import { limpar, log } from '../log.ts';
+import { modelosAtivos } from '../modelos/motores.ts';
 import { exigir } from './sessao.ts';
 
 const Config = z.object({
@@ -14,9 +15,12 @@ const Config = z.object({
   precoEntrada: z.number().min(0).max(1000), precoSaida: z.number().min(0).max(1000),
 });
 
-const EtapasEntrada = z.object({ regras: z.boolean(), localAtivo: z.boolean(), localUrl: z.string().trim().min(1).max(300), localModelo: z.string().trim().min(1).max(120),
-  audioLocalAtivo: z.boolean(), audioLocalUrl: z.string().trim().min(1).max(300), audioLocalModelo: z.string().trim().min(1).max(120),
+const Externo = (max: number) => z.string().trim().max(max).transform((v) => v || null).nullable().default(null);
+const EtapasEntrada = z.object({ regras: z.boolean(), localAtivo: z.boolean(), localUrl: Externo(300), localModelo: Externo(120),
+  audioLocalAtivo: z.boolean(), audioLocalUrl: Externo(300), audioLocalModelo: Externo(120),
   audioApiAtivo: z.boolean(), audioApiModelo: z.string().trim().min(1).max(120), audioApiPreco: z.number().min(0).max(10) });
+
+const SEM_MODELO = 'Nenhum modelo pronto. Escolha um na tela Modelos ou espere ele terminar de carregar.';
 
 function silencio(): Buffer {
   const taxa = 16_000, w = Buffer.alloc(44 + taxa * 2);
@@ -39,7 +43,7 @@ function explicar(e: unknown, chave?: string): string {
 
 export function rotasAdmin(app: FastifyInstance, s: Servicos): void {
   const b = s.banco;
-  app.get('/api/admin/ia', async (req) => { await exigir(b, req, 'ia.configurar'); return { atual: (await lerConfigPublica(b)) ?? null, precos: PRECOS, etapas: await lerEtapas(b) }; });
+  app.get('/api/admin/ia', async (req) => { await exigir(b, req, 'ia.configurar'); return { atual: (await lerConfigPublica(b)) ?? null, precos: PRECOS, etapas: await lerEtapas(b), ativos: await modelosAtivos(b) }; });
 
   app.put('/api/admin/ia', async (req, r) => {
     const eu = await exigir(b, req, 'ia.configurar');
@@ -62,9 +66,11 @@ export function rotasAdmin(app: FastifyInstance, s: Servicos): void {
   app.post('/api/admin/etapas/testar', async (req) => {
     await exigir(b, req, 'ia.configurar');
     const d = EtapasEntrada.parse(req.body);
-    try { validarUrlLocal(d.localUrl); } catch (e) { return { ok: false, mensagem: explicar(e) }; }
-    const ms = await modeloLocal({ url: d.localUrl, modelo: d.localModelo, unico: false }).aquecer();
-    if (ms === null) return { ok: false, mensagem: 'O modelo local não respondeu. Confira se o servidor está ligado e se o modelo foi baixado.' };
+    if (d.localUrl) try { validarUrlLocal(d.localUrl); } catch (e) { return { ok: false, mensagem: explicar(e) }; }
+    const servidor = await servidorLocal(b, 'texto', { ...d, localAtivo: true });
+    if (!servidor) return { ok: false, mensagem: SEM_MODELO };
+    const ms = await modeloLocal({ ...servidor, unico: false }).aquecer();
+    if (ms === null) return { ok: false, mensagem: 'O modelo local não respondeu. Confira se o servidor está ligado.' };
     const seg = (ms / 1000).toFixed(1).replace('.', ',');
     return ms <= LIMITE_LOCAL_MS ? { ok: true, mensagem: `Funcionando: respondeu em ${seg} s.` }
       : { ok: false, mensagem: `Respondeu em ${seg} s, acima do limite de ${LIMITE_LOCAL_MS / 1000} s. Com um modelo por API configurado, esta etapa seria pulada. Use um modelo menor ou uma placa de vídeo.` };
@@ -76,8 +82,10 @@ export function rotasAdmin(app: FastifyInstance, s: Servicos): void {
     const { qual, ...d } = EtapasEntrada.extend({ qual: z.enum(['local', 'api']) }).parse(req.body);
     const inicio = Date.now();
     try {
-      if (qual === 'local') validarUrlLocal(d.audioLocalUrl);
-      const o = qual === 'local' ? ouvinteLocal(d, true) : await ouvinteApi(b, d);
+      if (qual === 'local' && d.audioLocalUrl) validarUrlLocal(d.audioLocalUrl);
+      const servidor = qual === 'local' ? await servidorLocal(b, 'audio', { ...d, audioLocalAtivo: true }) : null;
+      if (qual === 'local' && !servidor) return { ok: false, mensagem: SEM_MODELO };
+      const o = servidor ? ouvinteLocal(servidor, true) : await ouvinteApi(b, d);
       if (!o) return { ok: false, mensagem: 'Cadastre antes um modelo por API do tipo OpenAI.' };
       await o.transcrever(silencio(), 'audio/wav');
       return { ok: true, mensagem: `Funcionando: respondeu em ${((Date.now() - inicio) / 1000).toFixed(1).replace('.', ',')} s.` };

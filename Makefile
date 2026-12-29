@@ -10,7 +10,7 @@ FONTES_WEB := web/index.html web/vite.config.ts $(shell find web/src -type f)
 # Opções do "make avaliar"
 OPCOES_EVAL := $(if $(casos),--casos=$(casos)) $(if $(vezes),--vezes=$(vezes)) $(if $(paralelo),--paralelo=$(paralelo)) $(if $(etapas),--etapas=$(etapas)) $(if $(sem-ia),--sem-ia)
 
-.PHONY: ajuda setup iniciar dev testar tipos checar avaliar modelo-local audio-local senhas banco psql logs parar apagar-banco
+.PHONY: ajuda setup iniciar dev testar tipos checar avaliar motores senhas banco psql logs parar apagar-banco
 
 ajuda: ## Mostra esta lista
 	@awk -F ':.*## ' '/^[a-z-]+:.*## / { printf "  make %-14s %s\n", $$1, $$2 }' Makefile
@@ -36,20 +36,8 @@ checar: tipos testar ## Tipos e testes, para rodar antes do commit
 avaliar: $(DEPS) .env banco ## Roda os evals com a IA salva no painel
 	@npm run eval -- $(OPCOES_EVAL)
 
-modelo ?= qwen3:4b-instruct
-GPU := $(shell docker info --format '{{json .Runtimes}}' 2>/dev/null | grep -q nvidia && echo -f docker-compose.gpu.yml)
-modelo-local: ## Baixa e liga o modelo local (2,5 GB); depois ative no painel
-	@docker compose -f docker-compose.yml $(GPU) --profile local up -d ollama
-	@until docker compose --profile local exec ollama ollama list >/dev/null 2>&1; do sleep 1; done
-	@docker compose --profile local exec ollama ollama pull $(modelo)
-	@echo 'Pronto. No painel, em Inteligência artificial, ligue "Modelo local" e teste.'
-
-voz ?= Systran/faster-whisper-small
-audio-local: ## Baixa e liga a transcrição de áudio local; depois ative no painel
-	@docker compose --profile audio run --rm --no-deps -T -e HF_HUB_OFFLINE=0 --entrypoint /home/ubuntu/speaches/.venv/bin/python audio -c "from huggingface_hub import snapshot_download as b; b('$(voz)')" || { echo 'O modelo de voz não baixou. Confira se os contêineres do Docker têm acesso à internet.'; exit 1; }
-	@docker compose --profile audio up -d audio
-	@for i in $$(seq 90); do curl -sf http://127.0.0.1:8000/health >/dev/null && exit 0; sleep 1; done; echo 'O serviço de áudio não subiu. Veja: docker compose --profile audio logs audio'; exit 1
-	@echo 'Pronto. No painel, em Inteligência artificial, ligue o áudio no servidor local e teste.'
+motores: ## Liga os motores dos modelos locais (o iniciar já faz isso)
+	@npm run motores
 
 senhas: .env ## Mostra os acessos iniciais da equipe
 	@sed -nE -e 's/^ADMIN_SENHA=/admin@associacao.local      /p' -e 's/^ATENDENTE_SENHA=/atendente@associacao.local  /p' .env
@@ -61,11 +49,11 @@ banco: ## Sobe só o Postgres
 psql: banco ## Abre o banco no psql
 	@docker compose exec postgres psql -U cobranca cobranca
 
-logs: ## Acompanha o log do Postgres
-	@docker compose logs -f --tail=50 postgres
+logs: ## Acompanha o log do Postgres e dos motores
+	@docker compose --profile motores logs -f --tail=50
 
-parar: ## Para o Postgres e os modelos locais, sem apagar nada
-	@docker compose --profile local --profile audio stop
+parar: ## Para o Postgres e os motores, sem apagar nada
+	@docker compose --profile motores stop
 
 apagar-banco: ## Apaga o banco, com conversas e chave da IA (pede confirmação)
 	@printf 'Isso apaga as conversas e a configuração da IA. Digite "apagar" para confirmar: '; \

@@ -12,21 +12,23 @@ services:
       test: ["CMD-SHELL", "pg_isready -U cobranca"]
       interval: 1s
       retries: 30
-  # Etapa "modelo local", opcional: só sobe com "make modelo-local".
-  ollama:
-    image: ollama/ollama:latest
-    profiles: [local]
-    environment: { OLLAMA_CONTEXT_LENGTH: 8192, OLLAMA_KEEP_ALIVE: -1, OLLAMA_NUM_PARALLEL: 2 }
-    ports: ["127.0.0.1:11434:11434"]
-    volumes: [modelos:/root/.ollama]
-  # Transcrição de áudio, opcional: só sobe com "make audio-local". Fala o mesmo formato da API da OpenAI.
-  audio:
-    image: ghcr.io/speaches-ai/speaches:latest-cpu
-    profiles: [audio]
-    ports: ["127.0.0.1:8000:8000"]
-    volumes: [vozes:/home/ubuntu/.cache/huggingface/hub]
-    environment: { HF_HUB_OFFLINE: '1' } # sem isto, cada carga do modelo consulta a internet e trava 60 s se ela faltar
+  # Motores dos modelos locais. Sobem vazios: quem escolhe, baixa e troca o modelo é a tela Modelos do painel.
+  motor-texto:
+    image: ghcr.io/ggml-org/llama.cpp:server
+    profiles: [motores]
+    init: true
+    restart: unless-stopped
+    healthcheck: { disable: true } # sem modelo escolhido, não há o que conferir
+    entrypoint: [/bin/sh, /vigiar.sh, texto, /app/llama-server, --host, 0.0.0.0, --port, "8080", -c, "8192", -np, "2", --reasoning, "off", -m]
+    ports: ["127.0.0.1:${MOTOR_TEXTO_PORTA:-4310}:8080"]
+    volumes: &pasta ["${PASTA_MODELOS:-./modelos}:/modelos", "./motores/vigiar.sh:/vigiar.sh:ro"]
+  motor-audio:
+    image: ghcr.io/ggml-org/whisper.cpp:main
+    profiles: [motores]
+    init: true
+    restart: unless-stopped
+    entrypoint: [/bin/sh, /vigiar.sh, audio, /app/build/bin/whisper-server, --host, 0.0.0.0, --port, "8080", --inference-path, /v1/audio/transcriptions, --convert, --tmp-dir, /tmp, -l, pt, -sns, -m]
+    ports: ["127.0.0.1:${MOTOR_AUDIO_PORTA:-4311}:8080"]
+    volumes: *pasta
 volumes:
-  modelos:
-  vozes:
   dados:

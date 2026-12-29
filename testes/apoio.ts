@@ -1,4 +1,7 @@
 import { randomUUID } from 'node:crypto';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import type { FastifyInstance } from 'fastify';
 import { semearUsuarios } from '../server/acesso/usuarios.ts';
 import { abrirBanco, migrar } from '../server/banco.ts';
@@ -12,6 +15,8 @@ import { ConsultaErp } from '../server/erp/consulta.ts';
 import { criarApp } from '../server/http/app.ts';
 import type { Etapas } from '../server/ia/config.ts';
 import type { ModeloIa, PedidoIa, RespostaIa } from '../server/ia/tipos.ts';
+import type { Buscar } from '../server/modelos/buscar.ts';
+import { Deposito } from '../server/modelos/deposito.ts';
 import { silenciarLog } from '../server/log.ts';
 import { criarSimulador, type Comportamento } from '../simulador/servidor.ts';
 
@@ -21,7 +26,7 @@ type Roteiro = (p: PedidoIa) => Partial<RespostaIa> | Promise<Partial<RespostaIa
 /** Servidor completo com Postgres de verdade (esquema próprio), simulador do ERP rápido e LLM roteirizado. */
 export async function subir(erp: Partial<Comportamento> = {}) {
   silenciarLog();
-  Object.assign(config, { esperaRajadaMs: 150, esperaSaudacaoMs: 300, demo: true });
+  Object.assign(config, { esperaRajadaMs: 150, esperaSaudacaoMs: 300, demo: true, pastaModelos: mkdtempSync(join(tmpdir(), 'modelos-')) });
   const esquema = `teste_${randomUUID().slice(0, 8)}`;
   const banco = abrirBanco(config.bancoUrl, esquema);
   await migrar(banco, esquema);
@@ -33,16 +38,18 @@ export async function subir(erp: Partial<Comportamento> = {}) {
   const modelo: ModeloIa = { id: 'falso', precos: { entrada: 1, saida: 1 },
     gerar: async (p) => { pedidos.push(structuredClone(p)); return { texto: '', chamadas: [], uso: USO, ...(await ia.roteiro(p)) }; } };
   // Só a API por padrão: cada teste liga a etapa que quer ver.
+  const rede: { buscar: Buscar } = { buscar: async () => { throw new Error('teste sem internet'); } };
   const etapas: Etapas = { regras: false, local: null, api: modelo, ouvintes: [] };
-  const servicos: Servicos = { banco, consulta: new ConsultaErp(new ClienteErp(url)), etapas: async () => etapas };
+  const servicos: Servicos = { banco, consulta: new ConsultaErp(new ClienteErp(url)), etapas: async () => etapas, deposito: new Deposito(banco, async (u, o) => rede.buscar(u, o), 5) };
   const processador = new Processador(servicos);
   const entregador = new Entregador(banco, 20);
   const midias = new Midias(servicos, 20);
   const app = await criarApp(servicos);
   processador.iniciar(); entregador.iniciar(); midias.iniciar();
-  return { app, banco, sim, ia, etapas, modelo, pedidos, servicos, processador,
+  return { app, banco, rede, sim, ia, etapas, modelo, pedidos, servicos, processador,
     async derrubar() {
       await midias.parar(); await processador.parar(); await entregador.parar(); await app.close(); await sim.app.close();
+      await servicos.deposito.parar(); rmSync(config.pastaModelos, { recursive: true, force: true });
       await banco.query(`DROP SCHEMA ${esquema} CASCADE`); await banco.end();
     } };
 }

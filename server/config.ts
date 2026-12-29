@@ -1,4 +1,5 @@
 import { existsSync } from 'node:fs';
+import { resolve } from 'node:path';
 
 if (existsSync('.env')) process.loadEnvFile('.env');
 
@@ -20,6 +21,10 @@ export const config = {
   erpUrl: process.env.ERP_URL,
   /** Abre o simulador de canais e mostra os códigos nele. Precisa ser false em produção: quem vê o código passa pela identidade. */
   demo: process.env.MODO_DEMO === 'true',
+  /** Onde ficam os arquivos de modelo. A mesma pasta é montada nos motores. */
+  pastaModelos: resolve(process.env.PASTA_MODELOS || 'modelos'),
+  motorTexto: process.env.MOTOR_TEXTO_URL || `http://127.0.0.1:${process.env.MOTOR_TEXTO_PORTA || 4310}`,
+  motorAudio: process.env.MOTOR_AUDIO_URL || `http://127.0.0.1:${process.env.MOTOR_AUDIO_PORTA || 4311}`,
   cambio: Number(process.env.CAMBIO_BRL ?? 5.8),
   /** Nº de proxies confiáveis na frente; sem isso o limite por IP seria burlável por X-Forwarded-For. */
   proxies: Number(process.env.PROXIES_CONFIAVEIS ?? 0),

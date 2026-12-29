@@ -1,4 +1,5 @@
-# Usado pelo "make modelo-local" quando há placa NVIDIA e o nvidia-container-toolkit.
+# Somado ao docker-compose.yml por scripts/motores.ts quando há placa NVIDIA e o nvidia-container-toolkit.
 services:
-  ollama:
+  motor-texto:
+    image: ghcr.io/ggml-org/llama.cpp:server-cuda
     deploy: { resources: { reservations: { devices: [{ driver: nvidia, count: all, capabilities: [gpu] }] } } }

@@ -10,10 +10,11 @@ import { receberDoCanal } from '../server/canais/entrada.ts';
 import { config } from '../server/config.ts';
 import { Midias } from '../server/conversa/midias.ts';
 import { Processador } from '../server/conversa/processador.ts';
+import { Deposito } from '../server/modelos/deposito.ts';
 import { ClienteErp } from '../server/erp/cliente.ts';
 import { ConsultaErp } from '../server/erp/consulta.ts';
 import { criarApp } from '../server/http/app.ts';
-import { type Etapas, fabricaDeEtapas, lerConfigPublica, lerEtapas } from '../server/ia/config.ts';
+import { type Etapas, fabricaDeEtapas, lerConfigPublica, lerEtapas, servidorLocal } from '../server/ia/config.ts';
 import type { Ouvinte } from '../server/ia/audio.ts';
 import { classeDe } from '../server/dominio/midia.ts';
 import { modeloLocal } from '../server/ia/local.ts';
@@ -56,10 +57,13 @@ if (!comLocal && !comApi && !semIa) {
   console.error('Nenhuma IA configurada. Rode "npm start", cadastre em http://localhost:4200/painel/ia e tente de novo.\n(Ou use "npm run eval -- --sem-ia" para medir o modo reserva.)');
   process.exit(1);
 }
+let servidor = comLocal ? await servidorLocal(principal, 'texto', salvas) : null;
+for (const fim = Date.now() + 120_000; comLocal && !servidor && Date.now() < fim;) { await new Promise((r) => setTimeout(r, 1_000)); servidor = await servidorLocal(principal, 'texto', salvas); }
+if (comLocal && !servidor) { console.error('O modelo local está ligado no painel, mas o motor não carregou. Rode "npm run motores" e confira a tela Modelos.'); process.exit(1); }
 const lidas = await fabricaDeEtapas(principal)();
 // O local espera mais quando é o último modelo; por isso é refeito quando a API fica de fora.
 const etapas: Etapas = { regras: pedidas.includes('regras') && salvas.regras, api: comApi ? lidas.api : null,
-  local: comLocal ? (comApi ? lidas.local : modeloLocal({ url: salvas.localUrl, modelo: salvas.localModelo, unico: true })) : null, ouvintes: [ouvinte] };
+  local: comLocal ? (comApi ? lidas.local : modeloLocal({ ...servidor!, unico: true })) : null, ouvintes: [ouvinte] };
 if (etapas.local && (await etapas.local.aquecer()) === null) { console.error('O modelo local está ligado no painel, mas não respondeu.'); process.exit(1); }
 const dormir = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
@@ -75,7 +79,7 @@ async function rodar(caso: Caso): Promise<Resultado> {
   const banco = abrirBanco(config.bancoUrl, esquema, 5); // são muitos casos ao mesmo tempo e o Postgres aceita 100 conexões
   await migrar(banco, esquema);
   const sim = criarSimulador({ latenciaMs: 3000, latenciaValorMs: 3000, falhaPct: 0, picoPct: 0, ...caso.erp });
-  const servicos = { banco, consulta: new ConsultaErp(new ClienteErp(await sim.app.listen({ port: 0, host: '127.0.0.1' }))), etapas: async () => etapas };
+  const servicos = { banco, consulta: new ConsultaErp(new ClienteErp(await sim.app.listen({ port: 0, host: '127.0.0.1' }))), etapas: async () => etapas, deposito: new Deposito(banco) };
   const app = await criarApp(servicos);
   const processador = new Processador(servicos);
   const midias = new Midias(servicos, 100);
@@ -204,7 +208,7 @@ const seg = (ms: number | null) => (ms === null ? '-' : `${(ms / 1000).toFixed(1
 const reais = (usd: number, casas = 4) => `R$ ${(usd * config.cambio).toFixed(casas).replace('.', ',')}`;
 
 const casos = CASOS.filter((c) => !filtro || filtro.includes(c.id));
-const nome = semIa ? 'sem IA (regras e palavras-chave)' : [etapas.regras && 'regras', comLocal && `${salvas.localModelo} local`, comApi && `${cfg!.modelo} (${cfg!.urlBase ?? cfg!.provedor})`].filter(Boolean).join(' > ');
+const nome = semIa ? 'sem IA (regras e palavras-chave)' : [etapas.regras && 'regras', comLocal && `${servidor!.modelo} local`, comApi && `${cfg!.modelo} (${cfg!.urlBase ?? cfg!.provedor})`].filter(Boolean).join(' > ');
 console.log(`${casos.length} casos x ${vezes}, etapas: ${nome}\n`);
 const naFila = limitador(paralelo);
 const resultados = await Promise.all(casos.flatMap((c) => Array.from({ length: vezes }, () => naFila(async () => {
