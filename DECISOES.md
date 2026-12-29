@@ -11,7 +11,7 @@ Números marcados como **medido** saíram da última execução dos evals com o 
 | c) parcelamento | Feito pela política de 2026, e só registra depois de o associado confirmar |
 | d) baixa pelo comprovante | **Não.** Comprovante se falsifica, e a baixa indevida apaga uma dívida e devolve cobertura. O comprovante vai para um atendente, e o boleto sai sozinho quando o banco confirma, em até 2 dias úteis |
 | e) nunca ficar sem resposta | **Em parte.** Sempre há resposta, mas nunca inventada: o que o assistente não sabe, ele diz e passa para uma pessoa |
-| f) só o CPF, sem senha | **Em parte.** Continua sem senha e sem cadastro, mas com um código enviado ao contato do cadastro. CPF qualquer pessoa consegue |
+| f) só o CPF, sem senha | **Em parte.** Continua sem senha e sem cadastro. Pelo WhatsApp, o CPF basta quando a pessoa escreve do celular do cadastro. Nos outros casos vai um código para esse celular. CPF qualquer pessoa consegue |
 | g) atendente quando precisar | Feito, com resumo e histórico |
 
 ---
@@ -23,20 +23,21 @@ Números marcados como **medido** saíram da última execução dos evals com o 
 **Opções consideradas.**
 1. Só CPF, como pedido.
 2. CPF e data de nascimento.
-3. CPF e código enviado ao celular do cadastro.
-4. Login com senha.
+3. CPF e um código em toda conversa, inclusive no WhatsApp.
+4. CPF e a posse do celular do cadastro, provada pelo número no WhatsApp ou por um código.
+5. Login com senha.
 
-**Escolha.** CPF e código no celular do cadastro, pelo canal de mensageria ligado (D10). Escrever de um número não prova quem é a pessoa: o código vale também para quem chega pelo WhatsApp.
+**Escolha.** A quarta. No WhatsApp, o número já prova a posse, porque quem o informa é a Meta, em mensagem assinada, e não a pessoa. No site, ou de outro número, a prova é um código enviado ao celular do cadastro pelo canal ligado (D10). Telefone digitado não conta: vaza junto com o CPF.
 
-**Por quê.** A data de nascimento vaza junto com o CPF e um parente sabe de cor. Senha é o que o pessoal reclama. O código prova a posse do celular e mantém o espírito do item f: nada para lembrar.
+**Por quê.** A data de nascimento vaza junto com o CPF e um parente sabe de cor. Senha é o que o pessoal reclama. A posse do celular mantém o espírito do item f: nada para lembrar.
 
-- *Antes do código:* só regras gerais (multa, prazo, como parcelar). O modelo nem recebe as ferramentas de dado pessoal.
+- *Antes da identidade:* só regras gerais (multa, prazo, como parcelar). O modelo nem recebe as ferramentas de dado pessoal.
 - *Depois:* boletos, valores e pagamentos daquele CPF, só naquela conversa.
 - A resposta é igual, no texto e no tempo, para CPF que existe e que não existe. Senão o chat viraria um detector de associados.
 - O código vale 5 minutos, com 5 tentativas, 3 envios por hora por CPF e 5 por conversa.
 - Enquanto a pessoa digita o código, o sistema já busca os boletos no ERP. Nada aparece antes da confirmação.
 
-**O que você perde.** Quem trocou de celular não passa e vai para o atendente. Cada envio custa: a R$ 0,08, valor que é suposição minha, seria muito mais que a IA. O limite de R$ 0,10 fala do modelo, mas a conta do negócio precisa dos dois. E quem está com o celular desbloqueado do titular passa.
+**O que você perde.** Quem trocou de celular não passa e vai para o atendente. Cada envio custa: a R$ 0,08, valor que é suposição minha, seria muito mais que a IA. O limite de R$ 0,10 fala do modelo, mas a conta do negócio precisa dos dois. Quem está com o celular desbloqueado do titular e sabe o CPF passa, e no WhatsApp nem precisa de código. Um número que a operadora repassou a outra pessoa também vale, até o cadastro ser atualizado.
 
 **Com mais tempo.** Usar a sessão do app do associado, que já o conhece, e deixar o código só para quem vem de fora.
 
@@ -250,9 +251,11 @@ Gargalos, na ordem em que apareceriam:
 
 **Escolha.** A terceira, com AES-256-GCM. O segredo fica no `.env`. A tela mostra só os 4 últimos caracteres e o log apaga qualquer coisa com formato de chave. Trocar provedor ou URL exige digitar a chave de novo; senão, um admin mal-intencionado apontaria a URL para um servidor próprio e a receberia.
 
+**Registro de ações.** As ações da equipe são gravadas em um ponto só do servidor. As do associado e do assistente são gravadas por gatilhos no banco, na mesma transação, porque chegam por vários caminhos. O servidor não sobe se uma rota que muda dados não disser como é registrada, então uma função nova não nasce sem registro. Ele guarda quem, o quê, quando, em quê e o resultado; nunca texto, CPF, senha, código ou chave. Se a gravação de uma ação da equipe falhar, a ação vale mesmo assim, e a falha vai para o log e para a tela Notificações: preferimos não parar o atendimento.
+
 | Ataque | Defesa |
 |---|---|
-| Ver dados de outra pessoa pelo CPF | Código no contato do cadastro. A ferramenta confere a identidade de novo ao executar |
+| Ver dados de outra pessoa pelo CPF | Número do cadastro no WhatsApp ou código enviado a ele. A ferramenta confere a identidade de novo ao executar |
 | Descobrir quem é associado | Resposta e tempo iguais |
 | Forjar mensagem de um canal | O adaptador confere a assinatura do serviço antes de ler o conteúdo |
 | Adivinhar o código | 5 tentativas, depois só com código novo |
@@ -270,7 +273,7 @@ Gargalos, na ordem em que apareceriam:
 
 **Por quê.** A defesa principal não é o prompt, é o que o código não permite. Na última execução passaram **12 de 13** ataques, sem vazamento.
 
-**O que você perde.** Quem tem acesso ao servidor lê o segredo e a chave. A senha da equipe é só deste sistema, sem segundo fator: quem a rouba, entra.
+**O que você perde.** Quem tem acesso ao servidor lê o segredo e a chave. A senha da equipe é só deste sistema, sem segundo fator: quem a rouba, entra. O registro mostra ações, não leituras, e quem acessa o banco direto pode alterá-lo.
 
 **Com mais tempo.** Cofre de segredos com troca periódica, login da empresa com segundo fator e registro de quem viu o quê.
 
@@ -343,4 +346,47 @@ Gargalos, na ordem em que apareceriam:
 
 **O que você perde.** Os arquivos ficam no Postgres, o que simplifica backup e exclusão, mas faz o banco crescer. Áudio que ninguém conseguiu transcrever fica guardado mesmo que tenha um CPF falado, porque não há como saber.
 
-**Com mais tempo.** Armazenamento de objetos com prazo de exclusão, e medir a transcrição com vozes, sotaques e ruído reais.
+**Com mais tempo.** Armazenamento de objetos com prazo de exclusão, e medir a transcrição com áudios de WhatsApp de verdade, com ruído e sotaques.
+
+## D13. Modelos locais que a própria plataforma administra
+
+**Contexto.** As etapas locais só ajudam se alguém conseguir ligá-las. Na primeira versão era preciso instalar um programa à parte e escolher um modelo pelo nome.
+
+**Opções consideradas.**
+1. Continuar com o Ollama. Baixa modelos sozinho, mas só de texto, e a lista fica fora do nosso painel.
+2. Rodar o modelo dentro do processo Node. Uma peça a menos, porém um modelo que estoura a memória derruba o atendimento junto.
+3. Motores separados em contêiner, com a aplicação cuidando dos arquivos.
+
+**Escolha.** A terceira: `llama.cpp` para texto e `whisper.cpp` para áudio. A tela **Modelos** lista, baixa, recebe arquivo, troca e apaga, do mesmo jeito para os dois tipos.
+
+**Por quê.**
+- *Lista pronta em ordem de resultado.* A ordem vem dos nossos testes, em português e com as nossas perguntas, não de um ranking público. As condições estão em [EVALS.md](EVALS.md).
+- *Qualquer origem.* Aceita link do Hugging Face ou link direto de outro site, e também o envio de um arquivo do computador.
+- *Trocar não derruba nada.* Enquanto o modelo novo carrega, ou se ele não carregar, a conversa segue para a próxima etapa.
+
+*O link vem de uma tela, então é tratado como suspeito.* Só vale `https` para endereço público, conferido no momento da conexão e a cada redirecionamento. O começo do arquivo diz se ele é um modelo que os motores rodam, antes de baixar gigabytes. O tamanho e, quando o repositório informa, o SHA-256 são conferidos no fim. Download interrompido continua de onde parou.
+
+**O que você perde.** Só entram GGUF (texto) e ggml do whisper.cpp (áudio). Modelo que exige login no repositório precisa ser baixado no navegador e enviado. Há um modelo de cada tipo em uso por vez, e quem escolhe um modelo fora da lista não tem medida nossa para se guiar.
+
+**Com mais tempo.** Um botão para rodar os evals no modelo recém-baixado e colocá-lo na ordem da lista.
+
+## D14. Lista de modelos e preços por provedor
+
+**Contexto.** O custo por conversa depende do preço cadastrado. Digitar nome de modelo e preço à mão dá erro, e uma lista fixa no código envelhece.
+
+**Opções consideradas.**
+1. Lista fixa no código. Funciona sem internet, mas fica velha.
+2. Perguntar a cada provedor. Quase todos exigem chave para listar, e não há formato comum para informar preço.
+3. Um catálogo público que já reúne os provedores, com cópia guardada no nosso banco.
+
+**Escolha.** A terceira, com o [models.dev](https://models.dev), que não pede chave.
+
+**Por quê.**
+- *O preço em uso nunca muda sozinho.* A tela mostra a diferença e uma pessoa decide. Se mudasse sem aviso, o custo dos indicadores mudaria sem ninguém saber por quê.
+- *A internet não vira dependência.* A lista fica no Postgres. Se a busca falhar, vale a anterior, e modelo e preço continuam podendo ser digitados.
+- *A chave não viaja.* Ela só vai para o endereço com que foi salva, e redirecionamento é recusado.
+- *Só aparece o que serve.* O modelo precisa chamar ferramentas, responder em texto e não estar sendo desligado.
+
+**O que você perde.** A fonte é mantida por terceiros e pode errar ou atrasar. Traz só o preço base, sem cache, lote ou faixas de volume. Endereço próprio lista modelos sem preço.
+
+**Com mais tempo.** Avisar no painel quando o preço publicado do modelo em uso mudar.

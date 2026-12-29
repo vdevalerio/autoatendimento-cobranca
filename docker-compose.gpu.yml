@@ -3,3 +3,6 @@ services:
   motor-texto:
     image: ghcr.io/ggml-org/llama.cpp:server-cuda
     deploy: { resources: { reservations: { devices: [{ driver: nvidia, count: all, capabilities: [gpu] }] } } }
+  motor-audio:
+    image: ghcr.io/ggml-org/whisper.cpp:main-cuda
+    deploy: { resources: { reservations: { devices: [{ driver: nvidia, count: all, capabilities: [gpu] }] } } }

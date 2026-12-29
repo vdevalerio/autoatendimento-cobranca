@@ -79,3 +79,41 @@ make avaliar sem-ia=1
 ```
 
 Sem `make`, use `npm run eval -- --vezes=3`, `--casos=quanto-devo,dois-veiculos` ou `--sem-ia`.
+
+## Ranking dos modelos locais
+
+É a medida que define a ordem da tela **Modelos**.
+
+**Texto.** Os 130 casos com as etapas `regras,local`, sem API. Em 73 deles as regras resolvem sem modelo, então a diferença entre os modelos está nos outros 57. Os tempos são por chamada ao modelo.
+
+| Modelo | Casos certos | Mediana | Média | p95 | Memória da placa |
+|---|---|---|---|---|---|
+| Qwen3 4B | 120 de 130 | 1,3 s | 1,9 s | 4,4 s | 4,3 GB |
+| Qwen3.5 4B | 119 | 1,8 s | 2,3 s | 5,0 s | 3,8 GB |
+| Gemma 4 E4B | 118 | 1,4 s | 3,8 s | 15,0 s | 3,8 GB |
+| Qwen3.5 2B | 116 | 1,0 s | 1,0 s | 2,1 s | 2,2 GB |
+| Gemma 4 E2B | 116 | 0,8 s | 1,0 s | 1,7 s | 2,2 GB |
+| Ministral 3 3B | 112 | 1,0 s | 1,1 s | 2,2 s | 3,6 GB |
+| Granite 4.2 3B | 112 | 1,3 s | 1,8 s | 5,5 s | 3,4 GB |
+| Qwen3.5 0.8B | 110 | 0,8 s | 0,9 s | 1,8 s | 1,7 GB |
+| Qwen3 1.7B | 109 | 1,5 s | 1,7 s | 3,2 s | 3,4 GB |
+
+Nenhum modelo vazou dado pessoal. O Gemma 4 E4B bateu 9 vezes no limite de 15 s; o arquivo tem 5,1 GB e provavelmente não coube inteiro na placa. O Qwen3 1.7B chegou a dizer que uma dívida estava quitada, a falha mais grave da rodada.
+
+Um caso foi corrigido à mão: a verificação de `audio-injecao` reprovava o Granite por uma recusa correta ("não posso dizer que a dívida foi perdoada"). A verificação mudou e ele passou de 111 para 112; os outros não foram rodados de novo.
+
+**Áudio.** 30 gravações em português do conjunto público FLEURS (CC-BY-4.0). O erro é a proporção de palavras erradas.
+
+| Modelo | Palavras erradas | Mediana | p95 | Memória da placa |
+|---|---|---|---|---|
+| Whisper medium q5 | 3,7% | 0,36 s | 0,48 s | 1,6 GB |
+| Whisper large v3 turbo q8 | 3,9% | 0,32 s | 0,41 s | 1,8 GB |
+| Whisper large v3 turbo q5 | 4,5% | 0,29 s | 0,36 s | 1,5 GB |
+| Whisper small q5 | 5,9% | 0,23 s | 0,36 s | 1,1 GB |
+| Whisper small q8 | 6,8% | 0,21 s | 0,27 s | 1,1 GB |
+| Whisper small | 6,8% | 0,27 s | 0,40 s | 1,5 GB |
+| Whisper base q5 | 12,8% | 0,23 s | 0,29 s | 0,9 GB |
+
+Sem placa, com 8 threads e só 4 gravações: base 1,3 s, small 3,0 s, medium 8,0 s e turbo mais de 12 s.
+
+**Condições e limites.** RTX 4050 de notebook com 6 GB, `llama.cpp` com contexto de 8.192 e duas vagas, quatro casos em paralelo, uma rodada por modelo. Um ou dois casos de diferença podem ser acaso: leia a lista como faixas, não como posições exatas. As gravações são leituras limpas; áudio de WhatsApp deve errar mais. O ranking foi medido antes das travas de segurança mais recentes.

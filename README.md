@@ -18,10 +18,11 @@ Com o `make` instalado, `make iniciar` faz os três passos de uma vez.
 
 | Tela | Endereço | Quem usa |
 |---|---|---|
-| Entrada do associado e chat | http://localhost:4200 | associado, com CPF e código enviado ao contato do cadastro |
-| Login da equipe | http://localhost:4200/equipe | `atendente@associacao.local` e `admin@associacao.local` |
-| Chamados | http://localhost:4200/chamados | equipe: conversas de todos os canais em uma fila só |
+| Entrada do associado e chat | http://localhost:4200 | associado, com CPF e código enviado ao celular do cadastro |
+| Login da equipe | http://localhost:4200 | `atendente@associacao.local` e `admin@associacao.local` |
+| Chamados | http://localhost:4200/chamados | equipe: conversas de todos os canais em uma fila só, e as concluídas para consulta |
 | Simulador de mensagens | http://localhost:4200/simulador | só na demonstração: faz o papel do WhatsApp do associado e mostra os códigos |
+| Documentação | http://localhost:4200/documentacao | aberta: mostra este README, as decisões, os cortes, os evals e o registro de uso de IA |
 
 Depois do login, cada pessoa cai na tela inicial do seu perfil e só vê o que ele permite.
 
@@ -29,10 +30,13 @@ Depois do login, cada pessoa cai na tela inicial do seu perfil e só vê o que e
 |---|---|
 | Chamados | Ver conversas; Atender, para responder |
 | Indicadores | Ver indicadores |
-| Inteligência artificial | Configurar a IA |
+| Inteligência artificial e Modelos | Configurar a IA |
 | Canais | Configurar canais |
 | Equipe | Gerenciar equipe |
 | Perfis de acesso | Gerenciar perfis |
+| Notificações | Ver notificações: falhas de IA, ERP, canais e entregas |
+| Registro de ações | Ver registro de ações: quem fez o quê e quando |
+| Documentação interna | só o perfil Administrador; o texto está em `documentacao/` |
 
 Para criar um perfil: entre como administrador, abra **Perfis de acesso**, clique em **Novo perfil**, marque as permissões e escolha a tela inicial. Depois, em **Equipe**, adicione a pessoa com esse perfil. O painel gera uma senha temporária, que ela troca no primeiro acesso.
 
@@ -47,22 +51,37 @@ Cada pedido começa pela etapa mais barata e só sobe quando ela não resolve:
 
 ### Modelo por API
 
-No painel, em **Inteligência artificial**, escolha OpenAI ou Anthropic, informe modelo e chave (URL base é opcional), use **Testar conexão** e salve. Vale na hora, sem reiniciar. Recomendado: `claude-haiku-5-5` ou `gpt-6-luna`. O preço dos modelos conhecidos já vem preenchido; para outro, informe o preço para o custo sair certo.
+No painel, em **Inteligência artificial**, escolha o provedor, o modelo e informe a chave, use **Testar conexão** e salve. Vale na hora, sem reiniciar. Recomendado: `claude-haiku-5-5` ou `gpt-6-luna`.
 
-### Modelo local (opcional)
+A tela lista os modelos e preços atuais de oito provedores (Anthropic, OpenAI, Gemini, Groq, OpenRouter, DeepSeek, Mistral e xAI), e **Buscar de novo** atualiza a lista. Também aceita outro endereço compatível. Sem internet, dá para digitar modelo e preço à mão.
 
-`make modelo-local` sobe o Ollama no Docker e baixa o `qwen3:4b-instruct`. Depois, no painel, ligue **Modelo local**, use **Testar modelo local** e salve. Serve qualquer servidor com API compatível com a da OpenAI. Sem uma placa de vídeo ele tende a passar do limite de 4 segundos, e nesse caso o sistema pula a etapa sozinho.
+Sem nenhum modelo, as regras respondem o que entendem e o resto usa palavras-chave ou vai para um atendente.
+
+### Modelos locais (opcional)
+
+Não é preciso instalar nada: o `npm start` liga os motores no Docker, em segundo plano. Na primeira vez, o Docker baixa as imagens, o que pode levar alguns minutos.
+
+No painel, em **Modelos**, há uma lista de modelos de texto e de áudio, do melhor para o pior nos nossos testes. Ali dá para:
+
+- **baixar** um modelo da lista e clicar em **Usar**; a troca vale na hora, sem reiniciar;
+- **colar um link** do Hugging Face ou de qualquer outro endereço público com o arquivo;
+- **enviar um arquivo** do seu computador;
+- **apagar** o que não usa mais, para liberar disco.
+
+Texto usa arquivos `.gguf`; áudio usa modelos `.bin` do whisper.cpp. Os arquivos ficam na pasta `modelos`.
+
+Com placa NVIDIA e o suporte dela no Docker, os motores usam a placa sozinhos. Sem ela funcionam no processador, mais devagar: se há um modelo por API configurado e o local passa de 4 segundos, o sistema pula a etapa.
+
+Quem já tem um servidor compatível com a API da OpenAI, como Ollama ou vLLM, pode informar o endereço em **Inteligência artificial**, na opção **Usar um servidor externo**.
 
 ### Áudio (opcional)
 
 O associado pode mandar áudio, foto, PDF e vídeo pelo site e pelo WhatsApp. O áudio vira texto e segue as mesmas etapas; o resto vai para o atendente, que abre o arquivo no painel. Para transcrever, ligue uma das opções em **Inteligência artificial**:
 
-- **No seu servidor:** `make audio-local` sobe o serviço no Docker e baixa o modelo de voz (cerca de 500 MB). Roda sem placa de vídeo e leva de 3 a 5 segundos em um áudio curto.
+- **No seu servidor:** escolha um modelo de áudio em **Modelos** e ligue a **Transcrição local**.
 - **Por API:** usa a chave da OpenAI já cadastrada.
 
 Sem nenhuma delas, o assistente pede para a pessoa escrever.
-
-Sem nenhum modelo, as regras respondem o que entendem e o resto usa palavras-chave ou vai para um atendente.
 
 ## Canais
 
@@ -74,7 +93,7 @@ Para acrescentar outro serviço, escreva um adaptador do contrato em `server/can
 
 ## Experimentar
 
-Os dados são fictícios. Mande o CPF no chat e pegue o código em `/simulador`. Lá também dá para conversar como se fosse pelo WhatsApp, sem ter conta na Meta.
+Os dados são fictícios. Mande o CPF no chat e pegue o código em `/simulador`. Lá também dá para conversar como se fosse pelo WhatsApp, sem ter conta na Meta: escrevendo do celular do cadastro, o CPF basta e não há código. A tela mostra o celular de cada pessoa.
 
 | CPF | Situação |
 |---|---|
@@ -96,11 +115,10 @@ Os dados são fictícios. Mande o CPF no chat e pegue o código em `/simulador`.
 | `make testar` | testes, com o Postgres de verdade | `npm test` |
 | `make checar` | tipos e testes | `npm run typecheck && npm test` |
 | `make avaliar` | evals com a IA salva no painel | `npm run eval` |
-| `make modelo-local` | sobe o modelo local e baixa o que falta | ver o `Makefile` |
-| `make audio-local` | sobe a transcrição de áudio e baixa o modelo de voz | ver o `Makefile` |
+| `make motores` | liga os motores dos modelos locais, se estiverem parados | `npm run motores` |
 | `make senhas` | mostra e-mail e senha dos dois acessos iniciais | ver o `.env` |
 | `make psql` | abre o banco | `docker compose exec postgres psql -U cobranca cobranca` |
-| `make parar` | para o Postgres e mantém os dados | `docker compose stop` |
+| `make parar` | para o Postgres e os motores, e mantém os dados | `docker compose --profile motores stop` |
 | `make apagar-banco` | apaga conversas e configuração da IA, com confirmação | `docker compose down -v` |
 
 O servidor para com Ctrl+C. Opções dos evals:
@@ -121,10 +139,12 @@ make avaliar sem-ia=1                # npm run eval -- --sem-ia              (re
 | `server/conversa` | entrada de mensagens, fila, identidade, acordo, passagem para humano |
 | `server/canais` | contrato dos serviços de mensageria, WhatsApp, download de mídia e envio com repetição |
 | `server/ia`, `server/erp` | adaptadores do provedor de IA, do modelo local, da transcrição e do ERP |
+| `server/modelos`, `motores` | catálogo, download e troca dos modelos locais, e o script que mantém os motores no ar |
 | `server/acesso` | usuários, perfis, permissões e senhas |
 | `server/http` | rotas e sessões |
 | `simulador` | ERP do anexo A, com lentidão e falhas |
 | `conhecimento` | documentos originais e o texto revisado que o assistente recebe |
+| `documentacao` | operação, segurança e arquitetura, mostradas no painel |
 | `web` | telas em React; regras visuais em `design-system` |
 | `evals` | casos, runner e resultados |
 

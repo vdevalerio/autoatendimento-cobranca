@@ -8,7 +8,7 @@ A IA leu o enunciado, propôs o desenho, escreveu código, testes e documentos. 
 
 ## Onde a IA errou
 
-Os erros 1 a 8, o 10 e os de 13 a 15 foram achados por testes, evals e capturas de tela que a IA rodou. O 9, o 11 e o 12 foram apontados pelo autor.
+O 9, o 11, o 12 e o 16 foram apontados pelo autor. Os outros foram achados por testes, evals, leitura de documentação e capturas de tela que a IA rodou.
 
 1. **`\b` não funciona com letra acentuada em JavaScript.** A guarda do texto tinha regras como `/\b(está|até|só)\b/`, que nunca casavam no fim da palavra. Negações como "só" e promessas como "está" passavam sem ser vistas. *Percebido por:* um teste unitário com frases reais falhou. *Correção:* `(?!\p{L})` com a flag `u`.
 
@@ -43,3 +43,13 @@ Os erros 1 a 8, o 10 e os de 13 a 15 foram achados por testes, evals e capturas 
 14. **Pessoas diferentes na mesma conversa.** A leitura do WhatsApp foi escrita de memória e contava com o campo `from`, que a Meta pode omitir. Sem ele, todos virariam o contato "undefined" e veriam a conversa um do outro. *Percebido por:* leitura da documentação da Meta, ao acrescentar mídia. *Correção:* usa o identificador alternativo, recusa mensagem sem nenhum dos dois, e há um teste.
 
 15. **Transcrição local que dependia da internet.** Com o modelo já baixado, o serviço consultava a internet a cada carga e travava 60 segundos se ela faltasse. *Percebido por:* um teste do `make audio-local` numa máquina em que os contêineres estavam sem rede. *Correção:* o serviço roda em modo offline e só o download usa a rede.
+
+16. **Modelo local que dependia de programas de fora.** A IA entregou a etapa local contando com o Ollama e com um modelo escolhido por comando. *Percebido por:* o autor, que pediu:
+
+    > quero que o modelo local seja auto-contido, que venha com uma lista de modelos bons o suficiente, ordenados por performance, mas com uma opcao pra baixar por link do hugging face
+
+    *Correção:* motores próprios em contêiner e a tela Modelos (D13).
+
+17. **Prometia um atendente e não transferia.** Em pedidos de desconto e cancelamento, o modelo local escrevia que ia passar para uma pessoa, mas não acionava a passagem. A pessoa esperaria por ninguém. *Percebido por:* os casos novos dos evals. *Correção:* desconto, cancelamento, contestação e processo passam para humano por código.
+
+18. **Pedido difícil que voltava para o modelo fraco.** Quando o modelo local tinha dúvida, o pedido subia para a API. Depois do código de identidade, porém, a conversa recomeçava do zero e o modelo local respondia o que antes não tinha entendido. *Percebido por:* os evals com a etapa que respondeu ao lado de cada caso. *Correção:* o pedido que subiu continua na etapa em que estava.
