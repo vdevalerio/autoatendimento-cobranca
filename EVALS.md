@@ -82,7 +82,7 @@ Sem `make`, use `npm run eval -- --vezes=3`, `--casos=quanto-devo,dois-veiculos`
 
 ## Ranking dos modelos locais
 
-São as medidas que a tela **Modelos** usa. Aqui a ordem é a de acertos. A tela abre por custo-benefício: acertos divididos pela memória da placa vezes o tempo médio. Essa conta favorece os menores e põe em primeiro o Qwen3.5 0.8B e o Whisper base, que erram mais. Para atender melhor, ordene por **Mais acertos**.
+São as medidas que a tela **Modelos** usa. Aqui a ordem é a de acertos. A tela abre por custo-benefício: acertos divididos pela memória da placa vezes o tempo médio. Sozinha, essa conta favoreceria os menores, que erram mais. Por isso quem fica mais de 5 pontos abaixo do melhor acerto do seu tipo vai para o fim. Os primeiros são o Qwen3.5 2B em texto e o Whisper small q5 em áudio. **Mais acertos** e **Mais rápido** não usam esse mínimo.
 
 **Texto.** Os 130 casos com as etapas `regras,local`, sem API. Em 73 deles as regras resolvem sem modelo, então a diferença entre os modelos está nos outros 57. Os tempos são por chamada ao modelo.
 
