@@ -1,3 +1,4 @@
+import { porQueSubir } from '../server/agente/regras.ts';
 import { createServer } from 'node:http';
 import { afterAll, beforeAll, beforeEach, describe, expect, test } from 'vitest';
 import { EMAIL_ADMIN, EMAIL_ATENDENTE } from '../server/acesso/usuarios.ts';
@@ -37,6 +38,15 @@ describe('regras', () => {
       expect(conferir(r!.texto, []), t).toEqual([]);
     }
   });
+});
+
+test('depois do código, pedido que o local não reconhece segue para a API, quando há uma', () => {
+  const s = { identidade: 'confirmada', boletos: [] } as unknown as Parameters<typeof porQueSubir>[2];
+  const lista = [{ nome: 'consultar_debitos', args: {} }] as Parameters<typeof porQueSubir>[0];
+  const pedido = ['consigo dividir isso em duas vezes?', '[código]'];
+  expect(porQueSubir(lista, pedido, s, true)).toBe('pedido incerto');
+  expect(porQueSubir(lista, pedido, s)).toBeNull();
+  expect(porQueSubir(lista, ['quanto eu devo?'], s, true)).toBeNull();
 });
 
 describe('ordem das etapas', () => {

@@ -110,11 +110,13 @@ const SINAIS: [string, RegExp][] = [
 const DELICADO = /descont|isenc|perd[ao]|cancel|procon|advogad|process|reclam|absurd|acident|roub|furt|\bbat(i|eu|ida)|cobert|protegid/;
 
 /** Confere a classificação do modelo local com as palavras do pedido. Se não combinam, o pedido sobe. */
-export function porQueSubir(chamadas: RespostaIa['chamadas'], mensagens: string[], s: Situacao): string | null {
+export function porQueSubir(chamadas: RespostaIa['chamadas'], mensagens: string[], s: Situacao, haMelhor = false): string | null {
   const t = normalizar(mensagens.join(' '));
   if (DELICADO.test(t)) return 'assunto delicado';
   const sinais = SINAIS.filter(([, re]) => re.test(t)).map(([nome]) => nome);
   if (s.identidade !== 'confirmada') return sinais.length || t.includes('[cpf informado]') ? null : 'pedido incerto';
+  // O pedido que já tinha subido por dúvida não volta para cá só porque a pessoa se identificou.
+  if (haMelhor && !sinais.length) return 'pedido incerto';
   const falta = sinais.find((n) => !chamadas.some((c) => c.nome === n));
   if (falta) return 'não cobriu o pedido inteiro';
   const digitos = new Set(t.replaceAll('.', '').match(/\d+/g) ?? []);

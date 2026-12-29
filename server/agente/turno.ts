@@ -146,7 +146,7 @@ export async function rodarTurno(p: {
         const r = await local.gerar(pedidoDeClasse(pedido.mensagens, situacao));
         tokens = r.uso.entrada + r.uso.cacheLido + r.uso.saida;
         const lida = lerClasse(r.texto, situacao);
-        motivo = typeof lida === 'string' ? lida : porQueSubir(lida, pedidoAtual, situacao);
+        motivo = typeof lida === 'string' ? lida : porQueSubir(lida, pedidoAtual, situacao, soCodigo && !!etapas.api);
         if (!motivo) { resposta = { ...r, texto: '', chamadas: lida as RespostaIa['chamadas'] }; etapa = 'local'; quem = local.id; }
       } catch (e) {
         motivo = 'não respondeu a tempo';
