@@ -14,7 +14,7 @@ export interface Conversa {
   id: string; canal: string; contato: string | null; contato_nome: string | null; status: Status; associado_id: string | null; associado_nome: string | null; veiculos: { placa: string; modelo: string }[];
   identificado_em: Date | null; identificado_por: 'codigo' | 'telefone' | null;
   motivo: string | null; resumo: string | null; passada_em: Date | null; atendente: string | null; atendente_id: string | null; criada_em: Date; atividade_em: Date;
-  processar_em: Date | null; trava: string | null; descartes: number; encerrada_por: string | null;
+  processar_em: Date | null; trava: string | null; descartes: number; encerrada_em: Date | null; encerrada_por: string | null;
 }
 export type Autor = 'associado' | 'assistente' | 'atendente' | 'sistema';
 

@@ -20,6 +20,32 @@ export async function listar(b: Banco) {
     WHERE c.status IN ('fila','humano') ORDER BY c.passada_em LIMIT 200`)).rows.map((c) => ({ ...c, canalNome: nomeDoCanal(c.canal) }));
 }
 
+export const POR_PAGINA = 25;
+export interface FiltroConcluidos { busca: string; motivosDaBusca: string[]; canal: string; motivo: string; ordem: 'recentes' | 'antigos' | 'nome'; pagina: number }
+const ORDEM = { recentes: 'c.encerrada_em DESC, c.id', antigos: 'c.encerrada_em, c.id DESC', nome: 'lower(COALESCE(c.associado_nome, c.contato_nome)) NULLS LAST, c.encerrada_em DESC, c.id' };
+const SEM_ACENTO = (x: string) => `translate(lower(${x}), 'áàâãäéèêëíìîïóòôõöúùûüç', 'aaaaaeeeeiiiiooooouuuuc')`;
+
+/** O histórico só cresce, então busca, filtro e página são do banco. Traz o que passou por gente; o que o assistente resolveu sozinho não é chamado. */
+export async function concluidos(b: Banco, f: FiltroConcluidos) {
+  const base = `c.status='encerrada' AND c.passada_em IS NOT NULL`;
+  const filtro = `${base} AND ($1='' OR c.canal=$1) AND ($2='' OR c.motivo=$2)
+    AND ($3='' OR c.motivo=ANY($4) OR strpos(${SEM_ACENTO(`COALESCE(c.associado_nome, c.contato_nome, 'não identificado')`)}, ${SEM_ACENTO('$3')}) > 0)`;
+  const args = [f.canal, f.motivo, f.busca, f.motivosDaBusca];
+  const [total, canais, itens] = await Promise.all([
+    b.query(`SELECT count(*)::int AS n FROM conversas c WHERE ${filtro}`, args),
+    b.query(`SELECT DISTINCT c.canal FROM conversas c WHERE ${base} ORDER BY 1`),
+    b.query(`SELECT c.id, c.canal, c.status, COALESCE(c.associado_nome, c.contato_nome) AS nome, c.motivo, c.atendente, c.atendente_id AS "atendenteId", c.passada_em AS "passadaEm",
+        c.encerrada_em AS "encerradaEm", c.encerrada_por AS "encerradaPor", m.texto AS ultima, m.autor AS "ultimoAutor"
+      FROM conversas c LEFT JOIN LATERAL (SELECT texto, autor FROM mensagens WHERE conversa_id=c.id AND autor<>'sistema' ORDER BY id DESC LIMIT 1) m ON true
+      WHERE ${filtro} ORDER BY ${ORDEM[f.ordem]} LIMIT ${POR_PAGINA} OFFSET $5`, [...args, (f.pagina - 1) * POR_PAGINA]),
+  ]);
+  return {
+    total: total.rows[0].n as number, porPagina: POR_PAGINA,
+    canais: canais.rows.map((c) => ({ id: c.canal as string, nome: nomeDoCanal(c.canal) })),
+    conversas: itens.rows.map((c) => ({ ...c, canalNome: nomeDoCanal(c.canal) })),
+  };
+}
+
 export async function detalhe(b: Banco, id: string) {
   const c = await lerConversa(b, id);
   if (!c.passada_em) throw new ErroPedido(404, 'Conversa não encontrada.'); // o painel só abre o que foi passado para humano
@@ -32,7 +58,7 @@ export async function detalhe(b: Banco, id: string) {
   ]);
   return {
     id: c.id, canal: c.canal, canalNome: nomeDoCanal(c.canal), contato: c.contato, status: c.status, nome: c.associado_nome ?? c.contato_nome, identificado: !!c.associado_id, identificadoPor: c.identificado_por, veiculos: c.veiculos, motivo: c.motivo, resumo: c.resumo,
-    passadaEm: c.passada_em, atendente: c.atendente, atendenteId: c.atendente_id, mensagens: mensagens.rows, propostas: propostas.rows,
+    passadaEm: c.passada_em, encerradaEm: c.encerrada_em, encerradaPor: c.encerrada_por, atendente: c.atendente, atendenteId: c.atendente_id, mensagens: mensagens.rows, propostas: propostas.rows,
     ferramentas: turnos.rows.flatMap((t) => (t.ferramentas as { nome: string }[]).map((f) => f.nome)),
     notaInterna: ['desconto', 'cancelamento'].includes(c.motivo ?? '') ? COMUNICADO : null,
   };

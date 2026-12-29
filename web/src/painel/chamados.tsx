@@ -10,9 +10,10 @@ import { Avatar, Icone, Modal, usarFimAVista } from '../pecas.tsx';
 import { ordenar, Paginador, semAcento } from '../tabela.tsx';
 import type { PropsTela } from './casca.tsx';
 
-interface Item { id: string; canal: string; canalNome: string; status: 'fila' | 'humano'; nome: string | null; motivo: string; atendente: string | null; atendenteId: string | null; passadaEm: string; ultima: string | null; ultimoAutor: string }
+interface Item { id: string; canal: string; canalNome: string; status: 'fila' | 'humano' | 'encerrada'; nome: string | null; motivo: string; atendente: string | null; atendenteId: string | null; passadaEm: string; ultima: string | null; ultimoAutor: string; encerradaEm?: string; encerradaPor?: string }
+interface Historico { total: number; porPagina: number; canais: { id: string; nome: string }[]; conversas: Item[] }
 interface Detalhe {
-  id: string; canal: string; canalNome: string; contato: string | null; status: string; nome: string | null; identificado: boolean; identificadoPor: 'codigo' | 'telefone' | null; veiculos: { placa: string; modelo: string }[]; motivo: string; resumo: string; passadaEm: string; atendente: string | null; atendenteId: string | null;
+  id: string; canal: string; canalNome: string; contato: string | null; status: string; nome: string | null; identificado: boolean; identificadoPor: 'codigo' | 'telefone' | null; veiculos: { placa: string; modelo: string }[]; motivo: string; resumo: string; passadaEm: string; encerradaEm: string | null; encerradaPor: string | null; atendente: string | null; atendenteId: string | null;
   mensagens: { id: string; autor: string; texto: string; cartao: Cartao | null; anexo: Anexo | null; em: string; entrega: 'falhou' | 'pendente' | null; erro: string | null }[];
   propostas: { id: string; estado: EstadoProposta['estado']; plano: Plano; acordoId: string | null }[]; ferramentas: string[]; notaInterna: string | null;
 }
@@ -25,6 +26,11 @@ const FERRAMENTA: Record<string, string> = { solicitar_identificacao: 'pediu ide
 const URGENTE = ['sinistro', 'acordo_incerto'];
 const demorou = (d: string) => Date.now() - +new Date(d) > 10 * 60_000;
 const minutos = (d: string) => { const m = Math.floor((Date.now() - +new Date(d)) / 60_000); return m < 1 ? 'agora' : m < 60 ? `${m} min` : `${Math.floor(m / 60)} h ${m % 60} min`; };
+
+/** Hoje basta a hora; antes disso, a data. */
+const quando = (d: string) => (new Date(d).toDateString() === new Date().toDateString() ? hora(d) : new Date(d).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', year: '2-digit' }));
+const quandoCompleto = (d: string) => new Date(d).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' });
+const quemFechou = (c: { encerradaPor?: string | null; atendente: string | null }) => (c.encerradaPor === 'atendente' ? `por ${c.atendente ?? 'atendente'}` : c.encerradaPor === 'associado' ? 'pelo associado' : 'por falta de atividade');
 
 function NovoChamado({ aoAbrir, aoFechar, aoErro }: { aoAbrir: (id: string) => void; aoFechar: () => void; aoErro: PropsTela['aoErro'] }) {
   const [erro, setErro] = useState('');
@@ -50,11 +56,12 @@ function NovoChamado({ aoAbrir, aoFechar, aoErro }: { aoAbrir: (id: string) => v
 function Contexto({ d, meu, agir }: { d: Detalhe; meu: boolean; agir: (acao: string, corpo?: object) => void }) {
   const [debitos, setDebitos] = useState<Debito[] | 'carregando' | 'erro'>('carregando');
   const [numero, setNumero] = useState('');
+  const fechado = d.status === 'encerrada'; // no histórico não se consulta o ERP: os débitos de hoje não são os daquele dia
   useEffect(() => {
-    if (!d.identificado) return;
+    if (!d.identificado || fechado) return;
     setDebitos('carregando');
     api<Debito[]>(`/api/painel/conversas/${d.id}/debitos`, { limiteMs: 40_000 }).then(setDebitos, () => setDebitos('erro'));
-  }, [d.id, d.identificado]);
+  }, [d.id, d.identificado, fechado]);
   const interno = d.canal === 'painel';
   const incerta = d.propostas.find((p) => p.estado === 'incerta');
   return (
@@ -62,8 +69,8 @@ function Contexto({ d, meu, agir }: { d: Detalhe; meu: boolean; agir: (acao: str
       <section className="ficha"><Avatar nome={d.nome} /><div><strong>{d.nome ?? 'Não identificado'}</strong>{!interno && <p className={`situacao ${d.identificado ? 'ok' : ''}`}><Icone nome={d.identificado ? 'certo' : 'cadeado'} />{!d.identificado ? 'Identidade não confirmada' : d.identificadoPor === 'telefone' ? `Identidade confirmada pelo número do ${d.canalNome}` : 'Identidade confirmada por código'}</p>}{d.contato && <p className="menor">{d.canalNome}: {d.contato}</p>}{d.veiculos.map((v) => <p key={v.placa} className="menor">{v.modelo}, {v.placa}</p>)}</div></section>
       {!interno && <section><h2>Resumo do assistente</h2><p>{d.resumo || 'Sem resumo.'}</p>
         {d.ferramentas.length > 0 && <p className="menor">O assistente {[...new Set(d.ferramentas)].map((f) => FERRAMENTA[f] ?? f).join(', ')}.</p>}</section>}
-      {interno && <section className="nota"><h2>Registro interno</h2><p>Este chamado não tem conversa com a pessoa. O que você escrever aqui só a equipe vê.</p></section>}
-      {!d.identificado && !interno && <section className="nota"><h2>Antes de falar de valores</h2><p>Não informe valores nem dados do cadastro. Peça o CPF nesta conversa: o sistema confere pelo número de quem escreve ou por código, e confirma sozinho.</p></section>}
+      {interno && <section className="nota"><h2>Registro interno</h2><p>Este chamado não tem conversa com a pessoa. {fechado ? 'Só a equipe vê.' : 'O que você escrever aqui só a equipe vê.'}</p></section>}
+      {!d.identificado && !interno && !fechado && <section className="nota"><h2>Antes de falar de valores</h2><p>Não informe valores nem dados do cadastro. Peça o CPF nesta conversa: o sistema confere pelo número de quem escreve ou por código, e confirma sozinho.</p></section>}
       {incerta && (
         <section className="nota">
           <h2>Confira este acordo no ERP</h2>
@@ -76,7 +83,7 @@ function Contexto({ d, meu, agir }: { d: Detalhe; meu: boolean; agir: (acao: str
         </section>
       )}
       {d.notaInterna && <section className="nota"><h2>Uso interno, não repassar</h2><p>{d.notaInterna}</p></section>}
-      {d.identificado && (
+      {d.identificado && !fechado && (
         <section><h2>Débitos agora</h2>
           {debitos === 'carregando' ? <p className="menor" role="status">Consultando o ERP…</p> : debitos === 'erro' ? <p className="erro">O ERP não respondeu.</p> : !debitos.length ? <p>Nada em aberto.</p> : (
             <table><tbody>{debitos.map((b, i) => <tr key={i}><th scope="row">{mes(b.competencia)}<span className="menor">{b.veiculo}<br />venc. {data(b.vencimento)}{b.diasAtraso > 0 && `, ${b.diasAtraso} dias`}</span></th><td className="valor">{b.total === null ? `${reais(b.original)} sem encargos` : reais(b.total)}</td></tr>)}</tbody></table>
@@ -87,16 +94,18 @@ function Contexto({ d, meu, agir }: { d: Detalhe; meu: boolean; agir: (acao: str
   );
 }
 
-type Aba = 'fila' | 'minhas' | 'outras';
+type Aba = 'fila' | 'minhas' | 'outras' | 'concluidos';
 const nomeMotivo = (m: string) => MOTIVO[m] ?? m;
 /** O servidor já manda quem espera há mais tempo primeiro. */
 const ORDENS = [['', 'Espera mais longa'], ['-chegada', 'Mais recentes'], ['nome', 'Nome'], ['motivo', 'Motivo']] as const;
 const VALOR: Record<string, (c: Item) => string | number | null> = { chegada: (c) => +new Date(c.passadaEm), nome: (c) => c.nome, motivo: (c) => nomeMotivo(c.motivo) };
+const ORDENS_CONCLUIDOS = [['', 'Mais recentes'], ['antigos', 'Mais antigos'], ['nome', 'Nome']] as const;
 const POR_PAGINA = 25;
 
 export function Chamados({ eu, pode, aoErro }: PropsTela) {
   const [lista, setLista] = useState<Item[] | null>(null);
   const [aba, setAba] = useState<Aba>('fila');
+  const [historico, setHistorico] = useState<Historico | null>(null);
   const [busca, setBusca] = useState('');
   const [canal, setCanal] = useState('');
   const [motivo, setMotivo] = useState('');
@@ -127,10 +136,33 @@ export function Chamados({ eu, pode, aoErro }: PropsTela) {
   useEffect(() => { void atualizar(); const t = setInterval(atualizar, 2500); return () => clearInterval(t); }, [atualizar]);
   usarFimAVista(fim, d?.id);
   useEffect(() => { fim.current?.scrollIntoView({ block: 'end' }); }, [d?.id, d?.mensagens.length]);
-  const abas: Record<Aba, Item[]> = { fila: [], minhas: [], outras: [] };
+  const abas: Record<Aba, Item[]> = { fila: [], minhas: [], outras: [], concluidos: historico?.conversas ?? [] };
   for (const c of lista ?? []) abas[c.status === 'fila' ? 'fila' : c.atendenteId === eu.id ? 'minhas' : 'outras'].push(c);
   const naFila = abas.fila.length;
   useEffect(() => { document.title = naFila ? `(${naFila}) Chamados` : 'Chamados'; }, [naFila]);
+
+  const concluidos = aba === 'concluidos';
+  const termo = semAcento(busca.trim());
+  useEffect(() => {
+    if (!concluidos) return;
+    let vale = true;
+    const buscar = async () => {
+      const q = new URLSearchParams({ busca: termo, canal, motivo, ordem: ordem || 'recentes', pagina: String(pagina), motivosDaBusca: termo ? Object.keys(MOTIVO).filter((m) => semAcento(nomeMotivo(m)).includes(termo)).join(',') : '' });
+      try {
+        const h = await api<Historico>(`/api/painel/concluidos?${q}`);
+        if (!vale) return;
+        setHistorico(h); setErro((e) => (e === 'Sem conexão.' ? '' : e));
+        const ultima = Math.max(1, Math.ceil(h.total / h.porPagina));
+        if (pagina > ultima) setPagina(ultima);
+      } catch (e) { if (vale) setErro(aoErro(e)); }
+    };
+    const espera = setTimeout(buscar, termo ? 250 : 0), t = setInterval(buscar, 15_000);
+    return () => { vale = false; clearTimeout(espera); clearInterval(t); };
+  }, [concluidos, termo, canal, motivo, ordem, pagina, aoErro]);
+  const trocarAba = (k: Aba) => {
+    if ((k === 'concluidos') !== concluidos) { setOrdem(''); setCanal(''); setMotivo(''); setHistorico(null); } // as opções de uma lista não valem na outra
+    setAba(k); setPagina(1);
+  };
 
   const agir = async (acao: string, corpo: object = {}): Promise<boolean> => {
     setErro('');
@@ -139,16 +171,15 @@ export function Chamados({ eu, pode, aoErro }: PropsTela) {
   const abrir = (id: string | null) => { setD(null); setTexto(''); setAnexo(null); setErro(''); setFicha(false); setAberta(id); };
   const atende = pode('conversas.atender');
   const meu = atende && d?.status === 'humano' && d.atendenteId === eu.id;
-  const termo = semAcento(busca.trim());
-  const itens = ordenar(abas[aba].filter((c) => (!canal || c.canal === canal) && (!motivo || c.motivo === motivo) && (!termo || semAcento(`${c.nome ?? 'não identificado'} ${nomeMotivo(c.motivo)}`).includes(termo))), ordem, (id) => VALOR[id]);
-  const paginas = Math.max(1, Math.ceil(itens.length / POR_PAGINA)), naPagina = Math.min(pagina, paginas), visiveis = itens.slice((naPagina - 1) * POR_PAGINA, naPagina * POR_PAGINA);
+  const itens = concluidos ? abas.concluidos : ordenar(abas[aba].filter((c) => (!canal || c.canal === canal) && (!motivo || c.motivo === motivo) && (!termo || semAcento(`${c.nome ?? 'não identificado'} ${nomeMotivo(c.motivo)}`).includes(termo))), ordem, (id) => VALOR[id]);
+  const paginas = Math.max(1, Math.ceil(concluidos ? (historico?.total ?? 0) / (historico?.porPagina ?? 1) : itens.length / POR_PAGINA)), naPagina = Math.min(pagina, paginas), visiveis = concluidos ? itens : itens.slice((naPagina - 1) * POR_PAGINA, naPagina * POR_PAGINA);
   const usados = Number(!!canal) + Number(!!motivo) + Number(!!ordem);
-  const motivos = [...new Set([...(lista ?? []).map((c) => c.motivo), ...(motivo ? [motivo] : [])])].sort((a, b) => nomeMotivo(a).localeCompare(nomeMotivo(b), 'pt-BR'));
+  const motivos = [...new Set([...(concluidos ? Object.keys(MOTIVO) : (lista ?? []).map((c) => c.motivo)), ...(motivo ? [motivo] : [])])].sort((a, b) => nomeMotivo(a).localeCompare(nomeMotivo(b), 'pt-BR'));
   const limpar = () => { setBusca(''); setCanal(''); setMotivo(''); setOrdem(''); setPagina(1); };
-  const canais = [...new Map((lista ?? []).map((c) => [c.canal, c.canalNome]))];
+  const canais = [...new Map(concluidos ? (historico?.canais ?? []).map((c) => [c.id, c.nome] as const) : (lista ?? []).map((c) => [c.canal, c.canalNome] as const))];
   if (canal && !canais.some(([id]) => id === canal)) canais.push([canal, NOME_CANAL.current]);
   const interno = d?.canal === 'painel';
-  const VAZIO: Record<Aba, string> = { fila: 'Ninguém esperando agora.', minhas: 'Assuma uma conversa da fila.', outras: 'Nenhuma conversa com colegas.' };
+  const VAZIO: Record<Aba, string> = { fila: 'Ninguém esperando agora.', minhas: 'Assuma uma conversa da fila.', outras: 'Nenhuma conversa com colegas.', concluidos: 'Nenhum chamado concluído ainda.' };
 
   return (
     <main className={`atendimento ${aberta ? 'com-aberta' : ''}`}>
@@ -159,30 +190,30 @@ export function Chamados({ eu, pode, aoErro }: PropsTela) {
           <div id="filtros-chamados" className="mais-filtros" hidden={!filtros}>
           {canais.length > 1 && <label className="filtro">Canal<select value={canal} onChange={(e) => { NOME_CANAL.current = e.target.selectedOptions[0]!.text; setCanal(e.target.value); setPagina(1); }}><option value="">Todos</option>{canais.map(([id, n]) => <option key={id} value={id}>{n}</option>)}</select></label>}
             <label className="filtro">Motivo<select value={motivo} onChange={(e) => { setMotivo(e.target.value); setPagina(1); }}><option value="">Todos</option>{motivos.map((x) => <option key={x} value={x}>{nomeMotivo(x)}</option>)}</select></label>
-            <label className="filtro">Ordem<select value={ordem} onChange={(e) => { setOrdem(e.target.value); setPagina(1); }}>{ORDENS.map(([k, n]) => <option key={k} value={k}>{n}</option>)}</select></label>
+            <label className="filtro">Ordem<select value={ordem} onChange={(e) => { setOrdem(e.target.value); setPagina(1); }}>{(concluidos ? ORDENS_CONCLUIDOS : ORDENS).map(([k, n]) => <option key={k} value={k}>{n}</option>)}</select></label>
             {usados > 0 && <button type="button" className="botao pequeno fantasma" onClick={limpar}>Limpar</button>}
           </div>
-          <div className="abas" role="group" aria-label="Filtrar conversas">{([['fila', 'Na fila'], ['minhas', 'Comigo'], ['outras', 'Colegas']] as const).map(([k, n]) => <button key={k} type="button" aria-pressed={aba === k} onClick={() => { setAba(k); setPagina(1); }}>{n}<b>{abas[k].length}</b></button>)}</div>
+          <div className="abas quatro" role="group" aria-label="Filtrar conversas">{([['fila', 'Na fila'], ['minhas', 'Comigo'], ['outras', 'Colegas'], ['concluidos', 'Concluídos']] as const).map(([k, n]) => <button key={k} type="button" aria-pressed={aba === k} onClick={() => trocarAba(k)}>{n}{k !== 'concluidos' && <b>{abas[k].length}</b>}</button>)}</div>
         </header>
-        {!lista ? <div className="esqueleto" role="status"><span className="oculto">Carregando conversas</span><i /><i /><i /></div> : visiveis.length ? <ul key={`${aba}${naPagina}`}>{visiveis.map((c) => (
+        {!(concluidos ? historico : lista) ? <div className="esqueleto" role="status"><span className="oculto">Carregando conversas</span><i /><i /><i /></div> : visiveis.length ? <ul key={`${aba}${naPagina}`}>{visiveis.map((c) => (
           <li key={c.id}><button type="button" className="item" aria-current={aberta === c.id} onClick={() => abrir(c.id)}>
             <Avatar nome={c.nome} />
-            <span className="linha-1"><strong>{c.nome ?? 'Não identificado'}</strong><span className={`tempo ${c.status === 'fila' && demorou(c.passadaEm) ? 'demorou' : ''}`}>{minutos(c.passadaEm)}</span></span>
+            <span className="linha-1"><strong>{c.nome ?? 'Não identificado'}</strong><span className={`tempo ${c.status === 'fila' && demorou(c.passadaEm) ? 'demorou' : ''}`}>{c.encerradaEm ? <time dateTime={c.encerradaEm} title={quandoCompleto(c.encerradaEm)}>{quando(c.encerradaEm)}</time> : minutos(c.passadaEm)}</span></span>
             <span className="previa">{c.ultimoAutor === 'associado' ? '' : c.canal === 'painel' ? 'Nota: ' : 'Resposta: '}{legivel(c.ultima ?? '')}</span>
-            <span><span className={`etiqueta ${URGENTE.includes(c.motivo) ? 'urgente' : ''}`}>{MOTIVO[c.motivo] ?? c.motivo}</span> <span className="etiqueta">{c.canalNome}</span>{aba === 'outras' && <span className="menor"> com {c.atendente}</span>}</span>
+            <span><span className={`etiqueta ${!concluidos && URGENTE.includes(c.motivo) ? 'urgente' : ''}`}>{MOTIVO[c.motivo] ?? c.motivo}</span> <span className="etiqueta">{c.canalNome}</span>{aba === 'outras' && <span className="menor"> com {c.atendente}</span>}{concluidos && <span className="menor"> {quemFechou(c)}</span>}</span>
           </button></li>))}</ul> : <div className="vaga centro"><p className="menor">{termo || canal || motivo ? 'Nada encontrado nesta aba.' : VAZIO[aba]}</p>{(termo || canal || motivo) && <button type="button" className="discreto" onClick={limpar}>Limpar busca e filtros</button>}</div>}
         {paginas > 1 && <footer className="pe-lista"><Paginador pagina={naPagina} total={paginas} ir={setPagina} /></footer>}
       </section>
 
-      {!aberta ? <section className="nada"><Rosto /><h2>{naFila ? (naFila === 1 ? '1 pessoa esperando' : `${naFila} pessoas esperando`) : 'Fila em dia'}</h2><p>{erro || (naFila ? 'Abra uma conversa: o resumo do assistente já vem pronto.' : 'Quando alguém pedir ajuda, a conversa aparece aqui.')}</p>{naFila > 0 && <button type="button" className="botao" onClick={() => { setAba('fila'); abrir(abas.fila[0]!.id); }}>Abrir quem espera há mais tempo</button>}</section> : (
+      {!aberta ? <section className="nada"><Rosto /><h2>{naFila ? (naFila === 1 ? '1 pessoa esperando' : `${naFila} pessoas esperando`) : 'Fila em dia'}</h2><p>{erro || (naFila ? 'Abra uma conversa: o resumo do assistente já vem pronto.' : 'Quando alguém pedir ajuda, a conversa aparece aqui.')}</p>{naFila > 0 && <button type="button" className="botao" onClick={() => { trocarAba('fila'); abrir(abas.fila[0]!.id); }}>Abrir quem espera há mais tempo</button>}</section> : (
         <section className="conversa" aria-label="Conversa aberta">
           <header>
             <button type="button" className="icone voltar" aria-label="Voltar para a lista" onClick={() => abrir(null)}><Icone nome="voltar" /></button>
-            <div><h2>{d ? d.nome ?? 'Não identificado' : 'Abrindo…'}</h2>{d && <p className="menor">{d.canalNome}, {(MOTIVO[d.motivo] ?? d.motivo).toLowerCase()}, desde {hora(d.passadaEm)}</p>}</div>
+            <div><h2>{d ? d.nome ?? 'Não identificado' : 'Abrindo…'}</h2>{d && <p className="menor">{d.canalNome}, {(MOTIVO[d.motivo] ?? d.motivo).toLowerCase()}, {d.encerradaEm ? `concluído em ${quandoCompleto(d.encerradaEm)}` : `desde ${hora(d.passadaEm)}`}</p>}</div>
             {d && <div className="acoes-topo">
               <button type="button" className="botao pequeno fantasma ver-ficha" aria-expanded={ficha} onClick={() => setFicha(!ficha)}>{ficha ? 'Ver conversa' : 'Ver ficha'}</button>
               {d.status === 'fila' && atende && <button type="button" className="botao pequeno" onClick={async () => { if (await agir('assumir')) { setAba('minhas'); setPagina(1); avisar('A conversa é sua.'); } }}>Assumir</button>}
-              {meu && <>{!interno && <button type="button" className="botao pequeno fantasma" aria-label="Devolver ao assistente" title="Devolver ao assistente" onClick={async () => { if (await agir('devolver')) { abrir(null); avisar('Conversa devolvida ao assistente.'); } }}>Devolver</button>}<button type="button" className="botao pequeno fantasma" onClick={async () => { if (await agir('encerrar')) { abrir(null); avisar('Chamado encerrado.'); } }}>Encerrar</button></>}
+              {meu && <>{!interno && <button type="button" className="botao pequeno fantasma" aria-label="Devolver ao assistente" title="Devolver ao assistente" onClick={async () => { if (await agir('devolver')) { abrir(null); avisar('Conversa devolvida ao assistente.'); } }}>Devolver</button>}<button type="button" className="botao pequeno fantasma" onClick={async () => { if (await agir('encerrar')) { abrir(null); avisar('Chamado encerrado. Ele fica em Concluídos.'); } }}>Encerrar</button></>}
             </div>}
           </header>
           {erro && <p className="faixa alerta" role="alert">{erro}</p>}
@@ -194,7 +225,7 @@ export function Chamados({ eu, pode, aoErro }: PropsTela) {
                     {m.autor !== 'sistema' && d.mensagens[i - 1]?.autor !== m.autor && <span className="quem">{{ associado: 'Associado', assistente: 'Assistente virtual', atendente: interno ? 'Nota da equipe' : 'Atendente' }[m.autor]}</span>}
                     <Conteudo texto={m.texto} anexo={m.anexo} />
                     {m.cartao && <CartaoVisual c={m.cartao} propostas={d.propostas as unknown as EstadoProposta[]} />}
-                    {m.autor !== 'sistema' && <time dateTime={m.em}>{hora(m.em)}{m.entrega === 'pendente' && ', enviando'}</time>}
+                    {m.autor !== 'sistema' && <time dateTime={m.em}>{d.encerradaEm ? quandoCompleto(m.em) : hora(m.em)}{m.entrega === 'pendente' && ', enviando'}</time>}
                     {m.entrega === 'falhou' && <p className="nao-entregue" title={m.erro ?? undefined}>Não entregue. {m.erro}</p>}
                   </div>
                 ))}
@@ -215,13 +246,13 @@ export function Chamados({ eu, pode, aoErro }: PropsTela) {
                     onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); e.currentTarget.form?.requestSubmit(); } }} />
                   <button className="icone enviar" aria-label={interno ? 'Guardar nota' : 'Enviar'} disabled={enviando || (!texto.trim() && !anexo)}><Icone nome="ir" /></button>
                 </form>
-              ) : <p className="rodape so-leitura">{d.status === 'fila' ? (atende ? 'Assuma a conversa para responder.' : 'Seu perfil só acompanha as conversas.') : d.status === 'humano' ? `${d.atendente} está atendendo.` : 'Esta conversa não está mais com o atendimento.'}</p>}
+              ) : <p className="rodape so-leitura">{d.status === 'fila' ? (atende ? 'Assuma a conversa para responder.' : 'Seu perfil só acompanha as conversas.') : d.status === 'humano' ? `${d.atendente} está atendendo.` : d.encerradaEm ? `Chamado concluído ${quemFechou(d)}. Só leitura.` : 'Esta conversa não está mais com o atendimento.'}</p>}
             </div>
             <Contexto d={d} meu={meu} agir={agir} />
           </div>}
         </section>
       )}
-      {novo && <NovoChamado aoErro={aoErro} aoFechar={() => setNovo(false)} aoAbrir={(id) => { setNovo(false); limpar(); avisar('Chamado aberto.'); setAba('minhas'); abrir(id); }} />}
+      {novo && <NovoChamado aoErro={aoErro} aoFechar={() => setNovo(false)} aoAbrir={(id) => { setNovo(false); limpar(); avisar('Chamado aberto.'); trocarAba('minhas'); abrir(id); }} />}
     </main>
   );
 }

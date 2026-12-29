@@ -49,3 +49,31 @@ test('só um atendente assume; o assistente se cala; conversa volta ao assistent
   await c.mandar('e o meu boleto?');
   await c.esperar(/De volta/);
 });
+
+test('chamado encerrado sai da fila e fica em Concluídos, só para leitura', async () => {
+  const at = await entrar(a.app, EMAIL_ATENDENTE, config.senhaAtendente);
+  const abrir = async (nome: string) => (await at('POST', '/api/painel/conversas', { nome, texto: 'Pediu para ligar.' })).json().id as string;
+  const [jose, bia] = [await abrir('José Histórico'), await abrir('Bia Histórico')];
+  const ver = async (q = '') => (await at('GET', `/api/painel/concluidos?${q}`)).json() as { total: number; conversas: { id: string; atendente: string; encerradaPor: string }[] };
+  expect((await ver('busca=historico')).total).toBe(0); // aberto ainda não é concluído
+  for (const id of [jose, bia]) expect((await at('POST', `/api/painel/conversas/${id}/encerrar`)).statusCode).toBe(200);
+
+  const abertas = (await at('GET', '/api/painel/conversas')).json().conversas.map((c: { id: string }) => c.id);
+  expect(abertas).not.toContain(jose);
+  expect((await ver('busca=historico')).conversas.map((c) => c.id)).toEqual([bia, jose]);
+  expect((await ver('busca=historico&ordem=antigos')).conversas.map((c) => c.id)).toEqual([jose, bia]);
+  expect((await ver('busca=jose')).conversas).toMatchObject([{ id: jose, encerradaPor: 'atendente' }]);
+  expect((await ver('busca=equipe&motivosDaBusca=aberto_pela_equipe')).total).toBe(2);
+  expect((await ver('busca=historico&canal=web')).total).toBe(0);
+  expect(await ver('busca=historico&pagina=2')).toMatchObject({ total: 2, conversas: [] });
+  expect((await at('GET', `/api/painel/conversas/${jose}`)).json()).toMatchObject({ status: 'encerrada', encerradaPor: 'atendente' });
+  expect((await at('POST', `/api/painel/conversas/${jose}/mensagens`, { texto: 'oi' })).statusCode).toBe(409);
+
+  // o que o assistente resolveu sozinho não é chamado: não aparece nem abre
+  a.ia.roteiro = () => ({ texto: 'Tudo certo.' });
+  const c = await new Cliente(a.app, a.banco).abrir();
+  await a.banco.query(`UPDATE conversas SET status='encerrada', encerrada_em=now(), encerrada_por='associado' WHERE id=$1`, [c.id]);
+  expect((await ver()).conversas.map((x) => x.id)).not.toContain(c.id);
+  expect((await at('GET', `/api/painel/conversas/${c.id}`)).statusCode).toBe(404);
+  expect((await a.app.inject({ url: '/api/painel/concluidos' })).statusCode).toBe(401);
+});

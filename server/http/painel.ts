@@ -7,10 +7,16 @@ import { Arquivo, conferirArquivo } from './arquivo.ts';
 import { exigir } from './sessao.ts';
 
 const Id = z.object({ id: z.uuid() });
+const Concluidos = z.object({
+  busca: z.string().trim().max(120).default(''), canal: z.string().max(40).default(''), motivo: z.string().max(40).default(''),
+  motivosDaBusca: z.string().max(600).default('').transform((x) => x.split(',').filter(Boolean)),
+  ordem: z.enum(['recentes', 'antigos', 'nome']).default('recentes'), pagina: z.coerce.number().int().min(1).max(100_000).default(1),
+});
 
 export function rotasPainel(app: FastifyInstance, s: Servicos): void {
   const b = s.banco;
   app.get('/api/painel/conversas', async (req) => { await exigir(b, req, 'conversas.ver'); return { conversas: await painel.listar(b) }; });
+  app.get('/api/painel/concluidos', async (req) => { await exigir(b, req, 'conversas.ver'); return painel.concluidos(b, Concluidos.parse(req.query)); });
   app.get('/api/painel/conversas/:id', async (req) => { await exigir(b, req, 'conversas.ver'); return painel.detalhe(b, Id.parse(req.params).id); });
   app.get('/api/painel/conversas/:id/debitos', async (req) => { await exigir(b, req, 'conversas.ver'); return painel.debitos(s, Id.parse(req.params).id); });
 
