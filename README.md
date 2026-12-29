@@ -22,7 +22,6 @@ Com o `make` instalado, `make iniciar` faz os três passos de uma vez.
 | Login da equipe | http://localhost:4200 | `atendente@associacao.local` e `admin@associacao.local` |
 | Chamados | http://localhost:4200/chamados | equipe: conversas de todos os canais em uma fila só, e as concluídas para consulta |
 | Simulador de mensagens | http://localhost:4200/simulador | só na demonstração: faz o papel do WhatsApp do associado e mostra os códigos |
-| Documentação | http://localhost:4200/documentacao | aberta: mostra este README, as decisões, os cortes, os evals e o registro de uso de IA |
 
 Depois do login, cada pessoa cai na tela inicial do seu perfil e só vê o que ele permite.
 
@@ -36,7 +35,7 @@ Depois do login, cada pessoa cai na tela inicial do seu perfil e só vê o que e
 | Perfis de acesso | Gerenciar perfis |
 | Notificações | Ver notificações: falhas de IA, ERP, canais e entregas |
 | Registro de ações | Ver registro de ações: quem fez o quê e quando |
-| Documentação interna | só o perfil Administrador; o texto está em `documentacao/` |
+| Documentação interna | só o perfil Administrador: este README, os evals, o registro de uso de IA e os textos de `documentacao/` |
 
 Para criar um perfil: entre como administrador, abra **Perfis de acesso**, clique em **Novo perfil**, marque as permissões e escolha a tela inicial. Depois, em **Equipe**, adicione a pessoa com esse perfil. O painel gera uma senha temporária, que ela troca no primeiro acesso.
 
@@ -139,6 +138,7 @@ make avaliar casos=quanto-devo       # npm run eval -- --casos=quanto-devo   (mo
 make avaliar vezes=3 paralelo=8      # npm run eval -- --vezes=3 --paralelo=8
 make avaliar etapas=regras,local     # npm run eval -- --etapas=regras,local (só estas etapas)
 make avaliar sem-ia=1                # npm run eval -- --sem-ia              (regras e palavras-chave, sem modelo)
+make avaliar prova=1                 # npm run eval -- --prova               (20 frases escritas depois do código pronto)
 make carga conversas=500 atendentes=20 chegada=10   # npm run carga -- --conversas=500 --atendentes=20 --chegada=10
 ```
 

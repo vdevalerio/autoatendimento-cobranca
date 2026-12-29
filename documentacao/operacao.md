@@ -92,6 +92,7 @@ Comece por **Notificações**. Cada aviso diz o que houve e aponta a tela certa.
 | O modelo local não responde | Se o motor está ligado e se há memória livre. |
 | O ERP demorou ou recusou | Uma vez ou outra é esperado, e o sistema tenta de novo. Muitas seguidas indicam ERP fora do ar. |
 | Um acordo ficou em dúvida | Confira no ERP se o acordo existe e marque o resultado na conversa. O sistema não reenvia sozinho, para não registrar duas vezes. |
+| Um atendimento chegou como "Enviar boleto da entrada" | O acordo já está no ERP. Emita o boleto da entrada e anexe na conversa. Ela vence no dia da confirmação, então atenda primeiro. |
 | Uma mensagem não foi entregue | O motivo está na tela Canais. São até 5 tentativas. |
 | Um código não foi enviado | O canal de envio. Sem código, o associado não se identifica por esse caminho. |
 

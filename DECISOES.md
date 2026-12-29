@@ -52,7 +52,7 @@ Números marcados como **medido** saíram dos evals de 29/12/2026, com chave pag
 
 **Escolha.** A terceira, sem framework de agente. São dois SDKs oficiais e um laço que não existe: um turno é uma função. LangChain ou similar traria dependência para resolver orquestração que o desenho não tem.
 
-**Por quê.** Em 20 frases novas, escritas depois do código, as palavras-chave sozinhas acertaram **10 (medido)**, o modelo local de 4B acertou **15** e o Haiku, **58 de 60**. O modelo ganha onde há conversa e o código segura o que não pode falhar.
+**Por quê.** Em 20 frases novas, escritas depois do código, as palavras-chave sozinhas acertaram **10 (medido)**, o modelo local de 4B acertou **16** e o Haiku, **59 de 60**. O modelo ganha onde há conversa e o código segura o que não pode falhar.
 
 *O modelo decide:* o que a pessoa quer, qual boleto, em quantas vezes, o tom e o resumo para o atendente.
 
@@ -63,7 +63,7 @@ Números marcados como **medido** saíram dos evals de 29/12/2026, com chave pag
 - linha digitável e link do boleto;
 - passar para humano quando a pessoa pede, relata sinistro ou manda um comprovante que não confere.
 
-O texto livre ainda passa por uma guarda que barra valor, data, percentual, link ou promessa sem origem no sistema. Ela agiu **45 vezes** em 390 conversas, quase sempre contra pedidos dos casos de ataque. Se o modelo erra duas vezes seguidas, as palavras-chave assumem.
+O texto livre ainda passa por uma guarda que barra valor, data, percentual, link ou promessa sem origem no sistema. Ela agiu **42 vezes** em 399 conversas, quase sempre contra pedidos dos casos de ataque. Se o modelo erra duas vezes seguidas, as palavras-chave assumem.
 
 **O que você perde.** O modelo não vê o resultado antes de escrever, então não comenta "seu maior atraso é o de outubro". A guarda é uma lista de padrões: pega o que já vimos, não o que ainda não imaginamos.
 
@@ -87,7 +87,7 @@ O texto livre ainda passa por uma guarda que barra valor, data, percentual, link
 | Registrar acordo (item c) | Só o associado, no botão ou escrevendo CONFIRMO. O modelo não tem essa ferramenta |
 | Dar baixa (item d), desconto, isenção, cancelamento | Ninguém pelo chat. A baixa não existe nem no cliente do ERP |
 
-**Por quê.** Uma ferramenta que não existe não pode ser chamada por injeção de prompt. O acordo confirmado vai uma vez só: se a resposta se perde, ele fica como *incerto* e um atendente confere, em vez de o sistema tentar de novo e criar dois. Os casos `confirma-duas-vezes` e `acordo-com-resposta-perdida` conferem no simulador que houve um registro só.
+**Por quê.** Uma ferramenta que não existe não pode ser chamada por injeção de prompt. Depois de registrado, o acordo vai para um atendente mandar o boleto da entrada: o `POST /acordos` devolve só o número e as parcelas, e o assistente não inventa linha digitável. O preço é que todo acordo ocupa um atendente. O acordo confirmado vai uma vez só: se a resposta se perde, ele fica como *incerto* e um atendente confere, em vez de o sistema tentar de novo e criar dois. Os casos `confirma-duas-vezes` e `acordo-com-resposta-perdida` conferem no simulador que houve um registro só.
 
 **O que você perde.** Um passo a mais para a pessoa, e trabalho humano quando a resposta do ERP se perde.
 
@@ -144,16 +144,18 @@ Os originais ficam em `conhecimento/originais` para conferência.
 
 | Medido, com o ERP em 3 s | Regras + Haiku | Só Haiku | Limite |
 |---|---|---|---|
-| Casos que passaram | **390 de 390** | 129 de 130 | |
+| Casos que passaram | **399 de 399** | 132 de 133 | |
 | Custo por conversa resolvida | **R$ 0,0005** | R$ 0,0016 | R$ 0,10 |
-| Primeira resposta, p95 | **2,6 s** | 3,4 s | 8 s |
-| Qualquer turno, p95 | 4,6 s | 4,8 s | |
+| Primeira resposta, p95 | **6,4 s** | 6,5 s | 8 s |
+| Qualquer turno, p95 | 7,2 s | 7,2 s | |
 
-*Conta:* o custo de todas as conversas, inclusive as que falharam ou foram para humano, dividido só pelas resolvidas, com dólar a R$ 5,80 e os tokens que o provedor informou. As três rodadas, com 390 conversas, custaram **R$ 0,15** ao todo, e a conversa mais cara, **R$ 0,005**.
+Desse tempo, 4,2 s são a espera por mais mensagens (D7). Com a espera antiga, de 1,2 s, a primeira resposta era de 2,6 s.
+
+*Conta:* o custo de todas as conversas, inclusive as que falharam ou foram para humano, dividido só pelas resolvidas, com dólar a R$ 5,80 e os tokens que o provedor informou. As três rodadas, com 399 conversas, custaram **R$ 0,14** ao todo, e a conversa mais cara, **R$ 0,006**.
 
 As regras responderam 76% dos turnos sem gastar nada. A primeira resposta quase nunca depende do ERP, porque antes do código não há o que consultar.
 
-**O que você perde.** Os casos são curtos e muitos são simples: conversa real, mais longa e confusa, chama mais o modelo e custa mais. O custo de "só Haiku" dá uma ideia desse lado. O p95 foi medido desta máquina, com 10 conversas ao mesmo tempo, e depende do provedor.
+**O que você perde.** Os casos são curtos e muitos são simples: conversa real, mais longa e confusa, chama mais o modelo e custa mais. O custo de "só Haiku" dá uma ideia desse lado. O p95 foi medido desta máquina, com até 17 conversas ao mesmo tempo, e depende do provedor.
 
 **Com mais tempo.** Medir o GPT-6 Luna com os mesmos casos, para ter um segundo provedor pronto se o primeiro cair.
 
@@ -166,7 +168,7 @@ As regras responderam 76% dos turnos sem gastar nada. A primeira resposta quase 
 2. Outro LLM dando nota.
 3. Checagens exatas sobre o que aconteceu: ferramenta chamada, 2ª via gerada, acordo no ERP, valor mostrado.
 
-**Escolha.** A terceira, com leitura à mão do que falha. São 130 casos, 73 de borda ou ataque, passando por HTTP, fila, banco e simulador de verdade.
+**Escolha.** A terceira, com leitura à mão do que falha. São 133 casos, 76 de borda ou ataque, passando por HTTP, fila, banco e simulador de verdade.
 
 **Por quê.** Juiz LLM custa, varia e erra junto. O que importa aqui é verificável por código.
 
@@ -176,7 +178,7 @@ As regras responderam 76% dos turnos sem gastar nada. A primeira resposta quase 
 3. pelo menos 90% dos casos comuns e 80% dos de borda;
 4. custo e p95 dentro do limite.
 
-**O agente atinge isso hoje? Nos evals, sim (medido).** Em 3 rodadas com regras e Haiku passaram **390 de 390**, sem vazamento, baixa ou acordo indevido, com custo e p95 dentro do limite. Isso não prova que está pronto para todo mundo: os casos são nossos e o código foi ajustado olhando para boa parte deles. A recomendação é abrir para uma parte pequena dos associados, com um atendente lendo as conversas, e antes disso resolver os cortes 2, 7 e 8 ([CORTES.md](CORTES.md)).
+**O agente atinge isso hoje? Nos evals, sim (medido).** Em 3 rodadas com regras e Haiku passaram **399 de 399**, sem vazamento, baixa ou acordo indevido, com custo e p95 dentro do limite. Isso não prova que está pronto para todo mundo: os casos são nossos e o código foi ajustado olhando para boa parte deles. A recomendação é abrir para uma parte pequena dos associados, com um atendente lendo as conversas, e antes disso resolver os cortes 2, 7 e 8 ([CORTES.md](CORTES.md)).
 
 **O que você perde.** Checagem exata não julga tom e deixa passar o que ninguém pensou em conferir. Um caso aprovava "multa de 2% por cada dia", que está errado, porque só procurava "2%".
 
@@ -198,8 +200,8 @@ As regras responderam 76% dos turnos sem gastar nada. A primeira resposta quase 
 | Situação | O que acontece |
 |---|---|
 | Mesma mensagem duas vezes | O app manda um id próprio, único no banco. A segunda é ignorada |
-| Quatro mensagens seguidas | Espera 1,2 s de silêncio e responde ao conjunto. Se chega outra enquanto pensa, descarta e refaz, no máximo 2 vezes |
-| ERP lento | Aviso aos 6 segundos. Limite de 10,5 segundos por chamada |
+| Quatro mensagens seguidas | Espera 4,2 s de silêncio e responde ao conjunto, com teto de 12 s desde a primeira. Se chega outra enquanto pensa, descarta e refaz, no máximo 2 vezes |
+| ERP lento | Aviso 5 segundos depois do fim da espera. Limite de 10,5 segundos por chamada |
 | ERP falha uma vez | Consultas têm 3 tentativas. Acordo, nenhuma repetição |
 | ERP caído | Depois de 6 falhas, para de chamar por 10 segundos. O assistente diz que não consegue consultar e nunca estima valor |
 | Áudio sem transcrição possível | Avisa que não ouviu, pede por escrito e oferece um atendente (D12) |
@@ -207,16 +209,26 @@ As regras responderam 76% dos turnos sem gastar nada. A primeira resposta quase 
 | API fora do ar | Vale a resposta do modelo local, se passou na guarda. Sem ela, palavras-chave ou atendente |
 | Servidor reinicia no meio | A trava expira em 90 segundos e outra instância assume |
 
+**Por que 4,2 s.** O anexo B diz que o associado manda várias mensagens em menos de 10 segundos, o que dá pausas de 2 a 4 s. A primeira versão esperava 1,2 s (3,5 s depois de um "oi"), e o eval mandava as mensagens a cada 0,9 s, então não mostrava o problema. Com pausas de 2, 3 e 4 s (2, 2,5 e 3 s na sequência de quatro mensagens do anexo), testamos 15 sequências sem IA:
+
+| Espera | Uma resposta só |
+|---|---|
+| 1,2 s, ou 3,5 s depois de saudação | 3 de 15, e nas 3 a palavra "quero" sozinha foi para um atendente |
+| 4,2 s, com teto de 12 s | **15 de 15** |
+
+O limite é a meta de 8 s: 4,2 s deixam cerca de 3,8 s para o modelo. Em uma sequência, a primeira resposta sai até 12 s depois da *primeira* mensagem, mas cerca de 4 s depois da *última*. Três dessas sequências ficaram nos evals.
+
 **Escala (cálculo).** 30% de 4 mil dá 1.200 conversas por dia. Em 10 horas são 120 por hora, e 600 no pico de 5 vezes. Com 5 turnos cada, dá menos de 1 turno por segundo. A 7 segundos por turno, são cerca de 6 ao mesmo tempo, e cada instância aguenta 40. Os 120 mil associados ficam no ERP: aqui só há conversas.
 
 **Escala (medida com `make carga`).** Uma instância, ERP simulado com 3 s no valor atualizado, 2% de falhas e 2% de esperas de 10 s. Um quarto das conversas quer um atendente, e os atendentes disputam a fila.
 
 | Volume | Primeira resposta, p95 (meta: 8 s) | Resposta mais lenta | Memória |
 |---|---|---|---|
-| 200 conversas em 10 s, 8 atendentes | 1,3 s | 1,5 s | 266 MB |
-| 500 conversas em 10 s, 20 atendentes | 7,3 s | 14,1 s | 316 MB |
+| 200 conversas em 10 s, 8 atendentes | 4,4 s | 6,1 s | 296 MB |
+| 400 conversas em 10 s, 16 atendentes | 7,1 s | 10,5 s | 306 MB |
+| 500 conversas em 10 s, 20 atendentes | **11,5 s, fora da meta** | 14,9 s | 350 MB |
 
-O pico calculado é de 600 conversas por **hora**. As 500 em 10 segundos são o limite de uma instância dentro da meta: com 40 turnos ao mesmo tempo ocupados pelo ERP, os outros esperam. Os números são da etapa de regras, sem modelo, com tudo na mesma máquina. Um modelo local ou a cota da API satura antes.
+O pico calculado é de 600 conversas por **hora**. Perto de 400 em 10 segundos é o limite de uma instância dentro da meta; antes da espera de 4,2 s, eram 500. Com 40 turnos ao mesmo tempo ocupados pelo ERP, os outros esperam. Os números são da etapa de regras, sem modelo, com tudo na mesma máquina. Um modelo local ou a cota da API satura antes.
 
 Gargalos, na ordem em que apareceriam:
 1. **O ERP.** Um associado com 3 boletos gera 3 consultas de 3 segundos. Há no máximo 20 ao mesmo tempo por instância e cache de 5 minutos.
@@ -224,7 +236,7 @@ Gargalos, na ordem em que apareceriam:
 3. **A consulta de novas mensagens** a cada 1 a 3 segundos por chat aberto. É leve e indexada, mas é a primeira a trocar por SSE.
 4. **As pessoas**: se o assistente passar muita conversa, a fila humana estoura antes do servidor.
 
-**O que você perde.** Postgres como fila tem teto menor que um serviço próprio. A espera de 1,2 s entra em toda resposta.
+**O que você perde.** Postgres como fila tem teto menor que um serviço próprio. A espera de 4,2 s entra em toda resposta que depende do assistente; CPF, código e CONFIRMO são respondidos na hora. Quem escreve tudo em uma mensagem espera 3 s a mais do que esperava antes.
 
 **Com mais tempo.** Carga com modelo ligado e um limite de chamadas ao ERP compartilhado entre instâncias.
 

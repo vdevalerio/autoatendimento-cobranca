@@ -44,10 +44,10 @@ Nada nesse caminho dá baixa num boleto.
 ## Decisões que orientam mudanças
 
 - **Valores e parcelas são calculados no código**, nunca pelo modelo de IA.
-- **O acordo só é registrado depois da confirmação do associado.** Se o ERP não responder, o acordo fica em dúvida até alguém conferir.
+- **O acordo só é registrado depois da confirmação do associado.** Registrado, ele vai para um atendente mandar o boleto da entrada, que o ERP não emite. Se o ERP não responder, o acordo fica em dúvida até alguém conferir.
 - **A fila é a tabela de conversas.** Não há outro serviço para manter.
 - **Os limites de tentativas ficam na memória do processo.** Com mais de um servidor, precisam ir para um lugar comum.
 - **As notificações nascem do log.** Para avisar sobre um evento novo, inclua o nome dele em `server/notificacoes.ts`.
 - **Toda rota nova que muda dados entra em `server/registro.ts`.**
 
-As razões de cada escolha estão em *Decisões*, na documentação aberta. A lista de rotas está em *Rotas e registro*.
+As razões de cada escolha estão no arquivo `DECISOES.md`, no repositório. A lista de rotas está em *Rotas e registro*.
