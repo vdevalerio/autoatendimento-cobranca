@@ -11,6 +11,7 @@ export const ACOES = {
   'ia.configurar': 'Trocou a configuração da IA', 'ia.testar': 'Testou a conexão da IA', 'ia.catalogo': 'Buscou modelos e preços', 'etapas.configurar': 'Mudou as etapas do atendimento', 'etapas.testar': 'Testou o modelo local', 'audio.testar': 'Testou a transcrição de áudio',
   'modelo.baixar': 'Baixou um modelo local', 'modelo.enviar': 'Enviou um modelo local', 'modelo.usar': 'Passou a usar um modelo local', 'modelo.parar': 'Parou de usar um modelo local', 'modelo.tentar': 'Tentou baixar o modelo de novo', 'modelo.apagar': 'Apagou um modelo local',
   'canal.configurar': 'Mudou a configuração de um canal', 'canal.testar': 'Testou um canal',
+  'seguranca.bloqueio': 'Barrou uma ação não permitida',
   /* * */ 'conversa.iniciada': 'Começou uma conversa', 'conversa.mensagem': 'Mandou uma mensagem', 'conversa.identificada': 'Comprovou a identidade', 'conversa.encerrada': 'Encerrou a conversa', 'acordo.confirmado': 'Confirmou um acordo',
   /* * */ 'conversa.passada': 'Passou a conversa para a equipe', 'conversa.voltou_fila': 'Devolveu a conversa à fila', 'conversa.expirada': 'Encerrou a conversa por inatividade', 'codigo.gerado': 'Gerou um código de verificação', 'acordo.proposto': 'Propôs um acordo', 'acordo.registro': 'Enviou o acordo ao ERP', 'boleto.segunda_via': 'Gerou uma segunda via',
 } as const;

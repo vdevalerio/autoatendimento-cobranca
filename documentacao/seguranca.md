@@ -19,6 +19,29 @@ O código vale 5 minutos e aceita 5 tentativas. São no máximo 3 códigos por C
 - Ninguém concede uma permissão que não tem.
 - Esta documentação é exclusiva do perfil Administrador e não aparece na edição dos outros perfis.
 
+## Quem resolve cada pedido
+
+O pedido começa no primeiro passo e só sobe quando ele não resolve:
+
+1. **Regras em código:** pedidos com palavras conhecidas.
+2. **Modelo local:** só escolhe a categoria do pedido. O texto é do sistema.
+3. **Modelo por API:** o que exige conversa. Se não está configurado ou falha, o modelo local conversa no lugar dele.
+4. **Palavras-chave ou atendente:** sem resposta dos modelos, palavras-chave resolvem os pedidos comuns. O resto vai para um atendente, com resumo.
+
+A ordem está em `server/agente/delegacao.ts`.
+
+## O que o assistente não consegue fazer
+
+Os modelos só escolhem entre seis ferramentas. Quem confere e executa é código que não lê a conversa:
+
+- Cada consulta relê no banco quem está identificado. Se o pedido cita um boleto, confere também o dono.
+- Só o associado confirma um acordo. Antes de registrar, o sistema refaz a conta com os dados do ERP e a política em vigor.
+- Escrever no ERP exige uma autorização de uso único, válida por 10 segundos e só para aquele pedido exato.
+- Rotas do ERP fora da lista são recusadas. Dar baixa não está na lista.
+- Gatilhos no banco impedem trocar o associado de uma conversa identificada e alterar o conteúdo de um acordo já proposto.
+
+As tentativas de manipulação que o sistema reconhece recebem resposta fixa, sem passar por modelo. Depois de três na mesma conversa, ela segue só com regras, palavras-chave e atendente. Se a mesma mensagem relata um acidente, fala de comprovante ou pede um atendente, a conversa vai para a equipe mesmo assim. Uma tentativa que não for reconhecida ainda encontra as travas acima.
+
 ## O que fica cifrado
 
 As chaves de IA e as credenciais dos canais ficam no banco com AES-256-GCM. A chave da cifra vem do `APP_SECRET`, que fica fora do banco. O painel mostra no máximo os 4 últimos caracteres.
@@ -31,6 +54,7 @@ Cada linha diz quem fez, o que fez, quando, em quê e com qual resultado.
 
 - **Nunca entram:** texto de mensagem, CPF, senha, código, chave de IA e o e-mail digitado em uma entrada recusada.
 - As ações da equipe são gravadas pelo servidor. As do associado e do assistente são gravadas por gatilhos no banco, na mesma transação da ação.
+- Um acesso barrado durante uma conversa também deixa linha, em nome do sistema. Um envio ao ERP barrado no último passo só aparece em Notificações e no log do servidor.
 - O servidor não sobe se uma rota que muda dados não disser como é registrada.
 - Consultas não são registradas: abrir uma conversa para ler não deixa linha.
 - Ninguém apaga o registro pelo painel. Quem tem acesso direto ao banco consegue.

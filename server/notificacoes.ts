@@ -24,6 +24,7 @@ const EVENTOS: Record<string, Modelo> = {
   midia_nao_baixou: { nivel: 'aviso', titulo: 'Um arquivo do associado não foi baixado', texto: 'O serviço de mensagens não entregou o arquivo.', tela: 'canais' },
   transcricao_falhou: { nivel: 'aviso', titulo: 'Um áudio não foi transcrito', texto: 'Confira a etapa de áudio em Inteligência artificial.', tela: 'ia', de: 'etapa' },
   entrada_recusada: { nivel: 'aviso', titulo: 'Senha errada na entrada do painel', texto: 'Várias seguidas podem ser alguém tentando adivinhar uma senha. Veja os horários em Registro de ações.', tela: 'registros' },
+  acao_bloqueada: { nivel: 'erro', titulo: 'O sistema barrou uma ação não permitida', texto: 'Uma trava do código impediu um acesso ou um envio indevido ao ERP. Nada foi feito. Se veio de uma conversa, ela aparece em Registro de ações.', tela: 'registros' },
   registro_falhou: { nivel: 'erro', titulo: 'Uma ação não foi registrada', texto: 'A ação aconteceu, mas o registro dela falhou. Confira o banco de dados.', tela: 'registros' },
   http: { nivel: 'erro', titulo: 'Falha interna em um pedido', texto: 'O log do servidor tem o detalhe técnico.', de: 'rota' },
 };
