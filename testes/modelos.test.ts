@@ -1,5 +1,5 @@
 import { createHash, randomBytes } from 'node:crypto';
-import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
 import type { IncomingMessage } from 'node:http';
 import { join } from 'node:path';
 import { Readable } from 'node:stream';
@@ -187,5 +187,31 @@ describe('depósito', () => {
       expect(lista).toHaveLength(3);
       expect(readFileSync(join(config.pastaModelos, 'meio.gguf')).equals(arquivo)).toBe(true);
     } finally { await b.derrubar(); }
+  });
+
+  test('arquivo que já está na máquina vira o do catálogo, sem religar nem baixar', async () => {
+    const b = await subir(), certo = gguf('qwen3'), parecido = gguf('qwen3');
+    const item = { ...CATALOGO[0]!, id: 'teste', nome: 'Modelo de teste', bytes: certo.length, sha256: soma(certo), url: 'https://exemplo.org/teste.gguf' };
+    CATALOGO.push(item);
+    try {
+      const dep = b.servicos.deposito, por = async (arquivo: string) => (await dep.listar()).find((m) => m.arquivo === arquivo);
+      const deixar = (nome: string, x: Buffer, haMs = 60_000) => { const c = join(config.pastaModelos, nome), t = new Date(Date.now() - haMs); writeFileSync(c, x); utimesSync(c, t, t); };
+      await dep.iniciar();
+      deixar('copia.gguf', certo); deixar('mesmo-tamanho.gguf', parecido); deixar('copiando.gguf', gguf('gemma4', 150_000), 0);
+      await dep.varrer();
+      expect(await ate(async () => { const m = await por('copia.gguf'); return m?.origem === 'catalogo' && m; })).toMatchObject({ nome: 'Modelo de teste', url: item.url, estado: 'pronto', conferindo: false });
+      expect(await ate(async () => { const m = await por('mesmo-tamanho.gguf'); return m?.sha256 && m; })).toMatchObject({ origem: 'pasta', url: null, conferindo: false });
+      expect(await por('copiando.gguf')).toBeUndefined();
+      // some e volta: não precisa baixar
+      rmSync(join(config.pastaModelos, 'copia.gguf')); await dep.varrer();
+      expect(await por('copia.gguf')).toMatchObject({ estado: 'falhou' });
+      deixar('copia.gguf', certo); await dep.varrer();
+      expect(await por('copia.gguf')).toMatchObject({ estado: 'pronto', erro: null });
+      // apagado não volta na varredura seguinte
+      const { id } = (await por('copia.gguf'))!;
+      await Promise.all([dep.apagar(id), dep.varrer()]); await dep.varrer();
+      expect(await por('copia.gguf')).toBeUndefined();
+      expect(existsSync(join(config.pastaModelos, 'copia.gguf'))).toBe(false);
+    } finally { CATALOGO.pop(); await b.derrubar(); }
   });
 });

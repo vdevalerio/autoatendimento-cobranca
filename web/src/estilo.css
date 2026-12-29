@@ -293,6 +293,9 @@ code { font-size: .92em; padding: .1em .35em; border-radius: 4px; background: va
 .modelos { display: grid; } .modelos > li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .6rem 1rem; padding: .85rem 0; border-top: 1px solid var(--linha); }
 .modelos .sobre { flex: 1 1 18rem; min-width: 0; display: flex; flex-wrap: wrap; align-items: center; gap: .2rem .5rem; } .modelos .sobre > .menor, .modelos .medida, .modelos .falha, .modelos .progresso { flex-basis: 100%; }
 .modelos .medida { font-size: .92rem; } .modelos .falha { font-size: .92rem; color: var(--err); } .modelos .posicao { color: var(--txt-2); font-variant-numeric: tabular-nums; } .modelos .linha-acoes { align-items: center; }
+.modelos > li.baixado { margin-inline: -.75rem; padding-inline: .75rem; background: color-mix(in srgb, var(--ok-f) 45%, transparent); box-shadow: inset 3px 0 0 var(--ok); }
+.modelos .etiqueta.certa { display: inline-flex; align-items: center; gap: .25rem; background: var(--ok-f); color: var(--ok); } .modelos .etiqueta .ic { width: .95rem; height: .95rem; }
+.modelos .apagar { color: var(--err); } .modelos .apagar:hover:not(:disabled) { background: var(--err-f); } .modelos .apagar .ic { width: 1.05rem; height: 1.05rem; }
 .arquivo { overflow-wrap: anywhere; } .enviando { display: grid; gap: .5rem; justify-items: start; }
 .progresso { display: flex; flex-wrap: wrap; align-items: center; gap: .3rem .7rem; width: 100%; font-size: .88rem; font-weight: 400; font-variant-numeric: tabular-nums; color: var(--txt-2); }
 .progresso progress { flex: 1 1 10rem; height: 8px; border: 0; border-radius: var(--r-t); background: var(--sup-2); accent-color: var(--acc); appearance: none; overflow: hidden; }

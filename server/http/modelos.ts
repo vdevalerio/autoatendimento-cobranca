@@ -25,6 +25,7 @@ export function rotasModelos(app: FastifyInstance, s: Servicos): void {
 
   app.get('/api/admin/modelos', async (req) => {
     await exigir(b, req, 'ia.configurar');
+    await d.varrer().catch((e) => log.erro('modelo_varredura', { erro: e })); // a lista ainda abre
     const [modelos, livre, e] = await Promise.all([d.listar(), d.livre(), b.query('SELECT local_ativo AS "ligadoTexto", audio_local_ativo AS "ligadoAudio", local_url IS NOT NULL AS "externoTexto", audio_local_url IS NOT NULL AS "externoAudio" FROM config_etapas')]);
     const c = e.rows[0];
     const motores = Object.fromEntries(await Promise.all(TIPOS.map(async (t) => {

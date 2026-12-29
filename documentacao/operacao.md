@@ -31,6 +31,13 @@ O arquivo `.env` guarda a configuração. O `npm run setup` cria o arquivo com s
 | `MOTOR_TEXTO_URL`, `MOTOR_AUDIO_URL` | Endereço dos motores, quando não são os do Docker Compose. |
 | `PROXIES_CONFIAVEIS` | Quantos proxies ficam na frente do servidor. Sem isso, o limite por endereço conta o proxy, e não a pessoa. |
 
+## Modelos locais
+
+- A tela **Modelos** separa o que já está neste servidor do que falta baixar.
+- Para aproveitar um arquivo que você já tem, copie para a pasta de modelos. Ele aparece na tela em alguns segundos, sem religar o servidor.
+- Se o arquivo é idêntico a um do catálogo, ele é reconhecido e a tela não oferece baixar de novo.
+- **Apagar** tira o arquivo do disco. Se o modelo está em uso, a etapa dele desliga até você escolher outro.
+
 ## Antes de abrir ao público
 
 1. Coloque `MODO_DEMO=false`. Com ele ligado, qualquer pessoa vê os códigos e passa pela verificação de identidade.

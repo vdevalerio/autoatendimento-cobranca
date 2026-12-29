@@ -7,7 +7,7 @@ import type { PropsTela } from './casca.tsx';
 
 type Tipo = 'texto' | 'audio';
 interface Modelo { id: string; tipo: Tipo; nome: string; arquivo: string; origem: 'catalogo' | 'link' | 'envio' | 'pasta'; url: string | null; licenca: string | null; bytes: number | null;
-  estado: 'baixando' | 'recebendo' | 'pronto' | 'falhou'; erro: string | null; ativo: boolean; criado_em: string; recebidos: number }
+  estado: 'baixando' | 'recebendo' | 'pronto' | 'falhou'; erro: string | null; ativo: boolean; criado_em: string; recebidos: number; conferindo: boolean }
 interface Medida { acerto: number; segundos: number; memoria: number }
 interface DoCatalogo { id: string; tipo: Tipo; nome: string; autor: string; licenca: string; bytes: number; url: string; medida: Medida | null }
 interface Motor { ligado: boolean; externo: boolean; estado: 'parado' | 'carregando' | 'pronto' | 'falhou' | 'ausente' }
@@ -74,17 +74,21 @@ export function Modelos({ aoErro }: PropsTela) {
     await carregar(); setOcupado('');
   };
   const acao = (m: Modelo, rota: string, certo?: string) => fazer(m.id, () => api(`/api/admin/modelos/${m.id}/${rota}`, { corpo: {}, limiteMs: 20_000 }), certo);
-  const remover = (m: Modelo, certo: string) => fazer(m.id, () => api(`/api/admin/modelos/${m.id}`, { metodo: 'DELETE', limiteMs: 20_000 }), certo);
+  const remover = (m: Modelo, certo: string) => fazer(m.id, async () => {
+    if (m.ativo) await api(`/api/admin/modelos/${m.id}/parar`, { corpo: {}, limiteMs: 20_000 }); // o servidor recusa apagar o que está em uso
+    await api(`/api/admin/modelos/${m.id}`, { metodo: 'DELETE', limiteMs: 20_000 });
+  }, certo);
 
   const linha = (m: Modelo | undefined, c: DoCatalogo | undefined, posicao: number | null, medida: string) => {
     const nome = c?.nome ?? m!.nome, chave = m?.id ?? c!.id, bytes = m?.bytes ?? c?.bytes ?? null;
     const pesado = bytes !== null && bytes * 1.3 > d.memoria * 0.7;
     const botao = (rotulo: string, f: () => void, fantasma = true) => <button type="button" className={`botao pequeno ${fantasma ? 'fantasma' : ''}`} disabled={!!ocupado} aria-label={`${rotulo} ${nome}`} onClick={f}>{rotulo}</button>;
     return (
-      <li key={chave} className={m?.ativo ? 'em-uso' : ''}>
+      <li key={chave} className={m?.estado === 'pronto' ? 'baixado' : ''}>
         <div className="sobre">
           <strong>{posicao !== null && <span className="posicao">{posicao}º </span>}{nome}</strong>
-          {m?.ativo && <span className="etiqueta">Em uso</span>}
+          {m?.estado === 'pronto' && <span className="etiqueta certa"><Icone nome="certo" />{m.ativo ? 'Em uso' : 'Baixado'}</span>}
+          {m?.conferindo && <span className="etiqueta">Conferindo o arquivo…</span>}
           {pesado && <span className="etiqueta urgente">Pesado para este servidor</span>}
           {c?.medida && <span className="medida"><b>{Math.round(c.medida.acerto * 100)}%</b> de {medida}, {segundos(c.medida.segundos)} em média, {c.medida.memoria.toFixed(1).replace('.', ',')} GB da placa de vídeo</span>}
           <span className="menor">{[c?.autor, m && !c && ORIGEM[m.origem], m && !c && `em ${data(m.criado_em)}`, bytes !== null && tamanho(bytes), c?.licenca ?? m?.licenca ?? (m && 'licença não informada')].filter(Boolean).join(' · ')}</span>
@@ -97,7 +101,7 @@ export function Modelos({ aoErro }: PropsTela) {
           {m?.estado === 'baixando' && botao('Cancelar', () => void remover(m, 'Download cancelado.'))}
           {m?.estado === 'falhou' && m.url && botao('Tentar de novo', () => void acao(m, 'tentar'))}
           {m?.estado === 'pronto' && (m.ativo ? botao('Parar de usar', () => void acao(m, 'parar')) : botao('Usar', () => void acao(m, 'usar', `${nome} em uso. Ele carrega em alguns segundos.`), false))}
-          {m && !m.ativo && ['pronto', 'falhou'].includes(m.estado) && <button type="button" className="icone" disabled={!!ocupado} aria-label={`Apagar ${nome}`} title="Apagar" onClick={() => setApagar(m)}><Icone nome="lixo" /></button>}
+          {m && ['pronto', 'falhou'].includes(m.estado) && <button type="button" className="botao pequeno fantasma apagar" disabled={!!ocupado} aria-label={`Apagar ${nome}`} onClick={() => setApagar(m)}><Icone nome="lixo" />Apagar</button>}
         </div>
       </li>
     );
@@ -109,22 +113,25 @@ export function Modelos({ aoErro }: PropsTela) {
         <label className="filtro">Ordem do catálogo<select value={ordem} onChange={(e) => setOrdem(e.target.value as Ordem)}>{Object.entries(ORDENS).map(([k, o]) => <option key={k} value={k}>{o.nome}</option>)}</select></label></header>
       <div className="lado-a-lado">{TIPOS.map((t) => {
         const motor = d.motores[t.id], doTipo = d.modelos.filter((m) => m.tipo === t.id && m.estado !== 'recebendo');
-        const catalogo = ordenar(d.catalogo.filter((c) => c.tipo === t.id), ordem), outros = doTipo.filter((m) => !catalogo.some((c) => c.url === m.url));
+        const catalogo = ordenar(d.catalogo.filter((c) => c.tipo === t.id), ordem), achar = (c: DoCatalogo) => doTipo.find((m) => m.url === c.url) ?? doTipo.find((m) => m.conferindo && m.bytes === c.bytes);
+        const posto = catalogo.map((c, i) => ({ c, m: achar(c), lugar: i + 1 })), daqui = posto.filter((x) => x.m), faltam = posto.filter((x) => !x.m);
+        const outros = doTipo.filter((m) => !daqui.some((x) => x.m === m)), prontos = doTipo.filter((m) => m.estado === 'pronto');
         return (
           <section key={t.id} className="bloco" aria-labelledby={`t-${t.id}`}>
             <div className="titulo"><div><h2 id={`t-${t.id}`}>{t.nome}</h2><p className="menor">{t.uso}</p></div><EstadoDoMotor m={motor} /></div>
             {motor.estado === 'ausente' && !motor.externo && <p className="faixa">Rode "make motores" no servidor para ligar o motor. Dá para baixar os modelos antes disso.</p>}
             {motor.estado === 'falhou' && !motor.externo && <p className="faixa alerta">O arquivo pode não ser compatível ou faltou memória. Escolha outro modelo da lista.</p>}
             {motor.externo && <p className="faixa">Esta etapa usa um servidor externo. Ao escolher um modelo aqui, ela volta para o motor da plataforma.</p>}
-            {outros.length > 0 && <><h3>Adicionados por você</h3><ul className="modelos">{outros.map((m) => linha(m, undefined, null, t.medida))}</ul></>}
-            <h3>Catálogo <span className="menor">nos nossos testes, {ORDENS[ordem].explica}</span></h3>
-            <ul className="modelos">{catalogo.map((c, i) => linha(doTipo.find((m) => m.url === c.url), c, i + 1, t.medida))}</ul>
+            <p className="menor">Posição nos nossos testes: {ORDENS[ordem].explica}.</p>
+            {doTipo.length > 0 && <><h3>Neste servidor <span className="menor">{prontos.length === 1 ? '1 modelo' : `${prontos.length} modelos`}, {tamanho(prontos.reduce((n, m) => n + (m.bytes ?? 0), 0))}. Não precisa baixar de novo.</span></h3>
+              <ul className="modelos">{daqui.map((x) => linha(x.m, x.c, x.lugar, t.medida))}{outros.map((m) => linha(m, undefined, null, t.medida))}</ul></>}
+            {faltam.length > 0 && <><h3>Para baixar</h3><ul className="modelos">{faltam.map((x) => linha(undefined, x.c, x.lugar, t.medida))}</ul></>}
           </section>
         );
       })}</div>
       <Adicionar aoErro={aoErro} recarregar={carregar} />
       {apagar && <Modal titulo={`Apagar ${apagar.nome}?`} aoFechar={() => setApagar(null)}>
-        <div className="formulario"><p>O arquivo sai do disco{apagar.bytes ? ` e libera ${tamanho(apagar.bytes)}` : ''}. {apagar.url ? 'Dá para baixar de novo depois.' : 'Para usar de novo, será preciso enviar o arquivo outra vez.'}</p>
+        <div className="formulario">{apagar.ativo && <p className="faixa alerta">Ele está em uso. Ao apagar, a etapa {apagar.tipo === 'texto' ? 'de modelo local' : 'de transcrição local'} desliga até você escolher outro.</p>}<p>O arquivo sai do disco{apagar.bytes ? ` e libera ${tamanho(apagar.bytes)}` : ''}. {apagar.url ? 'Dá para baixar de novo depois.' : 'Para usar de novo, será preciso enviar o arquivo outra vez.'}</p>
           <div className="linha-acoes"><button type="button" className="botao perigo" onClick={() => { const m = apagar; setApagar(null); void remover(m, `${m.nome} apagado.`); }}>Apagar</button><button type="button" className="botao fantasma" onClick={() => setApagar(null)}>Cancelar</button></div></div>
       </Modal>}
     </main>
