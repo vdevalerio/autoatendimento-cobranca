@@ -5,7 +5,9 @@ import { api, data, hora, legivel, mes, reais } from '../api.ts';
 import { ACEITA, type Anexo, type Arquivo, Conteudo, lerArquivo, LIMITE_ENVIO_MS } from '../midia.tsx';
 import { CartaoVisual, type EstadoProposta } from '../cartoes.tsx';
 import { Rosto } from '../mascote.tsx';
+import { avisar } from '../avisos.tsx';
 import { Avatar, Icone, Modal, usarFimAVista } from '../pecas.tsx';
+import { ordenar, Paginador, semAcento } from '../tabela.tsx';
 import type { PropsTela } from './casca.tsx';
 
 interface Item { id: string; canal: string; canalNome: string; status: 'fila' | 'humano'; nome: string | null; motivo: string; atendente: string | null; atendenteId: string | null; passadaEm: string; ultima: string | null; ultimoAutor: string }
@@ -86,12 +88,21 @@ function Contexto({ d, meu, agir }: { d: Detalhe; meu: boolean; agir: (acao: str
 }
 
 type Aba = 'fila' | 'minhas' | 'outras';
+const nomeMotivo = (m: string) => MOTIVO[m] ?? m;
+/** O servidor já manda quem espera há mais tempo primeiro. */
+const ORDENS = [['', 'Espera mais longa'], ['-chegada', 'Mais recentes'], ['nome', 'Nome'], ['motivo', 'Motivo']] as const;
+const VALOR: Record<string, (c: Item) => string | number | null> = { chegada: (c) => +new Date(c.passadaEm), nome: (c) => c.nome, motivo: (c) => nomeMotivo(c.motivo) };
+const POR_PAGINA = 25;
 
 export function Chamados({ eu, pode, aoErro }: PropsTela) {
   const [lista, setLista] = useState<Item[] | null>(null);
   const [aba, setAba] = useState<Aba>('fila');
   const [busca, setBusca] = useState('');
   const [canal, setCanal] = useState('');
+  const [motivo, setMotivo] = useState('');
+  const [ordem, setOrdem] = useState('');
+  const [filtros, setFiltros] = useState(false);
+  const [pagina, setPagina] = useState(1);
   const [novo, setNovo] = useState(false);
   const [aberta, setAberta] = useState<string | null>(null);
   const [d, setD] = useState<Detalhe | null>(null);
@@ -128,8 +139,12 @@ export function Chamados({ eu, pode, aoErro }: PropsTela) {
   const abrir = (id: string | null) => { setD(null); setTexto(''); setAnexo(null); setErro(''); setFicha(false); setAberta(id); };
   const atende = pode('conversas.atender');
   const meu = atende && d?.status === 'humano' && d.atendenteId === eu.id;
-  const termo = busca.trim().toLowerCase();
-  const itens = abas[aba].filter((c) => (!canal || c.canal === canal) && (!termo || `${c.nome ?? 'não identificado'} ${MOTIVO[c.motivo] ?? c.motivo}`.toLowerCase().includes(termo)));
+  const termo = semAcento(busca.trim());
+  const itens = ordenar(abas[aba].filter((c) => (!canal || c.canal === canal) && (!motivo || c.motivo === motivo) && (!termo || semAcento(`${c.nome ?? 'não identificado'} ${nomeMotivo(c.motivo)}`).includes(termo))), ordem, (id) => VALOR[id]);
+  const paginas = Math.max(1, Math.ceil(itens.length / POR_PAGINA)), naPagina = Math.min(pagina, paginas), visiveis = itens.slice((naPagina - 1) * POR_PAGINA, naPagina * POR_PAGINA);
+  const usados = Number(!!canal) + Number(!!motivo) + Number(!!ordem);
+  const motivos = [...new Set([...(lista ?? []).map((c) => c.motivo), ...(motivo ? [motivo] : [])])].sort((a, b) => nomeMotivo(a).localeCompare(nomeMotivo(b), 'pt-BR'));
+  const limpar = () => { setBusca(''); setCanal(''); setMotivo(''); setOrdem(''); setPagina(1); };
   const canais = [...new Map((lista ?? []).map((c) => [c.canal, c.canalNome]))];
   if (canal && !canais.some(([id]) => id === canal)) canais.push([canal, NOME_CANAL.current]);
   const interno = d?.canal === 'painel';
@@ -139,17 +154,24 @@ export function Chamados({ eu, pode, aoErro }: PropsTela) {
     <main className={`atendimento ${aberta ? 'com-aberta' : ''}`}>
       <section className="lista" aria-label="Conversas">
         <header><div className="titulo"><h1>Chamados</h1>{atende && <button type="button" className="botao pequeno fantasma" onClick={() => setNovo(true)}><Icone nome="mais" />Novo</button>}</div>
-          <label className="busca"><Icone nome="busca" /><input type="search" placeholder="Nome ou motivo" aria-label="Buscar conversa" value={busca} onChange={(e) => setBusca(e.target.value)} /></label>
-          {canais.length > 1 && <label className="filtro">Canal<select value={canal} onChange={(e) => { NOME_CANAL.current = e.target.selectedOptions[0]!.text; setCanal(e.target.value); }}><option value="">Todos</option>{canais.map(([id, n]) => <option key={id} value={id}>{n}</option>)}</select></label>}
-          <div className="abas" role="group" aria-label="Filtrar conversas">{([['fila', 'Na fila'], ['minhas', 'Comigo'], ['outras', 'Colegas']] as const).map(([k, n]) => <button key={k} type="button" aria-pressed={aba === k} onClick={() => setAba(k)}>{n}<b>{abas[k].length}</b></button>)}</div>
+          <div className="busca-filtro"><label className="busca"><Icone nome="busca" /><input type="search" placeholder="Nome ou motivo" aria-label="Buscar conversa" value={busca} onChange={(e) => { setBusca(e.target.value); setPagina(1); }} /></label>
+            <button type="button" className="icone" aria-label={usados ? `Filtros e ordem, ${usados} em uso` : 'Filtros e ordem'} title="Filtros e ordem" aria-expanded={filtros} aria-controls="filtros-chamados" onClick={() => setFiltros(!filtros)}><Icone nome="filtro" />{usados > 0 && <b className="conta-filtros">{usados}</b>}</button></div>
+          <div id="filtros-chamados" className="mais-filtros" hidden={!filtros}>
+          {canais.length > 1 && <label className="filtro">Canal<select value={canal} onChange={(e) => { NOME_CANAL.current = e.target.selectedOptions[0]!.text; setCanal(e.target.value); setPagina(1); }}><option value="">Todos</option>{canais.map(([id, n]) => <option key={id} value={id}>{n}</option>)}</select></label>}
+            <label className="filtro">Motivo<select value={motivo} onChange={(e) => { setMotivo(e.target.value); setPagina(1); }}><option value="">Todos</option>{motivos.map((x) => <option key={x} value={x}>{nomeMotivo(x)}</option>)}</select></label>
+            <label className="filtro">Ordem<select value={ordem} onChange={(e) => { setOrdem(e.target.value); setPagina(1); }}>{ORDENS.map(([k, n]) => <option key={k} value={k}>{n}</option>)}</select></label>
+            {usados > 0 && <button type="button" className="botao pequeno fantasma" onClick={limpar}>Limpar</button>}
+          </div>
+          <div className="abas" role="group" aria-label="Filtrar conversas">{([['fila', 'Na fila'], ['minhas', 'Comigo'], ['outras', 'Colegas']] as const).map(([k, n]) => <button key={k} type="button" aria-pressed={aba === k} onClick={() => { setAba(k); setPagina(1); }}>{n}<b>{abas[k].length}</b></button>)}</div>
         </header>
-        {!lista ? <div className="esqueleto" role="status"><span className="oculto">Carregando conversas</span><i /><i /><i /></div> : itens.length ? <ul>{itens.map((c) => (
+        {!lista ? <div className="esqueleto" role="status"><span className="oculto">Carregando conversas</span><i /><i /><i /></div> : visiveis.length ? <ul key={`${aba}${naPagina}`}>{visiveis.map((c) => (
           <li key={c.id}><button type="button" className="item" aria-current={aberta === c.id} onClick={() => abrir(c.id)}>
             <Avatar nome={c.nome} />
             <span className="linha-1"><strong>{c.nome ?? 'Não identificado'}</strong><span className={`tempo ${c.status === 'fila' && demorou(c.passadaEm) ? 'demorou' : ''}`}>{minutos(c.passadaEm)}</span></span>
             <span className="previa">{c.ultimoAutor === 'associado' ? '' : c.canal === 'painel' ? 'Nota: ' : 'Resposta: '}{legivel(c.ultima ?? '')}</span>
             <span><span className={`etiqueta ${URGENTE.includes(c.motivo) ? 'urgente' : ''}`}>{MOTIVO[c.motivo] ?? c.motivo}</span> <span className="etiqueta">{c.canalNome}</span>{aba === 'outras' && <span className="menor"> com {c.atendente}</span>}</span>
-          </button></li>))}</ul> : <p className="menor centro vaga">{termo || canal ? 'Nada encontrado nesta aba.' : VAZIO[aba]}</p>}
+          </button></li>))}</ul> : <div className="vaga centro"><p className="menor">{termo || canal || motivo ? 'Nada encontrado nesta aba.' : VAZIO[aba]}</p>{(termo || canal || motivo) && <button type="button" className="discreto" onClick={limpar}>Limpar busca e filtros</button>}</div>}
+        {paginas > 1 && <footer className="pe-lista"><Paginador pagina={naPagina} total={paginas} ir={setPagina} /></footer>}
       </section>
 
       {!aberta ? <section className="nada"><Rosto /><h2>{naFila ? (naFila === 1 ? '1 pessoa esperando' : `${naFila} pessoas esperando`) : 'Fila em dia'}</h2><p>{erro || (naFila ? 'Abra uma conversa: o resumo do assistente já vem pronto.' : 'Quando alguém pedir ajuda, a conversa aparece aqui.')}</p>{naFila > 0 && <button type="button" className="botao" onClick={() => { setAba('fila'); abrir(abas.fila[0]!.id); }}>Abrir quem espera há mais tempo</button>}</section> : (
@@ -159,8 +181,8 @@ export function Chamados({ eu, pode, aoErro }: PropsTela) {
             <div><h2>{d ? d.nome ?? 'Não identificado' : 'Abrindo…'}</h2>{d && <p className="menor">{d.canalNome}, {(MOTIVO[d.motivo] ?? d.motivo).toLowerCase()}, desde {hora(d.passadaEm)}</p>}</div>
             {d && <div className="acoes-topo">
               <button type="button" className="botao pequeno fantasma ver-ficha" aria-expanded={ficha} onClick={() => setFicha(!ficha)}>{ficha ? 'Ver conversa' : 'Ver ficha'}</button>
-              {d.status === 'fila' && atende && <button type="button" className="botao pequeno" onClick={async () => { if (await agir('assumir')) setAba('minhas'); }}>Assumir</button>}
-              {meu && <>{!interno && <button type="button" className="botao pequeno fantasma" aria-label="Devolver ao assistente" title="Devolver ao assistente" onClick={async () => { if (await agir('devolver')) abrir(null); }}>Devolver</button>}<button type="button" className="botao pequeno fantasma" onClick={async () => { if (await agir('encerrar')) abrir(null); }}>Encerrar</button></>}
+              {d.status === 'fila' && atende && <button type="button" className="botao pequeno" onClick={async () => { if (await agir('assumir')) { setAba('minhas'); setPagina(1); avisar('A conversa é sua.'); } }}>Assumir</button>}
+              {meu && <>{!interno && <button type="button" className="botao pequeno fantasma" aria-label="Devolver ao assistente" title="Devolver ao assistente" onClick={async () => { if (await agir('devolver')) { abrir(null); avisar('Conversa devolvida ao assistente.'); } }}>Devolver</button>}<button type="button" className="botao pequeno fantasma" onClick={async () => { if (await agir('encerrar')) { abrir(null); avisar('Chamado encerrado.'); } }}>Encerrar</button></>}
             </div>}
           </header>
           {erro && <p className="faixa alerta" role="alert">{erro}</p>}
@@ -199,7 +221,7 @@ export function Chamados({ eu, pode, aoErro }: PropsTela) {
           </div>}
         </section>
       )}
-      {novo && <NovoChamado aoErro={aoErro} aoFechar={() => setNovo(false)} aoAbrir={(id) => { setNovo(false); setCanal(''); setBusca(''); setAba('minhas'); abrir(id); }} />}
+      {novo && <NovoChamado aoErro={aoErro} aoFechar={() => setNovo(false)} aoAbrir={(id) => { setNovo(false); limpar(); avisar('Chamado aberto.'); setAba('minhas'); abrir(id); }} />}
     </main>
   );
 }

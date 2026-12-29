@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { api, data, hora } from '../api.ts';
+import { Falha } from '../pecas.tsx';
 import type { PropsTela } from './casca.tsx';
 
 interface Campo { nome: string; rotulo: string; ajuda?: string; secreto: boolean; valor: string; guardado: boolean; fim: string | null }
@@ -51,13 +52,13 @@ export function Canais({ aoErro }: PropsTela) {
   const [erro, setErro] = useState('');
   const carregar = useCallback(async () => { try { setLista(await api<CanalTela[]>('/api/admin/canais')); setErro(''); } catch (e) { setErro(aoErro(e)); } }, [aoErro]);
   useEffect(() => { document.title = 'Canais'; void carregar(); api<{ demo: boolean }>('/api/demo').then((r) => setDemo(r.demo), () => {}); }, [carregar]);
-  if (!lista) return <main className="pagina"><p role="status">{erro || 'Abrindo…'}</p></main>;
   return (
     <main className="pagina">
       <header className="cabecalho"><div><h1>Canais</h1><p>Por onde as pessoas falam com a associação. Tudo chega em Chamados. O site e o painel estão sempre ligados.</p></div></header>
       {demo && <p className="faixa">Modo de demonstração: com o canal desligado, dá para conversar por ele no <a href="/simulador" target="_blank" rel="noreferrer">simulador</a>. O código de identidade é sempre simulado.</p>}
-      {erro && <p className="faixa alerta" role="alert">{erro}</p>}
-      {lista.map((c) => <Servico key={c.id} c={c} aoErro={aoErro} recarregar={carregar} />)}
+      {erro && <Falha texto={erro} tentar={carregar} />}
+      {!lista && !erro && <div className="esqueleto" role="status"><span className="oculto">Carregando</span><i /><i /><i /></div>}
+      {lista?.map((c) => <Servico key={c.id} c={c} aoErro={aoErro} recarregar={carregar} />)}
     </main>
   );
 }

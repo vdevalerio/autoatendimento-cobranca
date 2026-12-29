@@ -1,4 +1,5 @@
 import { type CSSProperties, type ReactNode, useEffect, useRef, useState } from 'react';
+import { ligarMovimento, usarMovimento } from './movimento.ts';
 import { Icone } from './pecas.tsx';
 import { TRACO as T } from './traco.ts';
 
@@ -42,11 +43,8 @@ export const Rosto = ({ className = '' }: { className?: string }) => (
 );
 
 const FALAS = ['Precisa do boleto? Eu mando agora.', 'São 3 da manhã? Sem problema.', 'Quer parcelar? Eu calculo.', 'Madrugada, feriado, domingo: estou aqui.'];
-const FALAS_EQUIPE = ['Bom te ver por aqui.', 'Guardei a fila para você.', 'Já resumi cada conversa.'];
 const PAPEIS = [[-210, -330, -40], [-140, -410, 30], [-60, -450, -15], [30, -470, 50], [120, -420, -35], [200, -340, 20], [260, -250, 60], [-270, -230, 15], [-20, -370, 80], [90, -310, -60], [170, -180, 40], [-170, -160, -70]] as const;
 
-const salva = () => { try { return localStorage.getItem('animacao'); } catch { return null; } };
-const comecaParada = () => { const s = salva(); return s ? s === 'parada' : matchMedia('(prefers-reduced-motion: reduce)').matches; };
 const cumprimento = (h: number) => (h < 5 ? 'Boa madrugada' : h < 12 ? 'Bom dia' : h < 18 ? 'Boa tarde' : 'Boa noite');
 const limite = (v: number, m = 1) => Math.max(-m, Math.min(m, v));
 
@@ -67,8 +65,8 @@ function Balao({ texto, parado, aoFalar }: { texto: string; parado: boolean; aoF
  * Atendente 24 horas, desenhada à mão. Olha para onde a pessoa está, acompanha cada tecla, fala com a boca em
  * sincronia, fecha os olhos na senha, comemora, se preocupa e faz uma pausa para o café quando ninguém mexe na tela.
  */
-export function Cena({ humor = 'normal', coberto = false, equipe = false, dica = '' }: { humor?: Humor; coberto?: boolean; equipe?: boolean; dica?: string }) {
-  const [pausada, setPausada] = useState(comecaParada);
+export function Cena({ humor = 'normal', coberto = false, dica = '' }: { humor?: Humor; coberto?: boolean; dica?: string }) {
+  const pausada = !usarMovimento();
   const [n, setN] = useState(-1);
   const [resposta, setResposta] = useState('');
   const [aceno, setAceno] = useState(0);
@@ -78,7 +76,6 @@ export function Cena({ humor = 'normal', coberto = false, equipe = false, dica =
   const [agora, setAgora] = useState(() => new Date());
   const cena = useRef<HTMLDivElement>(null), corpo = useRef<SVGGElement>(null), teclas = useRef<SVGGElement>(null);
   const cafePedido = useRef(false), fim = useRef<ReturnType<typeof setTimeout>>(undefined);
-  const falas = equipe ? FALAS_EQUIPE : FALAS;
 
   useEffect(() => { const t = setInterval(() => setAgora(new Date()), 20_000); return () => { clearInterval(t); clearTimeout(fim.current); }; }, []);
 
@@ -127,7 +124,7 @@ export function Cena({ humor = 'normal', coberto = false, equipe = false, dica =
   const verHora = () => { const d = new Date(); setAgora(d); setVoltas((x) => x + 1); responder(`Agora são ${d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}. Eu não fecho.`); };
   const oferecer = () => { responder('Opa, obrigada! Pode ir falando.', 8000); cafePedido.current = true; setCafe(true); };
 
-  const fala = coberto ? 'Pode digitar, não estou olhando.' : humor === 'erro' ? 'Ops, confere para mim?' : humor === 'feliz' ? 'Tudo certo! Vamos lá.' : resposta || dica || (cafe ? 'Pausa para o café. Continuo aqui.' : n < 0 ? `${ola}! ${equipe ? 'Bom trabalho por aí.' : 'Eu atendo a qualquer hora.'}` : falas[n % falas.length]!);
+  const fala = coberto ? 'Pode digitar, não estou olhando.' : humor === 'erro' ? 'Ops, confere para mim?' : humor === 'feliz' ? 'Tudo certo! Vamos lá.' : resposta || dica || (cafe ? 'Pausa para o café. Continuo aqui.' : n < 0 ? `${ola}! Eu atendo a qualquer hora.` : FALAS[n % FALAS.length]!);
   const tomando = cafe && !coberto && humor === 'normal';
   const h = agora.getHours() + agora.getMinutes() / 60, dia = h >= 6 && h < 18;
   const objeto = (classe: string, nome: string, acao: () => void, desenho: ReactNode) => <button type="button" className={`objeto ${classe}`} aria-label={nome} onClick={acao}><svg viewBox="0 0 100 100" aria-hidden="true">{desenho}</svg></button>;
@@ -152,12 +149,10 @@ export function Cena({ humor = 'normal', coberto = false, equipe = false, dica =
       <Balao texto={fala} parado={pausada} aoFalar={setFalando} />
       <button type="button" className="cabeca-alvo" aria-label="Cumprimentar a atendente" onClick={cumprimentar} />
       {objeto('o-relogio', `Ver a hora, agora são ${hora}`, verHora, <><circle className="d-papel" cx="50" cy="50" r="41" />{dia ? <path className="d-cor" d="M50 17a8 8 0 100 16 8 8 0 000-16z" /> : <path className="d-cor" d="M54 19a10 10 0 108 15 9 9 0 01-8-15z" />}<path className="d-traco" d="M50 84v2M15 50h2M83 50h2" /><path className="d-traco ponteiro" style={{ transform: `rotate(${h * 30 + voltas * 360}deg)` }} d="M50 50V33" /><path className="d-traco ponteiro" style={{ transform: `rotate(${agora.getMinutes() * 6 + voltas * 1440}deg)` }} d="M50 50V23" /></>)}
-      {equipe
-        ? objeto('o-papel', 'Falar da fila', () => responder('Quem espera há mais tempo fica em cima.'), <><path className="d-papel" d="M12 20C36 14 66 15 88 19C91 36 90 52 87 66C70 69 56 69 44 68L25 85L27 67L13 65C9 50 9 34 12 20Z" /><path className="d-traco" d="M28 35C42 32 58 33 72 35M28 50C38 48 48 49 57 50" /></>)
-        : objeto('o-papel', 'Falar do boleto', () => responder('Boleto na mão: é só entrar com o CPF.'), <><path className="d-papel" d="M20 12C38 9 60 10 79 13C82 38 81 64 80 88L68 81L58 90L48 81L37 90L28 82L18 88C16 62 17 36 20 12Z" /><path className="d-traco" d="M32 28C42 26 54 27 66 28" /><path className="d-barras" d="M33 44v22M40 44v22M46 44v22M55 44v22M60 44v22M67 44v22" /></>)}
+      {objeto('o-papel', 'Falar do boleto', () => responder('Boleto na mão: é só entrar com o CPF.'), <><path className="d-papel" d="M20 12C38 9 60 10 79 13C82 38 81 64 80 88L68 81L58 90L48 81L37 90L28 82L18 88C16 62 17 36 20 12Z" /><path className="d-traco" d="M32 28C42 26 54 27 66 28" /><path className="d-barras" d="M33 44v22M40 44v22M46 44v22M55 44v22M60 44v22M67 44v22" /></>)}
       {objeto('o-cafe', 'Oferecer um café', oferecer, <><path className="d-traco" d="M72 46C92 42 92 72 69 70" /><path className="d-papel" d="M20 38C38 41 56 41 74 38C74 58 71 74 66 86C52 90 40 90 29 86C23 72 20 56 20 38Z" /><path className="d-cor" d="M21 52C38 56 56 56 73 52L71 66C56 70 38 70 24 66Z" /><path className="d-traco vapor" d="M38 27C32 20 43 16 38 8M56 27C50 20 61 16 56 8" /></>)}
       <span className="oculto" role="status">{resposta}</span>
-      <button type="button" className="icone pausar" aria-label={pausada ? 'Ligar animação' : 'Pausar animação'} onClick={() => { try { localStorage.setItem('animacao', pausada ? 'ligada' : 'parada'); } catch { /* sem armazenamento */ } setPausada(!pausada); }}><Icone nome={pausada ? 'tocar' : 'pausa'} /></button>
+      <button type="button" className="icone pausar" aria-label={pausada ? 'Ligar animação' : 'Pausar animação'} onClick={() => ligarMovimento(pausada)}><Icone nome={pausada ? 'tocar' : 'pausa'} /></button>
     </div>
   );
 }

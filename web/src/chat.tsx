@@ -2,11 +2,13 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Cartao } from '../../server/agente/cartoes.ts';
 import { api, ErroApi, hora } from './api.ts';
 import { CartaoVisual, type EstadoProposta } from './cartoes.tsx';
+import { BotaoFundo, Ceu } from './ceu.tsx';
 import { Escudo } from './entrada.tsx';
 import { Rosto } from './mascote.tsx';
 import { ACEITA, type Anexo, type Arquivo, Conteudo, Gravando, lerArquivo, LIMITE_ENVIO_MS, usarGravador } from './midia.tsx';
 import { Link } from './navegar.tsx';
-import { BotaoTema, Icone, type NomeIcone, usarFimAVista } from './pecas.tsx';
+import { Icone, type NomeIcone, usarFimAVista } from './pecas.tsx';
+import { BotaoTema } from './tema.tsx';
 
 interface Msg { id: number; idCliente: string | null; autor: 'associado' | 'assistente' | 'atendente' | 'sistema'; texto: string; cartao: Cartao | null; anexo: Anexo | null; em: string }
 export interface Estado { identificado: boolean; esperandoCodigo: boolean; status: 'bot' | 'fila' | 'humano' | 'encerrada'; atendente: string | null; primeiroNome: string | null; digitando: boolean; posicao: number | null; propostas: EstadoProposta[]; mensagens: Msg[]; atualizadas: Pick<Msg, 'id' | 'texto' | 'anexo'>[] }
@@ -131,6 +133,7 @@ export function Chat() {
   const encerrar = () => api('/api/conversa/encerrar', { corpo: {} }).then(buscar).catch(() => setAviso('Não consegui encerrar. Tente de novo.'));
   return (
     <div className="area-associado">
+      <Ceu />
       <aside className="lateral" aria-label="Sua conta">
         <Link href="/" className="marca"><Escudo />Central de mensalidades</Link>
         <section className={`identidade ${estado?.identificado ? 'ok' : ''}`}>
@@ -141,7 +144,7 @@ export function Chat() {
         <section><h2>Atalhos</h2>{status === 'encerrada' ? <p className="menor">Comece outra conversa para usar.</p> : sugestoes}</section>
         <section className="seguranca"><h2>Sua segurança</h2><p>Ninguém da associação pede o seu código por telefone. O acordo só vale depois que você confirma aqui.</p></section>
       </aside>
-      <div className="chat">
+      <main className="chat">
         <header className="topo">
           <span className="retrato">{status === 'humano' ? <Icone nome="fone" /> : <Rosto />}</span>
           <div>
@@ -149,13 +152,13 @@ export function Chat() {
             <p>{status === 'humano' ? 'Pessoa da nossa equipe' : status === 'fila' ? 'Na fila do atendimento' : status === 'encerrada' ? 'Conversa encerrada' : <><i className="ponto" />{estado?.identificado ? `Atendendo ${estado.primeiroNome}` : 'Online 24 horas'}</>}</p>
           </div>
           {demo && <a className="discreto" href="/simulador" target="_blank" rel="noreferrer" aria-label="Abrir o simulador de mensagens">Simulador</a>}
-          <BotaoTema />
+          <BotaoFundo /><BotaoTema />
           {status === 'bot' && mensagens.length > 0 && <button type="button" className="botao pequeno fantasma" onClick={encerrar}>Encerrar</button>}
         </header>
         {semRede && <p className="faixa alerta" role="alert">Sem conexão. Tentando de novo; suas mensagens estão guardadas aqui.</p>}
         {status === 'fila' && <p className="faixa" role="status">{estado?.posicao === 1 ? 'Você é a próxima pessoa da fila.' : `Você é a ${estado?.posicao}ª pessoa da fila.`} Pode fechar e voltar: a conversa continua aqui.</p>}
 
-        <main className="mensagens" tabIndex={0} role="log" aria-live="polite" aria-busy={digitando}>
+        <div className="mensagens" tabIndex={0} role="log" aria-live="polite" aria-busy={digitando}>
           {carregando && <div className="esqueleto" role="status"><span className="oculto">Abrindo a conversa</span><i /><i /><i /></div>}
           {vazia && (
             <div className="inicio">
@@ -183,7 +186,7 @@ export function Chat() {
         {digitando && <div className="msg assistente digitando"><span className="oculto">O assistente está digitando</span><i /><i /><i /></div>}
         {semPedido && !vazia && sugestoes}
         <div ref={fim} />
-      </main>
+      </div>
 
       {aviso && <p className="faixa alerta" role="alert">{aviso}</p>}
       {status === 'encerrada' ? (
@@ -202,7 +205,7 @@ export function Chat() {
           </>}
         </form>
       )}
-      </div>
+      </main>
     </div>
   );
 }

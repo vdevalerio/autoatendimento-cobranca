@@ -1,11 +1,15 @@
 import { useCallback, useEffect, useState } from 'react';
 import { api } from '../api.ts';
-import { Avatar, Icone, Modal, Selo } from '../pecas.tsx';
+import { avisar } from '../avisos.tsx';
+import { Avatar, Falha, Icone, Modal, Selo } from '../pecas.tsx';
+import { type Coluna, Tabela } from '../tabela.tsx';
 import type { PropsTela } from './casca.tsx';
 import type { Perfil } from './perfis.tsx';
 
 interface Usuario { id: string; nome: string; email: string; ativo: boolean; trocarSenha: boolean; ultimoAcesso: string | null; perfil: { id: string; nome: string; cor: string } }
-const quando = (d: string | null) => (d ? new Date(d).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : 'nunca entrou');
+const formatoData = new Intl.DateTimeFormat('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+const quando = (d: string) => formatoData.format(new Date(d));
+const situacao = (x: Usuario) => (!x.ativo ? 'Desativada' : x.trocarSenha ? 'Falta criar a senha' : 'Ativa');
 
 export function Equipe({ eu, pode, aoErro }: PropsTela) {
   const [lista, setLista] = useState<Usuario[] | null>(null);
@@ -17,7 +21,6 @@ export function Equipe({ eu, pode, aoErro }: PropsTela) {
   const [senha, setSenha] = useState<{ nome: string; email: string; senha: string } | null>(null);
   const [copiou, setCopiou] = useState(false);
   const [redefinir, setRedefinir] = useState<Usuario | null>(null);
-  const [busca, setBusca] = useState('');
 
   const carregar = useCallback(async () => {
     try { const [u, p] = await Promise.all([api<Usuario[]>('/api/usuarios'), api<{ perfis: Perfil[] }>('/api/perfis')]); setLista(u); setPerfis(p.perfis); setErro(''); } catch (e) { setErro(aoErro(e)); }
@@ -28,31 +31,22 @@ export function Equipe({ eu, pode, aoErro }: PropsTela) {
   const alcanca = (id: string) => perfis.find((p) => p.id === id)?.permissoes.every(pode) ?? false;
   const abrir = (u: Usuario | 'novo') => { setErroForm(''); setEditando(u); };
   const mostrarSenha = (s: { nome: string; email: string; senha: string }) => { setCopiou(false); setSenha(s); };
-  const termo = busca.trim().toLowerCase();
-  const visiveis = lista?.filter((u) => !termo || `${u.nome} ${u.email} ${u.perfil.nome}`.toLowerCase().includes(termo));
+  const colunas: Coluna<Usuario>[] = [
+    { id: 'pessoa', titulo: 'Pessoa', valor: (x) => x.nome, celula: (x) => <span className="pessoa"><Avatar nome={x.nome} cor={x.perfil.cor} /><span><strong>{x.nome}{x.id === eu.id && ' (você)'}</strong><span className="menor">{x.email}</span></span></span> },
+    { id: 'perfil', titulo: 'Perfil', valor: (x) => x.perfil.nome, filtro: (x) => x.perfil.nome, celula: (x) => <Selo cor={x.perfil.cor}>{x.perfil.nome}</Selo> },
+    { id: 'situacao', titulo: 'Situação', valor: situacao, filtro: situacao },
+    { id: 'acesso', titulo: 'Último acesso', valor: (x) => (x.ultimoAcesso ? +new Date(x.ultimoAcesso) : null), celula: (x) => (x.ultimoAcesso ? <time dateTime={x.ultimoAcesso}>{quando(x.ultimoAcesso)}</time> : 'nunca entrou') },
+    { id: 'acoes', titulo: <span className="oculto">Ações</span>, celula: (x) => alcanca(x.perfil.id) && <><button type="button" className="icone" aria-label={`Editar ${x.nome}`} title="Editar" onClick={() => abrir(x)}><Icone nome="editar" /></button>{x.id !== eu.id && <button type="button" className="icone" aria-label={`Gerar nova senha para ${x.nome}`} title="Gerar nova senha" onClick={() => { setErroForm(''); setRedefinir(x); }}><Icone nome="chave" /></button>}</> },
+  ];
   const u = editando === 'novo' ? null : editando;
   const souEu = u?.id === eu.id;
 
   return (
     <main className="pagina larga">
       <header className="cabecalho"><div><h1>Equipe</h1><p>Cada pessoa entra com o próprio e-mail. O perfil define o que ela vê e faz.</p></div><button type="button" className="botao" onClick={() => abrir('novo')}><Icone nome="mais" />Adicionar pessoa</button></header>
-      {erro && <p className="faixa alerta" role="alert">{erro}</p>}
-      {!visiveis ? !erro && <div className="esqueleto" role="status"><span className="oculto">Carregando</span><i /><i /><i /></div> : (
-        <section className="bloco sem-margem">
-          <div className="ferramentas"><label className="busca"><Icone nome="busca" /><input type="search" placeholder="Nome, e-mail ou perfil" aria-label="Buscar pessoa" value={busca} onChange={(e) => setBusca(e.target.value)} /></label></div>
-          <table className="dados">
-            <thead><tr><th scope="col">Pessoa</th><th scope="col">Perfil</th><th scope="col">Situação</th><th scope="col">Último acesso</th><th scope="col"><span className="oculto">Ações</span></th></tr></thead>
-            <tbody>{visiveis.map((x) => (
-              <tr key={x.id} className={x.ativo ? '' : 'inativa'}>
-                <th scope="row"><span className="pessoa"><Avatar nome={x.nome} cor={x.perfil.cor} /><span><strong>{x.nome}{x.id === eu.id && ' (você)'}</strong><span className="menor">{x.email}</span></span></span></th>
-                <td data-rotulo="Perfil"><Selo cor={x.perfil.cor}>{x.perfil.nome}</Selo></td>
-                <td data-rotulo="Situação">{!x.ativo ? 'Desativada' : x.trocarSenha ? 'Falta criar a senha' : 'Ativa'}</td>
-                <td data-rotulo="Último acesso">{quando(x.ultimoAcesso)}</td>
-                <td className="fim">{alcanca(x.perfil.id) && <><button type="button" className="icone" aria-label={`Editar ${x.nome}`} onClick={() => abrir(x)}><Icone nome="editar" /></button>{x.id !== eu.id && <button type="button" className="icone" aria-label={`Gerar nova senha para ${x.nome}`} onClick={() => { setErroForm(''); setRedefinir(x); }}><Icone nome="chave" /></button>}</>}</td>
-              </tr>))}</tbody>
-          </table>
-          {!visiveis.length && <p className="menor centro vaga">Ninguém encontrado.</p>}
-        </section>
+      {erro && <Falha texto={erro} tentar={carregar} />}
+      {!lista ? !erro && <div className="esqueleto" role="status"><span className="oculto">Carregando</span><i /><i /><i /></div> : (
+        <section className="bloco sem-margem"><Tabela titulo="Pessoas da equipe" itens={lista} colunas={colunas} chave={(x) => x.id} ordem="pessoa" busca={(x) => `${x.nome} ${x.email} ${x.perfil.nome}`} dicaBusca="Nome, e-mail ou perfil" classeLinha={(x) => (x.ativo ? '' : 'inativa')} /></section>
       )}
 
       {editando && <Modal titulo={u ? `Editar ${u.nome}` : 'Adicionar pessoa'} aoFechar={() => setEditando(null)}>
@@ -64,7 +58,7 @@ export function Equipe({ eu, pode, aoErro }: PropsTela) {
           try {
             if (u) await api(`/api/usuarios/${u.id}`, { metodo: 'PUT', corpo });
             else mostrarSenha({ nome: String(corpo.nome), email: String(corpo.email), senha: (await api<{ senha: string }>('/api/usuarios', { corpo })).senha });
-            setEditando(null); await carregar();
+            setEditando(null); avisar(u ? `${String(corpo.nome)}: dados salvos.` : `${String(corpo.nome)} entrou na equipe.`); await carregar();
           } catch (x) { setErroForm(aoErro(x)); }
           setOcupado(false);
         }}>

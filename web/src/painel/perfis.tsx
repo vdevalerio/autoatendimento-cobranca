@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useState } from 'react';
 import { CORES, normalizar, type Permissao, PERMISSOES, type Tela, TELAS, telaInicial, TODAS } from '../../../server/acesso/permissoes.ts';
 import { api } from '../api.ts';
-import { Icone, Modal, Selo } from '../pecas.tsx';
+import { avisar } from '../avisos.tsx';
+import { Falha, Icone, Modal, Selo } from '../pecas.tsx';
+import { type Coluna, Tabela } from '../tabela.tsx';
 import type { PropsTela } from './casca.tsx';
 
 export interface Perfil { id: string; nome: string; descricao: string; cor: string; permissoes: Permissao[]; inicio: string; protegido: boolean; usuarios: number }
@@ -53,10 +55,16 @@ export function Perfis({ eu, pode, aoErro }: PropsTela) {
   const carregar = useCallback(() => api<{ perfis: Perfil[] }>('/api/perfis').then((r) => { setLista(r.perfis); setErro(''); }, (e) => setErro(aoErro(e))), [aoErro]);
   useEffect(() => { document.title = 'Perfis de acesso'; void carregar(); }, [carregar]);
   const travado = (p: Perfil) => (p.protegido ? 'Fixo, para nunca faltar quem administre.' : p.id === eu.perfil.id ? 'É o seu perfil. Outra pessoa precisa editar.' : !p.permissoes.every(pode) ? 'Pode mais do que você.' : null);
+  const colunas: Coluna<Permissao>[] = [
+    { id: 'permissao', titulo: 'Permissão', valor: (x) => PERMISSOES[x].nome },
+    { id: 'grupo', titulo: 'Área', valor: (x) => PERMISSOES[x].grupo, filtro: (x) => PERMISSOES[x].grupo },
+    ...(lista ?? []).map((p): Coluna<Permissao> => ({ id: p.id, titulo: <Selo cor={p.cor}>{p.nome}</Selo>, nome: p.nome, valor: (x) => (p.permissoes.includes(x) ? 0 : 1),
+      celula: (x) => (p.permissoes.includes(x) ? <span className="sim"><Icone nome="certo" /><span className="oculto">Sim</span></span> : <span className="nao">Não</span>) })),
+  ];
   return (
     <main className="pagina larga">
       <header className="cabecalho"><div><h1>Perfis de acesso</h1><p>Crie quantos precisar. A mudança vale na hora, até para quem já está no painel.</p></div><button type="button" className="botao" onClick={() => setEditando(NOVO)}><Icone nome="mais" />Novo perfil</button></header>
-      {erro && <p className="faixa alerta" role="alert">{erro}</p>}
+      {erro && <Falha texto={erro} tentar={carregar} />}
       {!lista ? !erro && <div className="esqueleto" role="status"><span className="oculto">Carregando</span><i /><i /><i /></div> : <>
         <ul className="fichas">{lista.map((p) => { const motivo = travado(p); return (
           <li key={p.id}>
@@ -68,14 +76,11 @@ export function Perfis({ eu, pode, aoErro }: PropsTela) {
               {p.permissoes.every(pode) && <button type="button" className="icone" aria-label={`Duplicar ${p.nome}`} title="Duplicar" onClick={() => setEditando({ nome: `${p.nome} (cópia)`.slice(0, 40), descricao: p.descricao, cor: p.cor, permissoes: p.permissoes, inicio: p.inicio })}><Icone nome="copiar" /></button>}</footer>
           </li>); })}</ul>
         <section className="bloco sem-margem"><h2>Quem pode o quê</h2>
-          <div className="rolagem" tabIndex={0} role="region" aria-label="Tabela de permissões por perfil"><table className="matriz">
-            <thead><tr><th scope="col">Permissão</th>{lista.map((p) => <th key={p.id} scope="col"><Selo cor={p.cor}>{p.nome}</Selo></th>)}</tr></thead>
-            <tbody>{TODAS.map((x) => <tr key={x}><th scope="row">{PERMISSOES[x].nome}<span className="menor">{PERMISSOES[x].grupo}</span></th>{lista.map((p) => <td key={p.id}>{p.permissoes.includes(x) ? <span className="sim"><Icone nome="certo" /><span className="oculto">Sim</span></span> : <span className="nao">Não</span>}</td>)}</tr>)}</tbody>
-          </table></div></section>
+          <Tabela titulo="Permissões por perfil" classe="matriz" itens={TODAS} colunas={colunas} chave={(x) => x} busca={(x) => `${PERMISSOES[x].nome} ${PERMISSOES[x].grupo}`} dicaBusca="Buscar permissão" /></section>
       </>}
-      {editando && <Editor inicial={editando} pode={pode} aoErro={aoErro} aoFechar={() => setEditando(null)} aoSalvar={() => { setEditando(null); void carregar(); }} />}
+      {editando && <Editor inicial={editando} pode={pode} aoErro={aoErro} aoFechar={() => setEditando(null)} aoSalvar={() => { avisar(editando.id ? 'Perfil salvo. Já vale para quem está no painel.' : 'Perfil criado.'); setEditando(null); void carregar(); }} />}
       {apagar && <Modal titulo={`Apagar o perfil ${apagar.nome}?`} aoFechar={() => setApagar(null)}><div className="formulario"><p>Ninguém usa este perfil. Não dá para desfazer.</p>
-        <div className="linha-acoes"><button type="button" className="botao perigo" onClick={async () => { try { await api(`/api/perfis/${apagar.id}`, { metodo: 'DELETE' }); await carregar(); } catch (e) { setErro(aoErro(e)); } setApagar(null); }}>Apagar perfil</button><button type="button" className="botao fantasma" onClick={() => setApagar(null)}>Cancelar</button></div></div></Modal>}
+        <div className="linha-acoes"><button type="button" className="botao perigo" onClick={async () => { try { await api(`/api/perfis/${apagar.id}`, { metodo: 'DELETE' }); avisar(`Perfil ${apagar.nome} apagado.`); await carregar(); } catch (e) { setErro(aoErro(e)); } setApagar(null); }}>Apagar perfil</button><button type="button" className="botao fantasma" onClick={() => setApagar(null)}>Cancelar</button></div></div></Modal>}
     </main>
   );
 }

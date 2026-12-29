@@ -3,9 +3,13 @@ import { api, ErroApi, hora } from './api.ts';
 import { type CodigoDemo, PESSOAS } from './demo.ts';
 import { ACEITA, type Anexo, type Arquivo, Conteudo, lerArquivo, LIMITE_ENVIO_MS } from './midia.tsx';
 import { Icone } from './pecas.tsx';
+import { type Coluna, Tabela } from './tabela.tsx';
 
 interface CanalDemo { id: string; nome: string; ativo: boolean; exemplo: string }
 interface Fala { id: string; de: 'pessoa' | 'atendimento'; texto: string; em: string; anexo: Anexo | null }
+
+type Pessoa = (typeof PESSOAS)[number];
+const COLUNAS: Coluna<Pessoa>[] = [{ id: 'nome', titulo: 'Nome', valor: (p) => p[0] }, { id: 'cpf', titulo: 'CPF', valor: (p) => p[1], celula: (p) => <span className="cpf">{p[1]}</span> }, { id: 'caso', titulo: 'Caso', valor: (p) => p[2] }];
 
 /** Faz o papel do celular do associado: conversa por um canal sem credencial e mostra os códigos. */
 export function Simulador() {
@@ -65,7 +69,7 @@ export function Simulador() {
       </section>
       <section className="bloco"><h2>Códigos de identidade</h2><p className="menor">Vão para o contato do cadastro, não para quem está escrevendo.</p>
         <div className="aparelho" aria-live="polite">{codigos.length ? codigos.map((s) => <article key={s.id}><span className="menor">Para {s.destino}, {hora(s.em)}</span><p>{s.texto}</p></article>) : <p className="menor centro">Nenhum código ainda. Informe um CPF em qualquer conversa.</p>}</div></section>
-      <section className="bloco"><h2>CPFs fictícios</h2><table><tbody>{PESSOAS.map(([n, c, o]) => <tr key={c}><th scope="row">{n}</th><td className="cpf">{c}</td><td>{o}</td></tr>)}</tbody></table></section>
+      <section className="bloco sem-margem"><h2>CPFs fictícios</h2><Tabela titulo="CPFs fictícios" itens={PESSOAS as unknown as Pessoa[]} colunas={COLUNAS} chave={(p) => p[1]} busca={(p) => p.join(' ')} dicaBusca="Nome, CPF ou caso" /></section>
     </main>
   );
 }
