@@ -2,7 +2,7 @@
 
 Pedidos do autor ao Claude Code, tirados do histórico da ferramenta e copiados como foram digitados, com os erros de digitação. Abaixo de cada um está o que saiu dele. Os números de erro são os do [registro](README.md).
 
-**O que não está aqui:** aprovações curtas ("sim", "pode", "continue"), pedidos de commit, envio ao GitHub e limpeza, e mensagens reenviadas com pequenas mudanças, das quais ficou a última. Entre colchetes está o que foi trocado: imagens, fotos pessoais, endereços de sites e a resposta de outra pessoa.
+**O que não está aqui:** aprovações curtas ("sim", "pode", "continue"), pedidos de commit, envio ao GitHub e limpeza, e mensagens reenviadas com pequenas mudanças, das quais ficou a última. Reticências entre colchetes marcam um trecho sobre o que publicar. Entre colchetes também está o que foi trocado: imagens, fotos pessoais, endereços de sites e a resposta de outra pessoa.
 
 ## 28/12, tarde: primeira versão
 
@@ -269,3 +269,21 @@ Pedidos do autor ao Claude Code, tirados do histórico da ferramenta e copiados 
 > Completar o ia-log/ com os prompts reais e os erros que você percebeu.
 
 *Resultado:* Este registro.
+
+**09:47**
+
+> [...] estou testando os chats e parece que nada esta funcionando [imagem]
+
+*Resultado:* Banco reparado. Duas migrações tinham sido editadas depois de aplicadas.
+
+**10:20**
+
+> com o que temos até aqui, quais melhorias podemos fazer em ordem de importância?
+
+*Resultado:* Lista de nove melhorias. O autor aprovou oito e deixou de fora a medição com a OpenAI, por não ter chave.
+
+**10:34**
+
+> pode fazer do 1 ao 7, ignora o 8 pois nao tenho chave, e faz o 9 também [...]
+
+*Resultado:* Regra para furto, trava de migração, acordo na frente da fila, espera menor para pedido inteiro, motores opcionais e o fluxo do acordo conferido no navegador.
