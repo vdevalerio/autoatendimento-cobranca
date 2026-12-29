@@ -2,6 +2,7 @@ import { semearUsuarios } from './acesso/usuarios.ts';
 import { abrirBanco, migrar } from './banco.ts';
 import { Entregador } from './canais/entregador.ts';
 import { config } from './config.ts';
+import { Midias } from './conversa/midias.ts';
 import { Processador } from './conversa/processador.ts';
 import { ClienteErp } from './erp/cliente.ts';
 import { ConsultaErp } from './erp/consulta.ts';
@@ -23,10 +24,12 @@ if (!erpUrl) {
 const servicos = { banco, consulta: new ConsultaErp(new ClienteErp(erpUrl)), etapas: fabricaDeEtapas(banco) };
 const processador = new Processador(servicos);
 const entregador = new Entregador(banco);
+const midias = new Midias(servicos);
 const app = await criarApp(servicos);
 await app.listen({ port: config.porta, host: config.host });
 processador.iniciar();
 entregador.iniciar();
+midias.iniciar();
 void servicos.etapas().catch(() => {}); // já começa a carregar o modelo local, se houver
 console.log(`\n  Associado   http://localhost:${config.porta}\n  Equipe      http://localhost:${config.porta}/equipe${config.demo ? `\n  Simulador   http://localhost:${config.porta}/simulador` : ''}\n`);
 
@@ -36,6 +39,7 @@ for (const sinal of ['SIGINT', 'SIGTERM'] as const) {
     if (saindo) return;
     saindo = true;
     await app.close();
+    await midias.parar();
     await processador.parar(); // termina os turnos em andamento
     await entregador.parar();
     await banco.end();

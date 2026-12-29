@@ -61,6 +61,7 @@ export class Processador {
   private async pegar(): Promise<Conversa | null> {
     return (await this.s.banco.query(`UPDATE conversas SET trava=$1, trava_ate=now()+interval '90 seconds' WHERE id=(
       SELECT id FROM conversas WHERE processar_em<=now() AND status='bot' AND (trava IS NULL OR trava_ate<now())
+        AND NOT EXISTS (SELECT 1 FROM anexos a WHERE a.conversa_id=conversas.id AND a.tipo LIKE 'audio/%' AND a.estado IN ('baixar','transcrever')) -- espera o áudio virar texto
       ORDER BY processar_em FOR UPDATE SKIP LOCKED LIMIT 1) RETURNING *`, [randomUUID()])).rows[0] ?? null;
   }
 

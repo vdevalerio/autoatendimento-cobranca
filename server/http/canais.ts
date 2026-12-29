@@ -5,8 +5,10 @@ import { receberDoCanal } from '../canais/entrada.ts';
 import { canalPorId } from '../canais/registro.ts';
 import { Recusado } from '../canais/tipos.ts';
 import { config } from '../config.ts';
-import { ErroPedido, type Servicos } from '../conversa/conversa.ts';
+import { ANEXO_DA_MENSAGEM, ErroPedido, type Servicos } from '../conversa/conversa.ts';
+import { classeDe, MAIOR_CORPO } from '../dominio/midia.ts';
 import { log } from '../log.ts';
+import { Arquivo, conferirArquivo, enviarArquivo } from './arquivo.ts';
 import { exigir, limitePorIp } from './sessao.ts';
 
 const Valores = z.record(z.string().max(60), z.string().max(2000));
@@ -70,16 +72,23 @@ export function rotasCanais(app: FastifyInstance, s: Servicos): void {
   app.get<PorId & { Querystring: { contato?: string } }>('/api/demo/canais/:canal', async (req) => {
     await simulavel(req.params.canal);
     return (await b.query(`SELECT * FROM (
-      SELECT 'm'||m.id AS id, 'pessoa' AS de, m.texto, m.criada_em AS em, m.id AS ordem FROM mensagens m JOIN conversas c ON c.id=m.conversa_id WHERE c.canal=$1 AND c.contato=$2 AND m.autor='associado'
+      SELECT 'm'||m.id AS id, 'pessoa' AS de, m.texto, m.criada_em AS em, m.id AS ordem, ${ANEXO_DA_MENSAGEM} FROM mensagens m JOIN conversas c ON c.id=m.conversa_id WHERE c.canal=$1 AND c.contato=$2 AND m.autor='associado'
       UNION ALL
-      SELECT 'e'||e.id, 'atendimento', e.texto, e.criada_em, e.mensagem_id FROM entregas e JOIN conversas c ON c.id=e.conversa_id WHERE c.canal=$1 AND c.contato=$2 AND e.mensagem_id IS NOT NULL AND e.estado='simulada'
+      SELECT 'e'||e.id, 'atendimento', e.texto, e.criada_em, e.mensagem_id, (SELECT json_build_object('id', a.id, 'tipo', a.tipo, 'nome', a.nome, 'estado', a.estado, 'aberto', true) FROM anexos a WHERE a.id=e.anexo_id) FROM entregas e JOIN conversas c ON c.id=e.conversa_id WHERE c.canal=$1 AND c.contato=$2 AND e.mensagem_id IS NOT NULL AND e.estado='simulada'
       ORDER BY ordem DESC, id DESC LIMIT 100) x ORDER BY ordem, id`, [req.params.canal, String(req.query.contato ?? '')])).rows;
   });
-  app.post<PorId>('/api/demo/canais/:canal', async (req, r) => {
+  app.get<{ Params: { id: string } }>('/api/demo/anexos/:id', async (req, r) => {
+    const a = (await b.query('SELECT c.canal, a.tipo, a.nome, a.dados FROM anexos a JOIN conversas c ON c.id=a.conversa_id WHERE a.id=$1 AND a.dados IS NOT NULL AND c.contato IS NOT NULL', [z.uuid().parse(req.params.id)])).rows[0];
+    if (!a) throw new ErroPedido(404, 'Arquivo não encontrado.');
+    await simulavel(a.canal);
+    return enviarArquivo(req, r, a);
+  });
+  app.post<PorId>('/api/demo/canais/:canal', { bodyLimit: MAIOR_CORPO }, async (req, r) => {
     limite(req);
     const c = await simulavel(req.params.canal);
-    const m = z.object({ id: z.uuid(), contato: z.string().trim().min(3).max(120), nome: z.string().max(80).optional(), texto: z.string().max(4000) }).parse(req.body);
-    await receberDoCanal(s, c.id, { contato: m.contato, nome: m.nome, idExterno: m.id, texto: m.texto });
+    const m = z.object({ id: z.uuid(), contato: z.string().trim().min(3).max(120), nome: z.string().max(80).optional(), texto: z.string().max(4000).default(''), anexo: Arquivo.optional(), avulso: z.enum(['figurinha', 'outro']).optional() }).parse(req.body);
+    const arquivo = m.anexo && conferirArquivo(m.anexo);
+    await receberDoCanal(s, c.id, { contato: m.contato, nome: m.nome, idExterno: m.id, texto: m.texto, avulso: m.avulso, midia: arquivo && { ...arquivo, classe: classeDe(arquivo.tipo) } });
     return r.code(202).send({ ok: true });
   });
 }

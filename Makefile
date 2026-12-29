@@ -10,7 +10,7 @@ FONTES_WEB := web/index.html web/vite.config.ts $(shell find web/src -type f)
 # Opções do "make avaliar"
 OPCOES_EVAL := $(if $(casos),--casos=$(casos)) $(if $(vezes),--vezes=$(vezes)) $(if $(paralelo),--paralelo=$(paralelo)) $(if $(etapas),--etapas=$(etapas)) $(if $(sem-ia),--sem-ia)
 
-.PHONY: ajuda setup iniciar dev testar tipos checar avaliar modelo-local senhas banco psql logs parar apagar-banco
+.PHONY: ajuda setup iniciar dev testar tipos checar avaliar modelo-local audio-local senhas banco psql logs parar apagar-banco
 
 ajuda: ## Mostra esta lista
 	@awk -F ':.*## ' '/^[a-z-]+:.*## / { printf "  make %-14s %s\n", $$1, $$2 }' Makefile
@@ -44,6 +44,13 @@ modelo-local: ## Baixa e liga o modelo local (2,5 GB); depois ative no painel
 	@docker compose --profile local exec ollama ollama pull $(modelo)
 	@echo 'Pronto. No painel, em Inteligência artificial, ligue "Modelo local" e teste.'
 
+voz ?= Systran/faster-whisper-small
+audio-local: ## Baixa e liga a transcrição de áudio local; depois ative no painel
+	@docker compose --profile audio run --rm --no-deps -T -e HF_HUB_OFFLINE=0 --entrypoint /home/ubuntu/speaches/.venv/bin/python audio -c "from huggingface_hub import snapshot_download as b; b('$(voz)')" || { echo 'O modelo de voz não baixou. Confira se os contêineres do Docker têm acesso à internet.'; exit 1; }
+	@docker compose --profile audio up -d audio
+	@for i in $$(seq 90); do curl -sf http://127.0.0.1:8000/health >/dev/null && exit 0; sleep 1; done; echo 'O serviço de áudio não subiu. Veja: docker compose --profile audio logs audio'; exit 1
+	@echo 'Pronto. No painel, em Inteligência artificial, ligue o áudio no servidor local e teste.'
+
 senhas: .env ## Mostra os acessos iniciais da equipe
 	@sed -nE -e 's/^ADMIN_SENHA=/admin@associacao.local      /p' -e 's/^ATENDENTE_SENHA=/atendente@associacao.local  /p' .env
 	@echo '(senhas iniciais; quem já trocou no painel usa a nova)'
@@ -57,8 +64,8 @@ psql: banco ## Abre o banco no psql
 logs: ## Acompanha o log do Postgres
 	@docker compose logs -f --tail=50 postgres
 
-parar: ## Para o Postgres e o modelo local, sem apagar nada
-	@docker compose --profile local stop
+parar: ## Para o Postgres e os modelos locais, sem apagar nada
+	@docker compose --profile local --profile audio stop
 
 apagar-banco: ## Apaga o banco, com conversas e chave da IA (pede confirmação)
 	@printf 'Isso apaga as conversas e a configuração da IA. Digite "apagar" para confirmar: '; \

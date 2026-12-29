@@ -1,12 +1,13 @@
 import type { Banco } from '../banco.ts';
 import { config } from '../config.ts';
+import { nomeSeguro } from '../dominio/midia.ts';
 import { log } from '../log.ts';
 import { dadosDe } from './config.ts';
 import { canalPorId } from './registro.ts';
 import { FalhaCanal } from './tipos.ts';
 
 const LACOS = 4, MAX_TENTATIVAS = 5;
-interface Entrega { id: string; conversa_id: string; canal: string; destino: string; texto: string; tentativas: number }
+interface Entrega { id: string; conversa_id: string; canal: string; destino: string; texto: string; anexo_id: string | null; tentativas: number }
 
 /**
  * Esvazia a caixa de saída. Em cada conversa, a mensagem seguinte só sai depois da anterior.
@@ -38,7 +39,11 @@ export class Entregador {
     try {
       const canal = canalPorId(e.canal), dados = canal && (await dadosDe(this.banco, e.canal));
       if (!canal || !dados) { await (config.demo ? fim('simulada') : fim('falhou', 'O canal está desligado.')); return true; }
-      await canal.enviar(dados, e.destino, e.texto);
+      if (e.anexo_id) {
+        if (!canal.enviarMidia) throw new FalhaCanal(`${canal.nome} não envia arquivos.`, true);
+        const a = (await this.banco.query('SELECT tipo, nome, dados FROM anexos WHERE id=$1', [e.anexo_id])).rows[0];
+        await canal.enviarMidia(dados, e.destino, { tipo: a.tipo, nome: nomeSeguro(a.nome, a.tipo), dados: a.dados });
+      } else await canal.enviar(dados, e.destino, e.texto);
       await fim('enviada');
     } catch (erro) {
       const msg = erro instanceof FalhaCanal ? erro.message : 'Falha interna ao enviar.';

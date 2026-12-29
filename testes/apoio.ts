@@ -4,6 +4,7 @@ import { semearUsuarios } from '../server/acesso/usuarios.ts';
 import { abrirBanco, migrar } from '../server/banco.ts';
 import { Entregador } from '../server/canais/entregador.ts';
 import { config } from '../server/config.ts';
+import { Midias } from '../server/conversa/midias.ts';
 import { Processador } from '../server/conversa/processador.ts';
 import type { Servicos } from '../server/conversa/conversa.ts';
 import { ClienteErp } from '../server/erp/cliente.ts';
@@ -32,15 +33,16 @@ export async function subir(erp: Partial<Comportamento> = {}) {
   const modelo: ModeloIa = { id: 'falso', precos: { entrada: 1, saida: 1 },
     gerar: async (p) => { pedidos.push(structuredClone(p)); return { texto: '', chamadas: [], uso: USO, ...(await ia.roteiro(p)) }; } };
   // Só a API por padrão: cada teste liga a etapa que quer ver.
-  const etapas: Etapas = { regras: false, local: null, api: modelo };
+  const etapas: Etapas = { regras: false, local: null, api: modelo, ouvintes: [] };
   const servicos: Servicos = { banco, consulta: new ConsultaErp(new ClienteErp(url)), etapas: async () => etapas };
   const processador = new Processador(servicos);
   const entregador = new Entregador(banco, 20);
+  const midias = new Midias(servicos, 20);
   const app = await criarApp(servicos);
-  processador.iniciar(); entregador.iniciar();
+  processador.iniciar(); entregador.iniciar(); midias.iniciar();
   return { app, banco, sim, ia, etapas, modelo, pedidos, servicos, processador,
     async derrubar() {
-      await processador.parar(); await entregador.parar(); await app.close(); await sim.app.close();
+      await midias.parar(); await processador.parar(); await entregador.parar(); await app.close(); await sim.app.close();
       await banco.query(`DROP SCHEMA ${esquema} CASCADE`); await banco.end();
     } };
 }
@@ -64,7 +66,7 @@ export class Cliente {
     this.cookie = String(r.headers['set-cookie']).split(';')[0]!;
     return this;
   }
-  mandar(texto: string, id = randomUUID(), anexo?: { tipo: string; base64: string }) {
+  mandar(texto: string, id = randomUUID(), anexo?: { tipo: string; base64: string; nome?: string }) {
     return this.app.inject({ method: 'POST', url: '/api/conversa/mensagens', headers: { cookie: this.cookie }, payload: { id, texto, anexo } });
   }
   async ver() { return (await this.app.inject({ url: '/api/conversa', headers: { cookie: this.cookie } })).json(); }

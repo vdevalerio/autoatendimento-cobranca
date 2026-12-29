@@ -2,6 +2,8 @@ import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import type { Servicos } from '../conversa/conversa.ts';
 import * as painel from '../conversa/painel.ts';
+import { MAIOR_CORPO } from '../dominio/midia.ts';
+import { Arquivo, conferirArquivo } from './arquivo.ts';
 import { exigir } from './sessao.ts';
 
 const Id = z.object({ id: z.uuid() });
@@ -18,6 +20,13 @@ export function rotasPainel(app: FastifyInstance, s: Servicos): void {
     return r.code(201).send({ id: await painel.abrirChamado(b, eu, d) });
   });
 
+  app.post('/api/painel/conversas/:id/mensagens', { bodyLimit: MAIOR_CORPO, onRequest: async (req) => { await exigir(b, req, 'conversas.atender'); } }, async (req) => {
+    const eu = await exigir(b, req, 'conversas.atender');
+    const m = z.object({ texto: z.string().trim().max(2000).default(''), anexo: Arquivo.optional() }).refine((x) => x.texto || x.anexo).parse(req.body);
+    await painel.responder(b, Id.parse(req.params).id, eu, m.texto, m.anexo && conferirArquivo(m.anexo));
+    return { ok: true };
+  });
+
   const acao = (nome: string, f: (id: string, quem: painel.Quem, corpo: unknown) => Promise<void>) =>
     app.post(`/api/painel/conversas/:id/${nome}`, async (req) => {
       const eu = await exigir(b, req, 'conversas.atender');
@@ -25,7 +34,6 @@ export function rotasPainel(app: FastifyInstance, s: Servicos): void {
       return { ok: true };
     });
   acao('assumir', (id, a) => painel.assumir(b, id, a));
-  acao('mensagens', (id, a, corpo) => painel.responder(b, id, a, z.object({ texto: z.string().trim().min(1).max(2000) }).parse(corpo).texto));
   acao('devolver', (id, a) => painel.devolver(b, id, a));
   acao('encerrar', (id, a) => painel.finalizar(b, id, a));
   acao('acordo', (id, a, corpo) => {

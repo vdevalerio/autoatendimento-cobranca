@@ -5,8 +5,8 @@ export type Banco = pg.Pool;
 export type Executor = pg.Pool | pg.PoolClient;
 
 /** `esquema` separa os evals dos dados reais: conversa de teste nunca cai na fila do atendente. */
-export function abrirBanco(url: string, esquema = 'public'): Banco {
-  return new pg.Pool({ connectionString: url, max: 20, options: `-c search_path=${esquema}` });
+export function abrirBanco(url: string, esquema = 'public', max = 20): Banco {
+  return new pg.Pool({ connectionString: url, max, options: `-c search_path=${esquema}` });
 }
 
 export async function migrar(banco: Banco, esquema = 'public'): Promise<void> {

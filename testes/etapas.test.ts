@@ -117,7 +117,8 @@ describe('ordem das etapas', () => {
 
   test('o painel liga e desliga etapas, recusa endereço de fora sem https e mostra quem respondeu', async () => {
     const admin = await entrar(a.app, EMAIL_ADMIN, config.senhaAdmin), atendente = await entrar(a.app, EMAIL_ATENDENTE, config.senhaAtendente);
-    const e = { regras: true, localAtivo: true, localUrl: 'http://exemplo.com/v1', localModelo: 'm' };
+    const e = { regras: true, localAtivo: true, localUrl: 'http://exemplo.com/v1', localModelo: 'm',
+      audioLocalAtivo: false, audioLocalUrl: 'http://localhost:8000/v1', audioLocalModelo: 'w', audioApiAtivo: false, audioApiModelo: 'gpt-transcribe', audioApiPreco: 0.0045 };
     expect((await atendente('PUT', '/api/admin/etapas', e)).statusCode).toBe(403);
     expect((await admin('PUT', '/api/admin/etapas', e)).statusCode).toBe(400);
     expect((await admin('PUT', '/api/admin/etapas', { ...e, localUrl: 'http://ollama:11434/v1' })).json().etapas.localAtivo).toBe(true);

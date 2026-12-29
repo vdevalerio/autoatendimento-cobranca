@@ -1,15 +1,16 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Cartao } from '../../server/agente/cartoes.ts';
-import { api, ErroApi, hora, legivel } from './api.ts';
+import { api, ErroApi, hora } from './api.ts';
 import { CartaoVisual, type EstadoProposta } from './cartoes.tsx';
 import { Escudo } from './entrada.tsx';
 import { Rosto } from './mascote.tsx';
+import { ACEITA, type Anexo, type Arquivo, Conteudo, Gravando, lerArquivo, LIMITE_ENVIO_MS, usarGravador } from './midia.tsx';
 import { Link } from './navegar.tsx';
 import { BotaoTema, Icone, type NomeIcone, usarFimAVista } from './pecas.tsx';
 
-interface Msg { id: number; idCliente: string | null; autor: 'associado' | 'assistente' | 'atendente' | 'sistema'; texto: string; cartao: Cartao | null; anexoId: string | null; em: string }
-export interface Estado { identificado: boolean; esperandoCodigo: boolean; status: 'bot' | 'fila' | 'humano' | 'encerrada'; atendente: string | null; primeiroNome: string | null; digitando: boolean; posicao: number | null; propostas: EstadoProposta[]; mensagens: Msg[] }
-interface Envio { id: string; texto: string; rotulo: string; anexo?: { tipo: string; base64: string }; falha?: string }
+interface Msg { id: number; idCliente: string | null; autor: 'associado' | 'assistente' | 'atendente' | 'sistema'; texto: string; cartao: Cartao | null; anexo: Anexo | null; em: string }
+export interface Estado { identificado: boolean; esperandoCodigo: boolean; status: 'bot' | 'fila' | 'humano' | 'encerrada'; atendente: string | null; primeiroNome: string | null; digitando: boolean; posicao: number | null; propostas: EstadoProposta[]; mensagens: Msg[]; atualizadas: Pick<Msg, 'id' | 'texto' | 'anexo'>[] }
+interface Envio { id: string; texto: string; rotulo: string; anexo?: Arquivo; falha?: string }
 
 const SUGESTOES: [NomeIcone, string][] = [['boleto', 'Quero a 2ª via do boleto'], ['dinheiro', 'Quanto eu devo?'], ['parcelas', 'Quero parcelar'], ['certo', 'Já paguei e o boleto ainda aparece'], ['fone', 'Quero falar com um atendente']];
 const espera = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -45,6 +46,8 @@ export function Chat() {
         const chegaram = new Set(e.mensagens.map((m) => m.idCliente));
         setEnvios((a) => a.filter((x) => !chegaram.has(x.id)));
       }
+      // O texto do áudio e o arquivo que ainda estava chegando mudam depois de a mensagem aparecer.
+      if (e.atualizadas.length) { const novas = new Map(e.atualizadas.map((m) => [m.id, m])); setMensagens((a) => a.map((m) => ({ ...m, ...novas.get(m.id) }))); }
       setEstado(e);
     } catch (e) {
       if (e instanceof ErroApi && e.status === 401) temConversa.current = false;
@@ -79,7 +82,7 @@ export function Chat() {
     for (let t = 1; ; t++) {
       try {
         if (!temConversa.current) { await api('/api/conversas', { metodo: 'POST' }); temConversa.current = true; }
-        await api('/api/conversa/mensagens', { corpo: { id: m.id, texto: m.texto, anexo: m.anexo }, limiteMs: m.anexo ? 40_000 : 5000 });
+        await api('/api/conversa/mensagens', { corpo: { id: m.id, texto: m.texto, anexo: m.anexo }, limiteMs: m.anexo ? LIMITE_ENVIO_MS : 5000 });
         ultimoEnvio.current = Date.now();
         await buscar();
         return;
@@ -109,10 +112,11 @@ export function Chat() {
   const anexar = async (f?: File) => {
     setAviso('');
     if (!f) return;
-    if (f.size > 5_000_000) { setAviso('O arquivo passa de 5 MB. Envie um menor.'); return; }
-    const base64 = await new Promise<string>((ok, ruim) => { const l = new FileReader(); l.onload = () => ok(String(l.result).split(',')[1] ?? ''); l.onerror = ruim; l.readAsDataURL(f); });
-    mandar({ texto: '', rotulo: f.name, anexo: { tipo: f.type || 'application/octet-stream', base64 } });
+    try { mandar({ texto: '', rotulo: f.name, anexo: await lerArquivo(f, f.name) }); } catch (e) { setAviso((e as Error).message); }
   };
+  const gravador = usarGravador(async (som) => {
+    try { mandar({ texto: '', rotulo: 'Áudio', anexo: await lerArquivo(som, 'gravacao') }); } catch (e) { setAviso((e as Error).message); }
+  }, setAviso);
   const nova = async () => {
     await api('/api/conversas', { metodo: 'POST' }).catch(() => setAviso('Sem conexão. Tente de novo.'));
     cursor.current = 0; setMensagens([]); setEnvios([]); setEstado(null); await buscar();
@@ -122,7 +126,7 @@ export function Chat() {
   const vazia = !carregando && !mensagens.length && !envios.length;
   const digitando = status === 'bot' && (estado?.digitando || envios.some((e) => !e.falha));
   // CPF e código não contam: enquanto a pessoa não disse o que quer, as opções ficam à mão
-  const semPedido = status === 'bot' && !digitando && !carregando && !envios.length && !mensagens.some((m) => m.autor === 'associado' && !/^\[(CPF informado|código)\]$/.test(m.texto));
+  const semPedido = status === 'bot' && !digitando && !carregando && !envios.length && !mensagens.some((m) => m.autor === 'associado' && !/^\[(CPF informado|código|Áudio enviado|Figurinha enviada)\]$/.test(m.texto));
   const sugestoes = <div className="sugestoes">{SUGESTOES.map(([icone, s]) => <button type="button" key={s} onClick={() => mandar({ texto: s, rotulo: s })}><Icone nome={icone} />{s}</button>)}</div>;
   const encerrar = () => api('/api/conversa/encerrar', { corpo: {} }).then(buscar).catch(() => setAviso('Não consegui encerrar. Tente de novo.'));
   return (
@@ -164,8 +168,7 @@ export function Chat() {
         {mensagens.map((m, i) => (
           <div key={m.id} className={`msg ${m.autor} ${mensagens[i - 1]?.autor === m.autor ? 'junta' : ''}`}>
             {m.autor === 'atendente' && mensagens[i - 1]?.autor !== 'atendente' && <span className="quem">Atendente</span>}
-            {m.anexoId && <a href={`/api/anexos/${m.anexoId}`} target="_blank" rel="noreferrer">Ver arquivo enviado</a>}
-            <p>{legivel(m.texto)}</p>
+            <Conteudo texto={m.texto} anexo={m.anexo} />
             {m.cartao && <CartaoVisual c={m.cartao} propostas={estado?.propostas} aoConfirmar={() => { ultimoEnvio.current = Date.now(); void buscar(); }} />}
             {m.autor !== 'sistema' && <time dateTime={m.em}>{hora(m.em)}</time>}
           </div>
@@ -187,13 +190,16 @@ export function Chat() {
         <footer className="rodape fechada"><button type="button" className="botao cheio" onClick={nova}>Começar outra conversa</button></footer>
       ) : (
         <form className="rodape" onSubmit={(e) => { e.preventDefault(); enviarTexto(); }}>
-          <input ref={arquivo} type="file" accept="image/jpeg,image/png,image/webp,application/pdf,audio/*" hidden onChange={(e) => { void anexar(e.target.files?.[0]); e.target.value = ''; }} />
-          <button type="button" className="icone" aria-label="Enviar foto ou PDF" onClick={() => arquivo.current?.click()}>
+          {gravador.segundos !== null ? <Gravando g={gravador} /> : <>
+          <input ref={arquivo} type="file" accept={ACEITA} hidden onChange={(e) => { void anexar(e.target.files?.[0]); e.target.value = ''; }} />
+          <button type="button" className="icone" aria-label="Enviar foto, vídeo, áudio ou PDF" title="Foto, vídeo, áudio ou PDF" onClick={() => arquivo.current?.click()}>
             <Icone nome="clipe" />
           </button>
           <textarea ref={campo} rows={1} value={texto} maxLength={2000} placeholder="Escreva sua mensagem" aria-label="Sua mensagem" onChange={(e) => setTexto(e.target.value)}
             onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); enviarTexto(); } }} />
-          <button type="submit" className="icone enviar" aria-label="Enviar" disabled={!texto.trim()}><Icone nome="ir" /></button>
+          {texto.trim() || !gravador.pode ? <button type="submit" className="icone enviar" aria-label="Enviar" disabled={!texto.trim()}><Icone nome="ir" /></button>
+            : <button type="button" className="icone enviar" aria-label="Gravar áudio" onClick={() => { setAviso(''); void gravador.iniciar(); }}><Icone nome="microfone" /></button>}
+          </>}
         </form>
       )}
       </div>

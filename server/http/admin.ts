@@ -2,7 +2,7 @@ import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import { config } from '../config.ts';
 import type { Servicos } from '../conversa/conversa.ts';
-import { ErroConfig, lerConfigPublica, lerEtapas, modeloParaTeste, PRECOS, salvarConfig, salvarEtapas, validarUrlLocal } from '../ia/config.ts';
+import { ErroConfig, lerConfigPublica, lerEtapas, modeloParaTeste, ouvinteApi, ouvinteLocal, PRECOS, salvarConfig, salvarEtapas, validarUrlLocal } from '../ia/config.ts';
 import { LIMITE_LOCAL_MS, modeloLocal } from '../ia/local.ts';
 import { custoUsd } from '../ia/tipos.ts';
 import { limpar, log } from '../log.ts';
@@ -14,7 +14,16 @@ const Config = z.object({
   precoEntrada: z.number().min(0).max(1000), precoSaida: z.number().min(0).max(1000),
 });
 
-const EtapasEntrada = z.object({ regras: z.boolean(), localAtivo: z.boolean(), localUrl: z.string().trim().min(1).max(300), localModelo: z.string().trim().min(1).max(120) });
+const EtapasEntrada = z.object({ regras: z.boolean(), localAtivo: z.boolean(), localUrl: z.string().trim().min(1).max(300), localModelo: z.string().trim().min(1).max(120),
+  audioLocalAtivo: z.boolean(), audioLocalUrl: z.string().trim().min(1).max(300), audioLocalModelo: z.string().trim().min(1).max(120),
+  audioApiAtivo: z.boolean(), audioApiModelo: z.string().trim().min(1).max(120), audioApiPreco: z.number().min(0).max(10) });
+
+function silencio(): Buffer {
+  const taxa = 16_000, w = Buffer.alloc(44 + taxa * 2);
+  w.write('RIFF', 0); w.writeUInt32LE(36 + taxa * 2, 4); w.write('WAVEfmt ', 8); w.writeUInt32LE(16, 16); w.writeUInt16LE(1, 20); w.writeUInt16LE(1, 22);
+  w.writeUInt32LE(taxa, 24); w.writeUInt32LE(taxa * 2, 28); w.writeUInt16LE(2, 32); w.writeUInt16LE(16, 34); w.write('data', 36); w.writeUInt32LE(taxa * 2, 40);
+  return w;
+}
 
 /** O erro do provedor pode repetir parte da chave: traduzimos os casos comuns e limpamos o resto. */
 function explicar(e: unknown, chave?: string): string {
@@ -61,6 +70,20 @@ export function rotasAdmin(app: FastifyInstance, s: Servicos): void {
       : { ok: false, mensagem: `Respondeu em ${seg} s, acima do limite de ${LIMITE_LOCAL_MS / 1000} s. Com um modelo por API configurado, esta etapa seria pulada. Use um modelo menor ou uma placa de vídeo.` };
   });
 
+  /** Manda um segundo de silêncio: confere endereço, chave e modelo sem depender de uma gravação. */
+  app.post('/api/admin/audio/testar', async (req) => {
+    await exigir(b, req, 'ia.configurar');
+    const { qual, ...d } = EtapasEntrada.extend({ qual: z.enum(['local', 'api']) }).parse(req.body);
+    const inicio = Date.now();
+    try {
+      if (qual === 'local') validarUrlLocal(d.audioLocalUrl);
+      const o = qual === 'local' ? ouvinteLocal(d, true) : await ouvinteApi(b, d);
+      if (!o) return { ok: false, mensagem: 'Cadastre antes um modelo por API do tipo OpenAI.' };
+      await o.transcrever(silencio(), 'audio/wav');
+      return { ok: true, mensagem: `Funcionando: respondeu em ${((Date.now() - inicio) / 1000).toFixed(1).replace('.', ',')} s.` };
+    } catch (e) { return { ok: false, mensagem: explicar(e) }; }
+  });
+
   /** Testa o que o assistente usa de verdade: responder em português e chamar uma ferramenta. */
   app.post('/api/admin/ia/testar', async (req) => {
     await exigir(b, req, 'ia.configurar');
@@ -86,6 +109,7 @@ export function rotasAdmin(app: FastifyInstance, s: Servicos): void {
         count(*) FILTER (WHERE cardinality(guarda)>0)::int AS guarda,
         percentile_cont(0.5) WITHIN GROUP (ORDER BY espera_ms)::float AS p50, percentile_cont(0.95) WITHIN GROUP (ORDER BY espera_ms)::float AS p95
       FROM turnos WHERE criado_em>now()-interval '7 days'`)).rows[0];
+    t.usd += (await b.query(`SELECT COALESCE(sum(custo_usd),0)::float AS usd FROM anexos WHERE criado_em>now()-interval '7 days'`)).rows[0].usd; // transcrição de áudio
     // dia no fuso de quem lê o painel; dias sem conversa aparecem com zero
     const porDia = (await b.query(`SELECT to_char(d, 'YYYY-MM-DD') AS dia, count(c.id)::int AS conversas, count(c.passada_em)::int AS passadas
       FROM generate_series((now() AT TIME ZONE 'America/Sao_Paulo')::date - 6, (now() AT TIME ZONE 'America/Sao_Paulo')::date, interval '1 day') d

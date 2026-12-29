@@ -53,7 +53,7 @@ export function responderPorRegras(pendentes: string[], doAssociado: string[], s
   const garantida = passagemGarantida(pendentes);
   const novas = ler(pendentes)?.palavras ?? [];
   if (garantida && (garantida !== 'pediu_atendente' || novas.every((p) => CHAMA_PESSOA.has(p)))) {
-    const resumo = { sinistro: 'Relatou batida, roubo ou acidente com o veículo.', comprovante: 'Enviou um comprovante de pagamento.' }[garantida as string] ?? 'Pediu para falar com uma pessoa.';
+    const resumo = { sinistro: 'Relatou batida, roubo ou acidente com o veículo.', comprovante: 'Enviou uma foto ou um PDF, provavelmente um comprovante de pagamento.', midia: 'Enviou um vídeo.' }[garantida as string] ?? 'Pediu para falar com uma pessoa.';
     return resposta('', { nome: 'transferir_para_atendente', args: { motivo: garantida, resumo: `${resumo} Ler a última mensagem.` } });
   }
   if (garantida) return null;

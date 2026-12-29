@@ -53,6 +53,15 @@ No painel, em **Inteligência artificial**, escolha OpenAI ou Anthropic, informe
 
 `make modelo-local` sobe o Ollama no Docker e baixa o `qwen3:4b-instruct`. Depois, no painel, ligue **Modelo local**, use **Testar modelo local** e salve. Serve qualquer servidor com API compatível com a da OpenAI. Sem uma placa de vídeo ele tende a passar do limite de 4 segundos, e nesse caso o sistema pula a etapa sozinho.
 
+### Áudio (opcional)
+
+O associado pode mandar áudio, foto, PDF e vídeo pelo site e pelo WhatsApp. O áudio vira texto e segue as mesmas etapas; o resto vai para o atendente, que abre o arquivo no painel. Para transcrever, ligue uma das opções em **Inteligência artificial**:
+
+- **No seu servidor:** `make audio-local` sobe o serviço no Docker e baixa o modelo de voz (cerca de 500 MB). Roda sem placa de vídeo e leva de 3 a 5 segundos em um áudio curto.
+- **Por API:** usa a chave da OpenAI já cadastrada.
+
+Sem nenhuma delas, o assistente pede para a pessoa escrever.
+
 Sem nenhum modelo, as regras respondem o que entendem e o resto usa palavras-chave ou vai para um atendente.
 
 ## Canais
@@ -88,6 +97,7 @@ Os dados são fictícios. Mande o CPF no chat e pegue o código em `/simulador`.
 | `make checar` | tipos e testes | `npm run typecheck && npm test` |
 | `make avaliar` | evals com a IA salva no painel | `npm run eval` |
 | `make modelo-local` | sobe o modelo local e baixa o que falta | ver o `Makefile` |
+| `make audio-local` | sobe a transcrição de áudio e baixa o modelo de voz | ver o `Makefile` |
 | `make senhas` | mostra e-mail e senha dos dois acessos iniciais | ver o `.env` |
 | `make psql` | abre o banco | `docker compose exec postgres psql -U cobranca cobranca` |
 | `make parar` | para o Postgres e mantém os dados | `docker compose stop` |
@@ -109,8 +119,8 @@ make avaliar sem-ia=1                # npm run eval -- --sem-ia              (re
 | `server/dominio` | regras puras: dinheiro em centavos, datas, CPF, política de parcelamento |
 | `server/agente` | um turno do assistente: etapas, regras fixas, prompt, ferramentas, guarda do texto, modo reserva |
 | `server/conversa` | entrada de mensagens, fila, identidade, acordo, passagem para humano |
-| `server/canais` | contrato dos serviços de mensageria, WhatsApp e envio com repetição |
-| `server/ia`, `server/erp` | adaptadores do provedor de IA, do modelo local e do ERP |
+| `server/canais` | contrato dos serviços de mensageria, WhatsApp, download de mídia e envio com repetição |
+| `server/ia`, `server/erp` | adaptadores do provedor de IA, do modelo local, da transcrição e do ERP |
 | `server/acesso` | usuários, perfis, permissões e senhas |
 | `server/http` | rotas e sessões |
 | `simulador` | ERP do anexo A, com lentidão e falhas |

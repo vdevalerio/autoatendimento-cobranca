@@ -17,9 +17,9 @@ beforeAll(async () => {
   const real = globalThis.fetch;
   vi.stubGlobal('fetch', async (url: any, init?: any) => {
     if (!String(url).startsWith('https://graph.facebook.com/')) return real(url, init);
-    const corpo = init?.body ? JSON.parse(init.body) : null;
+    const corpo = typeof init?.body === 'string' ? JSON.parse(init.body) : null;
     const r = meta(String(url), corpo);
-    if (corpo && r.ok) enviadas.push({ para: corpo.to, texto: corpo.text.body });
+    if (corpo?.text && r.ok) enviadas.push({ para: corpo.to, texto: corpo.text.body });
     return r;
   });
   meta = ok;

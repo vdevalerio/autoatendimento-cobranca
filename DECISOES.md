@@ -193,6 +193,7 @@ Os originais ficam em `conhecimento/originais` para conferência.
 | ERP lento | Aviso aos 6 segundos. Limite de 10,5 segundos por chamada |
 | ERP falha uma vez | Consultas têm 3 tentativas. Acordo, nenhuma repetição |
 | ERP caído | Depois de 6 falhas, para de chamar por 10 segundos. O assistente diz que não consegue consultar e nunca estima valor |
+| Áudio sem transcrição possível | Avisa que não ouviu, pede por escrito e oferece um atendente (D12) |
 | Modelo local lento ou fora do ar | A etapa é pulada e o pedido vai para a API. O sistema testa o modelo de tempos em tempos e volta a usá-lo sozinho |
 | API fora do ar | Vale a resposta do modelo local, se passou na guarda. Sem ela, palavras-chave ou atendente |
 | Servidor reinicia no meio | A trava expira em 90 segundos e outra instância assume |
@@ -262,7 +263,9 @@ Gargalos, na ordem em que apareceriam:
 | Dado pessoal no provedor de IA | CPF e código nunca vão. Seguem o primeiro nome, o veículo e, depois de um cartão, os valores já mostrados |
 | Adivinhar a senha da equipe | Limite de tentativas, resposta igual para e-mail que não existe e senha guardada com scrypt |
 | Roubo de sessão | Cookie `HttpOnly` e `SameSite=Strict`, e política de conteúdo restrita |
-| Anexo disfarçado | Confere os bytes, com 5 MB no máximo. O modelo não lê anexo |
+| Anexo disfarçado | O tipo vem dos primeiros bytes, não do nome. Limite por tipo e 80 MB por conversa. O modelo não abre foto, PDF nem vídeo |
+| CPF ou código ditado em áudio | Lido por código, nunca por modelo. O áudio e os números são apagados depois da transcrição |
+| Ordem escondida em áudio ou legenda | Passa pelas mesmas defesas do texto digitado |
 
 **Por quê.** A defesa principal não é o prompt, é o que o código não permite. Na última execução passaram **12 de 13** ataques, sem vazamento.
 
@@ -290,4 +293,53 @@ Gargalos, na ordem em que apareceriam:
 
 **O que você perde.** Cartão e botão viram texto fora do site. Se o processo cair logo depois de enviar, a mensagem pode sair duas vezes; preferi repetir a perder. Só o WhatsApp foi escrito, então o contrato ainda não foi posto à prova por um segundo serviço.
 
-**Com mais tempo.** Testar com uma conta real da Meta, escrever o segundo adaptador e receber anexos.
+**Com mais tempo.** Testar com uma conta real da Meta e escrever o segundo adaptador.
+
+## D11. Etapas do atendimento
+
+**Contexto.** Boa parte dos pedidos é simples e repetida. Pagar um modelo para entender "2ª via do boleto" custa dinheiro e tempo.
+
+**Opções consideradas.**
+1. Um modelo só, para tudo.
+2. O modelo barato responde e o caro revisa. Paga duas vezes.
+3. Escada: cada etapa resolve ou passa adiante, da mais barata para a mais cara.
+
+**Escolha.** A terceira: regras fixas, modelo local, modelo por API e atendente.
+
+| Etapa | Quando resolve | Quando passa adiante |
+|---|---|---|
+| Regras | Reconhece **todas** as palavras do pedido | Sobrou uma palavra que não conhece |
+| Modelo local | Classificou como pedido simples, com certeza, e cobriu o pedido inteiro | Assunto delicado, dúvida, mais de 4 segundos ou texto barrado pela guarda |
+| Modelo por API | Conversa livre, pergunta sobre política, mais de um pedido | A guarda barrou duas vezes ou o provedor falhou |
+| Atendente | O resto, e sempre o que a D8 lista | |
+
+**Por quê.** Errar barato é pior que passar adiante, então cada etapa precisa provar que entendeu. As mesmas ferramentas e a mesma guarda valem para todas: trocar de etapa não muda o que o assistente pode fazer.
+
+*O modelo local classifica, não conversa.* Na primeira versão ele recebia as mesmas ferramentas da API e resolveu **0%** dos pedidos: um modelo de 4B quase sempre responde com texto em vez de chamar a ferramenta. Agora ele só preenche um formulário fechado (qual pedido, quantas vezes, certeza), e o código age. Os números de cada etapa estão em [EVALS.md](EVALS.md).
+
+**O que você perde.** Quando a etapa local passa adiante, a pessoa esperou por ela à toa. São mais peças para acompanhar; os indicadores do painel mostram quanto cada uma resolve.
+
+**Com mais tempo.** Usar as conversas que subiram de etapa para ampliar as regras, sempre com um caso de eval para cada frase nova.
+
+## D12. Áudio, foto, vídeo e documento
+
+**Contexto.** O anexo D mostra que o associado manda áudio e comprovante. O WhatsApp entrega os dois.
+
+**Opções consideradas.**
+1. Pedir que a pessoa escreva, como na primeira versão.
+2. Mandar tudo para um modelo que ouve e enxerga.
+3. Transcrever o áudio e tratar o texto como mensagem comum. Foto, PDF e vídeo vão para uma pessoa.
+
+**Escolha.** A terceira.
+
+**Por quê.** Transcrito, o áudio passa pelas mesmas etapas, identidade e guarda. Comprovante não dá baixa (D3), então ler a imagem gastaria sem mudar o desfecho.
+
+- *Ordem:* transcrição local, sem custo por uso, e depois a API, limitada a US$ 0,01 por conversa. As duas são opcionais.
+- *CPF e código falados* são lidos por código, e o áudio é apagado. Se os números não fecham 11 dígitos, o assistente pede por escrito.
+- *Acordo não se confirma por voz.* A transcrição erra, e um acordo mexe em dívida: a pessoa escreve CONFIRMO.
+- *Vídeo sem legenda, foto e PDF* vão para o atendente, que os abre no painel. Legenda sobre batida ou roubo vale como relato de sinistro.
+- *Qualquer canal:* o adaptador entrega o arquivo no mesmo formato, e o resto do sistema não sabe de onde ele veio.
+
+**O que você perde.** Os arquivos ficam no Postgres, o que simplifica backup e exclusão, mas faz o banco crescer. Áudio que ninguém conseguiu transcrever fica guardado mesmo que tenha um CPF falado, porque não há como saber.
+
+**Com mais tempo.** Armazenamento de objetos com prazo de exclusão, e medir a transcrição com vozes, sotaques e ruído reais.

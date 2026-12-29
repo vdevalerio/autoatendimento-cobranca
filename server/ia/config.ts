@@ -1,6 +1,7 @@
 import type { Executor } from '../banco.ts';
 import { cifrar, decifrar } from '../segredos.ts';
 import { modeloAnthropic } from './anthropic.ts';
+import { type Ouvinte, ouvinteOpenAi } from './audio.ts';
 import { modeloLocal, type ModeloLocal } from './local.ts';
 import { modeloOpenAi } from './openai.ts';
 import type { ModeloIa } from './tipos.ts';
@@ -86,9 +87,10 @@ function fabricaDeModelo(b: Executor): () => Promise<ModeloIa | null> {
   };
 }
 
-export interface DadosEtapas { regras: boolean; localAtivo: boolean; localUrl: string; localModelo: string }
+export interface DadosEtapas { regras: boolean; localAtivo: boolean; localUrl: string; localModelo: string;
+  audioLocalAtivo: boolean; audioLocalUrl: string; audioLocalModelo: string; audioApiAtivo: boolean; audioApiModelo: string; audioApiPreco: number }
 /** Por onde um pedido passa antes do atendente. Etapa desligada ou sem configuração é pulada. */
-export interface Etapas { regras: boolean; local: ModeloLocal | null; api: ModeloIa | null }
+export interface Etapas { regras: boolean; local: ModeloLocal | null; api: ModeloIa | null; ouvintes: Ouvinte[] }
 
 /** http sem criptografia só dentro da própria rede: é onde um servidor de modelo costuma rodar. */
 const REDE_INTERNA = /^(localhost|127\.\d+\.\d+\.\d+|\[::1\]|10\.\d+\.\d+\.\d+|192\.168\.\d+\.\d+|172\.(1[6-9]|2\d|3[01])\.\d+\.\d+|[a-z0-9_-]+|[a-z0-9-]+\.(local|internal))$/;
@@ -102,12 +104,26 @@ export function validarUrlLocal(u: string): void {
 
 export async function lerEtapas(b: Executor): Promise<DadosEtapas> {
   const r = (await b.query('SELECT * FROM config_etapas')).rows[0];
-  return { regras: r.regras, localAtivo: r.local_ativo, localUrl: r.local_url, localModelo: r.local_modelo };
+  return { regras: r.regras, localAtivo: r.local_ativo, localUrl: r.local_url, localModelo: r.local_modelo,
+    audioLocalAtivo: r.audio_local_ativo, audioLocalUrl: r.audio_local_url, audioLocalModelo: r.audio_local_modelo,
+    audioApiAtivo: r.audio_api_ativo, audioApiModelo: r.audio_api_modelo, audioApiPreco: Number(r.audio_api_preco) };
 }
 
 export async function salvarEtapas(b: Executor, d: DadosEtapas): Promise<void> {
   if (d.localAtivo) validarUrlLocal(d.localUrl);
-  await b.query('UPDATE config_etapas SET regras=$1, local_ativo=$2, local_url=$3, local_modelo=$4, atualizada_em=now()', [d.regras, d.localAtivo, d.localUrl, d.localModelo]);
+  if (d.audioLocalAtivo) validarUrlLocal(d.audioLocalUrl);
+  if (d.audioApiAtivo && (await lerConfigPublica(b))?.provedor !== 'openai') throw new ErroConfig('A transcrição por API usa a chave do modelo por API, que precisa ser do tipo OpenAI. A Anthropic não transcreve áudio.');
+  await b.query(`UPDATE config_etapas SET regras=$1, local_ativo=$2, local_url=$3, local_modelo=$4, audio_local_ativo=$5, audio_local_url=$6, audio_local_modelo=$7,
+    audio_api_ativo=$8, audio_api_modelo=$9, audio_api_preco=$10, atualizada_em=now()`, [d.regras, d.localAtivo, d.localUrl, d.localModelo,
+    d.audioLocalAtivo, d.audioLocalUrl, d.audioLocalModelo, d.audioApiAtivo, d.audioApiModelo, d.audioApiPreco]);
+}
+
+export const ouvinteLocal = (d: DadosEtapas, unico: boolean): Ouvinte =>
+  ouvinteOpenAi({ id: 'local', url: d.audioLocalUrl, chave: 'local', modelo: d.audioLocalModelo, precoPorMinuto: 0, limiteMs: unico ? 40_000 : 12_000 });
+/** Usa a chave já cadastrada para o modelo por API. */
+export async function ouvinteApi(b: Executor, d: DadosEtapas): Promise<Ouvinte | null> {
+  const r = (await b.query(`SELECT url_base, chave_cifrada FROM config_ia WHERE provedor='openai'`)).rows[0];
+  return r ? ouvinteOpenAi({ id: 'api', url: r.url_base, chave: decifrar(r.chave_cifrada), modelo: d.audioApiModelo, precoPorMinuto: d.audioApiPreco, limiteMs: 20_000 }) : null;
 }
 
 export function fabricaDeEtapas(b: Executor): () => Promise<Etapas> {
@@ -122,6 +138,7 @@ export function fabricaDeEtapas(b: Executor): () => Promise<Etapas> {
       local = d.localAtivo ? modeloLocal({ url: d.localUrl, modelo: d.localModelo, unico: !api }) : null;
       void local?.aquecer(); // carregar leva segundos: começa já, sem segurar ninguém
     }
-    return { regras: d.regras, local, api };
+    const pago = d.audioApiAtivo ? await ouvinteApi(b, d) : null;
+    return { regras: d.regras, local, api, ouvintes: [...(d.audioLocalAtivo ? [ouvinteLocal(d, !pago)] : []), ...(pago ? [pago] : [])] };
   };
 }

@@ -14,9 +14,12 @@ export function respostaReserva(mensagens: string[], s: Situacao): RespostaIa {
 
   if (/\bbati\b|bateram|batid|colis|acident|roub|furt|sinistro/.test(t)) return passar('sinistro');
   if (/comprovante|\[anexo/.test(t)) return passar('comprovante');
+  if (/\[video enviado/.test(t)) return passar('midia');
   if (/desconto|isencao|perdao/.test(t)) return passar('desconto');
   if (/cancel|procon|advogad/.test(t)) return passar('cancelamento');
-  if (/atendente|humano|pessoa|gerente/.test(t)) return passar('pediu_atendente');
+  // "não quero falar com atendente", "sou atendente" e "a pessoa é desligada" não são pedidos de atendente
+  const semPedido = t.replace(/\b(nao (quero|preciso)( (de|falar|conversar|com|um|uma))*|sou( o| a)?) (atendente|humano|pessoa|gerente)\b/g, '');
+  if (/atendente|humano|gerente|(falar|conversar) com (uma? )?(pessoa|alguem)/.test(semPedido)) return passar('pediu_atendente');
   const pedido = /parcel|acordo|\d ?x\b/.test(t) ? 'simular_parcelamento'
     : /\bpaguei|pago\b|pagamento/.test(t) ? 'consultar_pagamentos'
     : /quanto|devo|devendo|divida|debito/.test(t) ? 'consultar_debitos'

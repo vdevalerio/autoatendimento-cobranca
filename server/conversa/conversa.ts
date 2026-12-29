@@ -39,15 +39,19 @@ export async function lerConversa(b: Executor, id: string, travar = false): Prom
   return r as Conversa;
 }
 
+/** O que as telas precisam saber do arquivo de uma mensagem `m`. `aberto`: há arquivo para ver ou ouvir. */
+export const ANEXO_DA_MENSAGEM = `(SELECT json_build_object('id', a.id, 'tipo', a.tipo, 'nome', a.nome, 'estado', a.estado, 'aberto', a.dados IS NOT NULL) FROM anexos a WHERE a.id=m.anexo_id) AS anexo`;
+
 /**
  * Toda mensagem para a pessoa passa por aqui. Quem está no site ou no painel lê do banco; quem está num serviço
  * de mensageria recebe pela caixa de saída, gravada na mesma transação.
  */
-export async function dizer(b: Executor, conversaId: string, autor: Autor, texto: string, cartao?: Cartao): Promise<void> {
-  const r = (await b.query(`WITH m AS (INSERT INTO mensagens (conversa_id, autor, texto, cartao) VALUES ($1,$2,$3,$4) RETURNING id)
-    SELECT m.id, c.canal, c.contato FROM m, conversas c WHERE c.id=$1`, [conversaId, autor, texto, cartao ? JSON.stringify(cartao) : null])).rows[0];
+export async function dizer(b: Executor, conversaId: string, autor: Autor, texto: string, cartao?: Cartao, anexo?: { id: string; marca: string }): Promise<void> {
+  const r = (await b.query(`WITH m AS (INSERT INTO mensagens (conversa_id, autor, texto, cartao, anexo_id) VALUES ($1,$2,$3,$4,$5) RETURNING id)
+    SELECT m.id, c.canal, c.contato FROM m, conversas c WHERE c.id=$1`, [conversaId, autor, `${anexo?.marca ?? ''} ${texto}`.trim(), cartao ? JSON.stringify(cartao) : null, anexo?.id ?? null])).rows[0];
   const canal = r?.contato && canalPorId(r.canal);
   if (!canal) return;
+  if (anexo) await b.query('INSERT INTO entregas (conversa_id, mensagem_id, canal, destino, texto, anexo_id) VALUES ($1,$2,$3,$4,$5,$6)', [conversaId, r.id, r.canal, r.contato, '', anexo.id]);
   for (const parte of dividir([texto, cartao && paraCanal(cartao)].filter(Boolean).join('\n\n'), canal.maxTexto)) {
     await b.query('INSERT INTO entregas (conversa_id, mensagem_id, canal, destino, texto) VALUES ($1,$2,$3,$4,$5)', [conversaId, r.id, r.canal, r.contato, parte]);
   }

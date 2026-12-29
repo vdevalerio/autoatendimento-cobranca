@@ -4,7 +4,8 @@ import type { PropsTela } from './casca.tsx';
 
 interface Atual { provedor: 'anthropic' | 'openai'; urlBase: string | null; modelo: string; chaveFinal: string; precoEntrada: number; precoSaida: number; atualizadaEm: string }
 type Precos = Record<string, { entrada: number; saida: number }>;
-interface Etapas { regras: boolean; localAtivo: boolean; localUrl: string; localModelo: string }
+interface Etapas { regras: boolean; localAtivo: boolean; localUrl: string; localModelo: string;
+  audioLocalAtivo: boolean; audioLocalUrl: string; audioLocalModelo: string; audioApiAtivo: boolean; audioApiModelo: string; audioApiPreco: number }
 const VAZIO = { provedor: 'anthropic' as 'anthropic' | 'openai', urlBase: '', modelo: 'claude-haiku-5-5', chave: '', precoEntrada: '0.1', precoSaida: '0.5' };
 
 export function Ia({ aoErro }: PropsTela) {
@@ -49,7 +50,7 @@ export function Ia({ aoErro }: PropsTela) {
   return (
     <main className="pagina">
       <header className="cabecalho"><div><h1>Inteligência artificial</h1><p>Cada pedido começa pela etapa mais barata e só sobe quando ela não resolve.</p></div></header>
-      <EtapasDoAtendimento salvas={etapas} aoSalvar={setEtapas} api={atual?.modelo ?? null} aoErro={aoErro} />
+      <EtapasDoAtendimento salvas={etapas} aoSalvar={setEtapas} api={atual?.modelo ?? null} openai={atual?.provedor === 'openai'} aoErro={aoErro} />
       <h2 className="titulo-secao" id="api">Modelo por API</h2>
       <p className="menor">{atual ? `Em uso: ${atual.modelo}, desde ${new Date(atual.atualizadaEm).toLocaleDateString('pt-BR')}.` : 'Nenhum configurado. Sem ele, o que as etapas anteriores não resolverem é decidido por palavras-chave ou vai para um atendente.'}</p>
       <form className="bloco" onSubmit={(e) => { e.preventDefault(); void salvar(); }}>
@@ -71,11 +72,17 @@ export function Ia({ aoErro }: PropsTela) {
   );
 }
 
-function EtapasDoAtendimento({ salvas, aoSalvar, api: modeloApi, aoErro }: { salvas: Etapas; aoSalvar: (e: Etapas) => void; api: string | null; aoErro: PropsTela['aoErro'] }) {
+function EtapasDoAtendimento({ salvas, aoSalvar, api: modeloApi, openai, aoErro }: { salvas: Etapas; aoSalvar: (e: Etapas) => void; api: string | null; openai: boolean; aoErro: PropsTela['aoErro'] }) {
   const [e, setE] = useState(salvas);
   const [ocupado, setOcupado] = useState('');
   const [aviso, setAviso] = useState<{ ok: boolean; texto: string } | null>(null);
   const mudar = (n: Partial<Etapas>) => { setE({ ...e, ...n }); setAviso(null); };
+  const [preco, setPreco] = useState(String(salvas.audioApiPreco).replace('.', ','));
+  const testarAudio = async (qual: 'local' | 'api') => {
+    setOcupado(`audio-${qual}`); setAviso(null);
+    try { const r = await api<{ ok: boolean; mensagem: string }>('/api/admin/audio/testar', { corpo: { ...e, qual }, limiteMs: 60_000 }); setAviso({ ok: r.ok, texto: r.mensagem }); } catch (x) { setAviso({ ok: false, texto: aoErro(x) }); }
+    setOcupado('');
+  };
   const agir = async (qual: 'salvar' | 'testar') => {
     setOcupado(qual); setAviso(null);
     try {
@@ -100,6 +107,24 @@ function EtapasDoAtendimento({ salvas, aoSalvar, api: modeloApi, aoErro }: { sal
         </li>
         <li className={modeloApi ? '' : 'desligada'}><div><strong>Modelo por API</strong><span className="menor">{modeloApi ? `${modeloApi}. Cobrado por uso, só para o que sobrou.` : <>Falta configurar. <a href="#api">Preencher abaixo</a></>}</span></div></li>
         <li><div><strong>Atendente</strong><span className="menor">Recebe a conversa com um resumo quando nenhuma etapa resolve, ou na hora em casos como batida e roubo.</span></div></li>
+      </ol>
+      <h2>Áudio</h2>
+      <p className="menor">A gravação vira texto e segue pelas mesmas etapas. Sem nenhuma opção ligada, o assistente pede para a pessoa escrever.</p>
+      <ol className="etapas">
+        <li className={e.audioLocalAtivo ? '' : 'desligada'}>
+          <label className="chave"><input type="checkbox" role="switch" checked={e.audioLocalAtivo} onChange={(x) => mudar({ audioLocalAtivo: x.target.checked })} /><span>Transcrição local<span className="menor">Roda no seu servidor, sem custo por uso. Suba com "make audio-local".</span></span></label>
+          {e.audioLocalAtivo && <><div className="dupla">
+            <label className="campo">Endereço do áudio<input required value={e.audioLocalUrl} onChange={(x) => mudar({ audioLocalUrl: x.target.value })} /></label>
+            <label className="campo">Modelo de áudio<input required value={e.audioLocalModelo} onChange={(x) => mudar({ audioLocalModelo: x.target.value })} /></label>
+          </div><button type="button" className="botao fantasma" disabled={!!ocupado} onClick={() => void testarAudio('local')}>{ocupado === 'audio-local' ? 'Testando…' : 'Testar transcrição local'}</button></>}
+        </li>
+        <li className={e.audioApiAtivo ? '' : 'desligada'}>
+          <label className="chave"><input type="checkbox" role="switch" checked={e.audioApiAtivo} disabled={!openai && !e.audioApiAtivo} onChange={(x) => mudar({ audioApiAtivo: x.target.checked })} /><span>Transcrição por API<span className="menor">{openai ? 'Usa a chave do modelo por API, só quando a local não resolve. Cobrada por minuto.' : 'Precisa de um modelo por API do tipo OpenAI. A Anthropic não transcreve áudio.'}</span></span></label>
+          {e.audioApiAtivo && <><div className="dupla">
+            <label className="campo">Modelo de transcrição<input required value={e.audioApiModelo} onChange={(x) => mudar({ audioApiModelo: x.target.value })} /></label>
+            <label className="campo">Preço por minuto, em US$<input required inputMode="decimal" value={preco} onChange={(x) => { setPreco(x.target.value); mudar({ audioApiPreco: Number(x.target.value.replace(',', '.')) }); }} /></label>
+          </div><button type="button" className="botao fantasma" disabled={!!ocupado} onClick={() => void testarAudio('api')}>{ocupado === 'audio-api' ? 'Testando…' : 'Testar transcrição por API'}</button></>}
+        </li>
       </ol>
       {aviso && <p className={`faixa ${aviso.ok ? 'certo' : 'alerta'}`} role={aviso.ok ? 'status' : 'alert'}>{aviso.texto}</p>}
       <div className="linha-acoes"><button className="botao" disabled={!!ocupado}>{ocupado === 'salvar' ? 'Salvando…' : 'Salvar etapas'}</button></div>

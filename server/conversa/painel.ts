@@ -3,8 +3,9 @@ import { readFileSync } from 'node:fs';
 import { transacao, type Banco } from '../banco.ts';
 import { verBoletos } from '../agente/situacao.ts';
 import { hojeBrasilia } from '../dominio/datas.ts';
-import { nomeDoCanal } from '../canais/registro.ts';
-import { dizer, encerrar, ErroPedido, lerConversa, type Servicos } from './conversa.ts';
+import { canalPorId, nomeDoCanal } from '../canais/registro.ts';
+import { classeDe, NOME_DA_CLASSE } from '../dominio/midia.ts';
+import { ANEXO_DA_MENSAGEM, dizer, encerrar, ErroPedido, lerConversa, type Servicos } from './conversa.ts';
 
 const COMUNICADO = readFileSync(new URL('../../conhecimento/originais/C5-comunicado-14-INTERNO.md', import.meta.url), 'utf8')
   .split('\n').filter((l) => l && !l.startsWith('<!--') && !l.startsWith('#')).join(' ');
@@ -23,7 +24,7 @@ export async function detalhe(b: Banco, id: string) {
   const c = await lerConversa(b, id);
   if (!c.passada_em) throw new ErroPedido(404, 'Conversa não encontrada.'); // o painel só abre o que foi passado para humano
   const [mensagens, propostas, turnos] = await Promise.all([
-    b.query(`SELECT m.id, m.autor, m.texto, m.cartao, m.anexo_id AS "anexoId", m.criada_em AS em, e.entrega, e.erro FROM mensagens m
+    b.query(`SELECT m.id, m.autor, m.texto, m.cartao, ${ANEXO_DA_MENSAGEM}, m.criada_em AS em, e.entrega, e.erro FROM mensagens m
       LEFT JOIN LATERAL (SELECT min(estado) FILTER (WHERE estado IN ('falhou','pendente')) AS entrega, max(erro) AS erro FROM entregas WHERE mensagem_id=m.id) e ON true
       WHERE m.conversa_id=$1 ORDER BY m.id`, [id]),
     b.query('SELECT id, estado, plano, acordo_id AS "acordoId", criada_em AS em FROM propostas WHERE conversa_id=$1 ORDER BY criada_em', [id]),
@@ -78,8 +79,15 @@ async function comMinha<T>(b: Banco, id: string, quem: Quem, f: (t: Parameters<P
   });
 }
 
-export const responder = (b: Banco, id: string, quem: Quem, texto: string) => comMinha(b, id, quem, async (t) => {
-  await dizer(t, id, 'atendente', texto);
+export const responder = (b: Banco, id: string, quem: Quem, texto: string, arquivo?: { tipo: string; nome: string; dados: Buffer }) => comMinha(b, id, quem, async (t) => {
+  let anexo;
+  if (arquivo) {
+    const c = await lerConversa(t, id), canal = c.contato ? canalPorId(c.canal) : null;
+    if (canal && !canal.tiposMidia?.includes(arquivo.tipo)) throw new ErroPedido(415, `${canal.nome} não entrega esse tipo de arquivo.`);
+    anexo = { id: randomUUID(), marca: `[Arquivo enviado pelo atendente: ${NOME_DA_CLASSE[classeDe(arquivo.tipo)]}]` };
+    await t.query('INSERT INTO anexos (id, conversa_id, tipo, nome, dados) VALUES ($1,$2,$3,$4,$5)', [anexo.id, id, arquivo.tipo, arquivo.nome, arquivo.dados]);
+  }
+  await dizer(t, id, 'atendente', texto, undefined, anexo);
   await t.query('UPDATE conversas SET atividade_em=now() WHERE id=$1', [id]);
 });
 export const devolver = (b: Banco, id: string, quem: Quem) => comMinha(b, id, quem, async (t) => {

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Cartao } from '../../../server/agente/cartoes.ts';
 import type { Plano } from '../../../server/dominio/parcelamento.ts';
 import { api, data, hora, legivel, mes, reais } from '../api.ts';
+import { ACEITA, type Anexo, type Arquivo, Conteudo, lerArquivo, LIMITE_ENVIO_MS } from '../midia.tsx';
 import { CartaoVisual, type EstadoProposta } from '../cartoes.tsx';
 import { Rosto } from '../mascote.tsx';
 import { Avatar, Icone, Modal, usarFimAVista } from '../pecas.tsx';
@@ -10,13 +11,13 @@ import type { PropsTela } from './casca.tsx';
 interface Item { id: string; canal: string; canalNome: string; status: 'fila' | 'humano'; nome: string | null; motivo: string; atendente: string | null; atendenteId: string | null; passadaEm: string; ultima: string | null; ultimoAutor: string }
 interface Detalhe {
   id: string; canal: string; canalNome: string; contato: string | null; status: string; nome: string | null; identificado: boolean; veiculos: { placa: string; modelo: string }[]; motivo: string; resumo: string; passadaEm: string; atendente: string | null; atendenteId: string | null;
-  mensagens: { id: string; autor: string; texto: string; cartao: Cartao | null; anexoId: string | null; em: string; entrega: 'falhou' | 'pendente' | null; erro: string | null }[];
+  mensagens: { id: string; autor: string; texto: string; cartao: Cartao | null; anexo: Anexo | null; em: string; entrega: 'falhou' | 'pendente' | null; erro: string | null }[];
   propostas: { id: string; estado: EstadoProposta['estado']; plano: Plano; acordoId: string | null }[]; ferramentas: string[]; notaInterna: string | null;
 }
 interface Debito { competencia: string; veiculo: string; vencimento: string; diasAtraso: number; original: number; total: number | null }
 
 export const MOTIVO: Record<string, string> = { pediu_atendente: 'Pediu atendente', comprovante: 'Enviou comprovante', sinistro: 'Sinistro', desconto: 'Pediu desconto', cancelamento: 'Quer cancelar',
-  reclamacao: 'Reclamação', contestacao: 'Contesta cobrança', fora_do_escopo: 'Fora do escopo', falha_tecnica: 'Falha técnica', acordo_incerto: 'Acordo em dúvida', aberto_pela_equipe: 'Aberto pela equipe' };
+  reclamacao: 'Reclamação', contestacao: 'Contesta cobrança', fora_do_escopo: 'Fora do escopo', falha_tecnica: 'Falha técnica', acordo_incerto: 'Acordo em dúvida', aberto_pela_equipe: 'Aberto pela equipe', midia: 'Mandou arquivo' };
 const FERRAMENTA: Record<string, string> = { solicitar_identificacao: 'pediu identificação', consultar_debitos: 'mostrou débitos', enviar_segunda_via: 'gerou 2ª via', simular_parcelamento: 'simulou parcelamento',
   consultar_pagamentos: 'mostrou pagamentos', transferir_para_atendente: 'transferiu' };
 const URGENTE = ['sinistro', 'acordo_incerto'];
@@ -97,6 +98,9 @@ export function Chamados({ eu, pode, aoErro }: PropsTela) {
   const [ficha, setFicha] = useState(false);
   const [texto, setTexto] = useState('');
   const [erro, setErro] = useState('');
+  const [anexo, setAnexo] = useState<Arquivo | null>(null);
+  const [enviando, setEnviando] = useState(false);
+  const arquivo = useRef<HTMLInputElement>(null);
   const fim = useRef<HTMLDivElement>(null);
   const NOME_CANAL = useRef('');
   const abertaRef = useRef(aberta);
@@ -119,9 +123,9 @@ export function Chamados({ eu, pode, aoErro }: PropsTela) {
 
   const agir = async (acao: string, corpo: object = {}): Promise<boolean> => {
     setErro('');
-    try { await api(`/api/painel/conversas/${aberta}/${acao}`, { corpo }); await atualizar(); return true; } catch (e) { setErro(aoErro(e)); return false; }
+    try { await api(`/api/painel/conversas/${aberta}/${acao}`, { corpo, limiteMs: 'anexo' in corpo && corpo.anexo ? LIMITE_ENVIO_MS : undefined }); await atualizar(); return true; } catch (e) { setErro(aoErro(e)); return false; }
   };
-  const abrir = (id: string | null) => { setD(null); setTexto(''); setErro(''); setFicha(false); setAberta(id); };
+  const abrir = (id: string | null) => { setD(null); setTexto(''); setAnexo(null); setErro(''); setFicha(false); setAberta(id); };
   const atende = pode('conversas.atender');
   const meu = atende && d?.status === 'humano' && d.atendenteId === eu.id;
   const termo = busca.trim().toLowerCase();
@@ -166,8 +170,7 @@ export function Chamados({ eu, pode, aoErro }: PropsTela) {
                 {d.mensagens.map((m, i) => (
                   <div key={m.id} className={`msg ${m.autor} ${d.mensagens[i - 1]?.autor === m.autor ? 'junta' : ''}`}>
                     {m.autor !== 'sistema' && d.mensagens[i - 1]?.autor !== m.autor && <span className="quem">{{ associado: 'Associado', assistente: 'Assistente virtual', atendente: interno ? 'Nota da equipe' : 'Atendente' }[m.autor]}</span>}
-                    {m.anexoId && <a href={`/api/anexos/${m.anexoId}`} target="_blank" rel="noreferrer">Abrir arquivo</a>}
-                    <p>{legivel(m.texto)}</p>
+                    <Conteudo texto={m.texto} anexo={m.anexo} />
                     {m.cartao && <CartaoVisual c={m.cartao} propostas={d.propostas as unknown as EstadoProposta[]} />}
                     {m.autor !== 'sistema' && <time dateTime={m.em}>{hora(m.em)}{m.entrega === 'pendente' && ', enviando'}</time>}
                     {m.entrega === 'falhou' && <p className="nao-entregue" title={m.erro ?? undefined}>Não entregue. {m.erro}</p>}
@@ -176,10 +179,19 @@ export function Chamados({ eu, pode, aoErro }: PropsTela) {
                 <div ref={fim} />
               </div>
               {meu ? (
-                <form className="rodape" onSubmit={async (e) => { e.preventDefault(); if (texto.trim() && (await agir('mensagens', { texto }))) setTexto(''); }}>
+                <form className="rodape" onSubmit={async (e) => {
+                  e.preventDefault();
+                  if (enviando || (!texto.trim() && !anexo)) return;
+                  setEnviando(true);
+                  if (await agir('mensagens', { texto, anexo: anexo ?? undefined })) { setTexto(''); setAnexo(null); }
+                  setEnviando(false);
+                }}>
+                  {anexo && <p className="anexado"><Icone nome="clipe" /><span>{anexo.nome}</span><button type="button" className="icone" aria-label="Tirar o arquivo" disabled={enviando} onClick={() => setAnexo(null)}><Icone nome="lixo" /></button></p>}
+                  <input ref={arquivo} type="file" accept={ACEITA} hidden onChange={async (e) => { const f = e.target.files?.[0]; e.target.value = ''; setErro(''); if (f) try { setAnexo(await lerArquivo(f, f.name)); } catch (x) { setErro((x as Error).message); } }} />
+                  <button type="button" className="icone" aria-label="Anexar arquivo" title="Foto, vídeo, áudio ou PDF" disabled={enviando} onClick={() => arquivo.current?.click()}><Icone nome="clipe" /></button>
                   <textarea rows={2} value={texto} maxLength={2000} aria-label={interno ? 'Nota' : 'Resposta'} placeholder={interno ? 'Anote o andamento' : d.canal === 'web' ? 'Escreva para o associado' : `Responder por ${d.canalNome}`} onChange={(e) => setTexto(e.target.value)}
                     onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); e.currentTarget.form?.requestSubmit(); } }} />
-                  <button className="icone enviar" aria-label={interno ? 'Guardar nota' : 'Enviar'} disabled={!texto.trim()}><Icone nome="ir" /></button>
+                  <button className="icone enviar" aria-label={interno ? 'Guardar nota' : 'Enviar'} disabled={enviando || (!texto.trim() && !anexo)}><Icone nome="ir" /></button>
                 </form>
               ) : <p className="rodape so-leitura">{d.status === 'fila' ? (atende ? 'Assuma a conversa para responder.' : 'Seu perfil só acompanha as conversas.') : d.status === 'humano' ? `${d.atendente} está atendendo.` : 'Esta conversa não está mais com o atendimento.'}</p>}
             </div>

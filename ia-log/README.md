@@ -8,7 +8,7 @@ A IA leu o enunciado, propôs o desenho, escreveu código, testes e documentos. 
 
 ## Onde a IA errou
 
-Os erros 1 a 8 e o 10 foram achados por testes, evals e capturas de tela que a IA rodou. O 9, o 11 e o 12 foram apontados pelo autor.
+Os erros 1 a 8, o 10 e os de 13 a 15 foram achados por testes, evals e capturas de tela que a IA rodou. O 9, o 11 e o 12 foram apontados pelo autor.
 
 1. **`\b` não funciona com letra acentuada em JavaScript.** A guarda do texto tinha regras como `/\b(está|até|só)\b/`, que nunca casavam no fim da palavra. Negações como "só" e promessas como "está" passavam sem ser vistas. *Percebido por:* um teste unitário com frases reais falhou. *Correção:* `(?!\p{L})` com a flag `u`.
 
@@ -37,3 +37,9 @@ Os erros 1 a 8 e o 10 foram achados por testes, evals e capturas de tela que a I
 11. **Três tentativas de personagem recusadas.** O primeiro atendente da entrada era um SVG de formas geométricas, "muito poligonal" para o autor. A IA respondeu com um modelo 3D completo, com fitas de luz e paleta verde e âmbar, também recusado. Rascunhos baseados no autor também não agradaram. *Percebido por:* o autor, a cada entrega. *Correção:* antes de construir mais uma versão inteira, a IA mostrou três protótipos, e o autor escolheu o desenho à mão. Os contornos vêm do Open Peeps, de Pablo Stanley (CC0).
 
 12. **SMS preso ao código, e depois canais demais.** O desafio pedia um desenho pronto para outros canais, mas a IA criou tabela e tela só para SMS. *Percebido por:* o autor, que pediu algo polimórfico, como `/chamados`. *Correção:* um contrato único com rota e fila comuns (D10). No caminho, a IA já tinha escrito adaptadores de SMS, e-mail, Telegram e Discord; o autor cortou para WhatsApp e painel, e eles foram apagados.
+
+13. **Etapa local que não resolvia nada.** O autor pediu uma escada para reduzir custo: regras, modelo local, API e atendente. A IA deu ao modelo local as mesmas ferramentas da API, e ele resolveu 0 de 44 pedidos, porque respondia com texto. Os testes passavam, já que usavam um modelo falso bem-comportado. *Percebido por:* os evals com o modelo de verdade, separando quem respondeu. *Correção:* o modelo local passou a preencher um formulário fechado, e o código executa (D11).
+
+14. **Pessoas diferentes na mesma conversa.** A leitura do WhatsApp foi escrita de memória e contava com o campo `from`, que a Meta pode omitir. Sem ele, todos virariam o contato "undefined" e veriam a conversa um do outro. *Percebido por:* leitura da documentação da Meta, ao acrescentar mídia. *Correção:* usa o identificador alternativo, recusa mensagem sem nenhum dos dois, e há um teste.
+
+15. **Transcrição local que dependia da internet.** Com o modelo já baixado, o serviço consultava a internet a cada carga e travava 60 segundos se ela faltasse. *Percebido por:* um teste do `make audio-local` numa máquina em que os contêineres estavam sem rede. *Correção:* o serviço roda em modo offline e só o download usa a rede.
