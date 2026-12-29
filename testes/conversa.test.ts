@@ -104,6 +104,25 @@ test('quem não para de escrever é respondido no teto da espera', async () => {
   } finally { Object.assign(config, antes); }
 });
 
+test('pedido inteiro é respondido na espera curta, e o que vem picado, na longa', async () => {
+  const antes = { esperaRajadaMs: config.esperaRajadaMs, esperaCurtaMs: config.esperaCurtaMs };
+  Object.assign(config, { esperaRajadaMs: 1500, esperaCurtaMs: 100 });
+  try {
+    const demora = async (...textos: string[]) => {
+      const c = await novo();
+      const inicio = Date.now();
+      for (const t of textos) await c.mandar(t);
+      await c.esperar(/Certo/);
+      expect(await c.falas()).toHaveLength(1);
+      return Date.now() - inicio;
+    };
+    expect(await demora('quanto eu devo?')).toBeLessThan(1200);
+    expect(await demora('quero parcelar')).toBeGreaterThan(1400);
+    expect(await demora('oi', 'quanto eu devo?')).toBeGreaterThan(1400);
+    expect(await demora('quanto eu devo?', 'do carro')).toBeGreaterThan(1400); // o complemento que chega a tempo reabre a espera
+  } finally { Object.assign(config, antes); }
+}, 20_000);
+
 test('mensagem que chega enquanto o modelo pensa refaz o turno em vez de responder pela metade', async () => {
   a.ia.roteiro = async () => { await new Promise((r) => setTimeout(r, 400)); return { texto: `Resposta ${a.pedidos.length}` }; };
   const c = await novo();

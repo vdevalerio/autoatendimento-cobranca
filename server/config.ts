@@ -35,6 +35,8 @@ export const config = {
 
   /** Silêncio que o assistente espera antes de responder: as pessoas escrevem picado, com pausas de 2 a 4 s. */
   esperaRajadaMs: 4200,
+  /** Pedido que já veio inteiro em uma mensagem só (server/agente/completo.ts). */
+  esperaCurtaMs: 1200,
   /** Quem não para de escrever é respondido depois disto, contado da primeira mensagem sem resposta. */
   esperaMaximaMs: 12_000,
   /** Contado do fim da espera, quando o assistente deveria começar a trabalhar. */

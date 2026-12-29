@@ -7,6 +7,7 @@ import { log } from '../log.ts';
 import { soComprovante } from '../dominio/comprovante.ts';
 import { detectarAbuso } from '../agente/abuso.ts';
 import { passagemGarantida } from '../agente/garantias.ts';
+import { pedidoCompleto } from '../agente/completo.ts';
 import { soSaudacao } from '../agente/turno.ts';
 import { confirmarProposta, propostaAberta } from './acordos.ts';
 import { comprovanteEsperando, guardarComprovante } from './comprovantes.ts';
@@ -160,6 +161,8 @@ export async function reagir(b: Executor, s: Servicos, c: Conversa, id: string, 
     if (ultima === 'enviando') return depois; // já está registrando; a resposta vem de lá
     if (ultima === 'registrada') { await dizer(b, c.id, 'assistente', 'Seu acordo já está registrado. Não precisa confirmar de novo.'); return depois; }
   }
-  await responderEm(config.esperaRajadaMs);
+  // Quem já está escrevendo picado continua na espera longa, mesmo que um dos pedaços pareça inteiro.
+  const inteiro = !veio.arquivo && pedidoCompleto(texto) && !(await b.query('SELECT 1 FROM mensagens WHERE conversa_id=$1 AND pendente AND id<>$2 LIMIT 1', [c.id, id])).rowCount;
+  await responderEm(inteiro ? Math.min(config.esperaCurtaMs, config.esperaRajadaMs) : config.esperaRajadaMs);
   return depois;
 }

@@ -42,7 +42,7 @@ function semOutroPago(t: string): string {
   return pedidos.size === 1 && !pedidos.has(TIPO[m[1]!]) ? sobra : t;
 }
 
-function ler(mensagens: string[]): Lida | null {
+export function ler(mensagens: string[]): Lida | null {
   let t = semOutroPago(normalizar(mensagens.join(' ')).replaceAll('[cpf informado]', ' '));
   t = t.replace(/\b(2 ?[ao]?|segunda|seg) via\b/g, ' boleto ');
   // "500 de entrada", "entrada de R$ 1.200". Com centavos ou por cento, sobra número e o pedido sobe.
@@ -232,7 +232,7 @@ const SINAIS: [string, RegExp][] = [
   ['simular_parcelamento', /parcel|acordo|\bdividir\b|\b\d{1,2} ?x\b|\bem \d{1,2} vezes\b/], ['consultar_pagamentos', /\bpaguei\b|\bja pag/],
   ['consultar_debitos', /\bquanto\b.*\b(dev|pag|esta|ta)|\bdevo\b|devendo|divida|debito/], ['enviar_segunda_via', /bole?to|\bvia\b|fatura/],
 ];
-const DELICADO = /descont|isenc|perd[ao]|cancel|procon|advogad|process|reclam|absurd|acident|roub|furt|\bbat(i|eu|ida)|cobert|protegid/;
+const DELICADO = /descont|isenc|perd[ao]|cancel|procon|advogad|process|reclam|absurd|acident|roub|furt|\bbat(i|eu|ida)|cobert|protegid|\b(carro|moto|veiculo) (sumiu|desapareceu)/;
 
 /** O que o modelo local entendeu, ainda sem prova. */
 export interface Classe { chamadas: RespostaIa['chamadas']; texto: string; temas: Tema[]; passagem: Motivo | null; foraDoAssunto: boolean }
@@ -255,7 +255,7 @@ const PROVA_PASSAGEM: Partial<Record<Motivo, RegExp>> = {
   cancelamento: /cancel\w*|\bsair d[ae]\b|\bdesist\w+/,
   reclamacao: /procon|advogad\w*|process(o|ar|arei)\b|\bjustica\b|reclam\w*|absurd\w*|descaso|palhacada|vergonha|ninguem (resolve|responde|atende)|\bcansad[oa]\b/,
   contestacao: /\b(errad[oa]s?|indevid[oa]s?|a mais)\b|nao (reconheco|devo|e meu|fiz)/,
-  sinistro: /\b(bati|bateram|bateu|batida|colidi\w*|capot\w+|acident\w*|roub\w*|furt\w*|assalt\w*)\b/,
+  sinistro: /\b(bati|bateram|bateu|batida|colidi\w*|capot\w+|acident\w*|roub\w*|furt\w*|assalt\w*)\b|\b(carro|moto|veiculo)\b.{0,15}\b(sumiu|desapareceu|mais (la|ali|onde))\b/,
 };
 /** Negado ou hipotético ("não quero cancelar", "se eu bater"): não é relato nem pedido. */
 const DUVIDOSO = /\bnao (quero|queria|vou|precis\w+|pretendo|foi|houve|teve|bati|pedi)\b|\bnunca\b|\b(se|caso) (eu|meu|minha|alguem|me|a|o)\b|\bsem (cancelar|desconto|atendente)\b/;
