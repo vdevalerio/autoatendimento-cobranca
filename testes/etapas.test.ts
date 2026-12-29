@@ -74,6 +74,18 @@ describe('ordem das etapas', () => {
     expect([usosLocal, a.pedidos.length]).toEqual([0, 0]);
   });
 
+  test('dois veículos: manda só o boleto do carro quando o da moto já foi pago', async () => {
+    const c = await novo();
+    await c.mandar('me manda o boleto do carro, o da moto eu já paguei');
+    await c.esperar(/Me diga o CPF/);
+    await c.identificar('222.333.444-05');
+    const t = await ate(async () => { const x = await ultimo(c); return x.ferramentas[0]?.nome === 'enviar_segunda_via' && x; });
+    expect(t).toMatchObject({ etapa: 'regras', ferramentas: [{ nome: 'enviar_segunda_via', args: { boletos: [expect.stringMatching(/^B\d$/)] } }] });
+    const vias = (await a.banco.query('SELECT cartao FROM mensagens WHERE conversa_id=$1 AND cartao IS NOT NULL', [c.id])).rows;
+    expect(JSON.stringify(vias)).toContain('carla-b1'); expect(JSON.stringify(vias)).not.toMatch(/carla-b2/);
+    expect([usosLocal, a.pedidos.length]).toEqual([0, 0]);
+  });
+
   test('o que a regra não entende para no local quando a ação combina com o pedido, e não custa nada', async () => {
     const c = await novo(); await c.identificar(JOANA);
     await c.mandar('me diz aí o total que eu devo nesse mês');

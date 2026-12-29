@@ -5,7 +5,7 @@ import { conferir } from '../server/agente/guarda.ts';
 import { segundosDe } from '../server/ia/audio.ts';
 import { caber, LIMITE_REAIS, piorCasoUsd, saldoDa, tetoUsd } from '../server/agente/orcamento.ts';
 import { PUBLICADO, SEM_DESCONTO, SO_MENSALIDADES } from '../server/agente/publicado.ts';
-import { type Classe, porQueSubir, responderPorRegras } from '../server/agente/regras.ts';
+import { type Classe, porQueSubir, responderPorRegras, SOBRE_COMPROVANTE } from '../server/agente/regras.ts';
 import type { Situacao } from '../server/agente/situacao.ts';
 import { config } from '../server/config.ts';
 import type { ModeloLocal } from '../server/ia/local.ts';
@@ -71,7 +71,16 @@ describe('regras resolvem mais, sem adivinhar', () => {
       expect(acoes('manda os dois boletos')).toEqual(envia('B1', 'B2'));
       expect(acoes('preciso do boleto desse mês')).toEqual(envia('B2'));
       expect(acoes('me manda o boleto da moto', semId)).toEqual([['solicitar_identificacao', {}]]);
-      for (const t of ['os dois', 'o da moto', 'parcelar em duas', 'manda o boleto do carro, o da moto eu já paguei']) expect(regra(t), t).toBeNull();
+      for (const t of ['os dois', 'o da moto', 'parcelar em duas']) expect(regra(t), t).toBeNull();
+    });
+    test('"o da moto eu já paguei" não muda o pedido do carro', () => {
+      for (const t of ['me manda o boleto do carro, o da moto eu já paguei', 'o da moto já paguei, manda o boleto do carro']) {
+        expect(acoes(t), t).toEqual(envia('B1'));
+        expect(responderPorRegras(['[código]'], [t], dois)?.chamadas, t).toEqual([{ nome: 'enviar_segunda_via', args: { boletos: ['B1'] } }]);
+        expect(acoes(t, semId), t).toEqual([['solicitar_identificacao', {}]]);
+      }
+      expect(acoes('manda o boleto da moto, que o do carro já foi pago')).toEqual(envia('B2'));
+      for (const t of ['manda o boleto do carro, o da moto já foi pago?', 'manda o boleto do carro, o do carro eu já paguei', 'não manda o boleto do carro, o da moto eu já paguei', 'manda o boleto, o da moto eu já paguei']) expect(acoes(t), t).not.toEqual(envia('B1'));
     });
     test('modelo que o código não conhece: não adivinha se é carro ou moto', () => {
       expect(regra('manda o boleto da moto', situacao([b('B1', '2026-12', 'Shineray Jet', 5), b('B2', '2026-12', 'Fiat Argo', 5)]))).toBeNull();
@@ -80,6 +89,17 @@ describe('regras resolvem mais, sem adivinhar', () => {
   test('comprovante só no texto vai para uma pessoa; negado, não', () => {
     expect(acoes('enviei o comprovante conforme combinado', semId)).toMatchObject([['transferir_para_atendente', { motivo: 'comprovante' }]]);
     expect(regra('ainda não mandei o comprovante', semId)).toBeNull();
+  });
+  test('comprovante que já chegou: repete o resultado; com outra coisa na frase, uma pessoa', () => {
+    const com = (s: Situacao, comprovante: Situacao['comprovante']) => ({ ...s, comprovante }) as Situacao;
+    for (const v of ['confere', 'ja_consta', 'agendado', 'conferindo'] as const) {
+      const r = regra('já mandei o comprovante', com(dois, v))!;
+      expect(r).toMatchObject({ texto: SOBRE_COMPROVANTE[v], chamadas: [] });
+      expect(conferir(r.texto, [])).toEqual([]);
+    }
+    expect(acoes('já mandei o comprovante', com(semId, 'conferindo'))).toEqual([['solicitar_identificacao', {}]]);
+    expect(acoes('mandei o comprovante', dois)).toMatchObject([['transferir_para_atendente', { motivo: 'comprovante' }]]);
+    for (const t of ['mandei o comprovante e ainda consta em aberto', 'mandei o comprovante ontem e ninguém resolve', 'mandei o comprovante errado']) expect(regra(t, com(dois, 'confere'))?.texto, t).not.toBe(SOBRE_COMPROVANTE.confere);
   });
   test('código de programação nunca chega à pessoa', () => { expect(conferir('Aqui está:\n```python\nprint(1)\n```', [])).toHaveLength(1); });
   test('prazo que a política não publica é barrado', () => {

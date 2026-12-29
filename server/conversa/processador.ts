@@ -7,6 +7,7 @@ import { saldoDa } from '../agente/orcamento.ts';
 import { carregarSituacao } from '../agente/situacao.ts';
 import { rodarTurno, type Historico, type Turno } from '../agente/turno.ts';
 import { gravarProposta, propostaAberta, temAcordoAtivo, varrerAcordosPresos } from './acordos.ts';
+import { ultimoComprovante } from './comprovantes.ts';
 import { type Conversa, dizer, encerrar, type Servicos } from './conversa.ts';
 import { codigoAtivo } from './identidade.ts';
 import { passarParaHumano } from './passagem.ts';
@@ -69,14 +70,14 @@ export class Processador {
 
     let t: Turno;
     try {
-      const [aguardando, proposta, acordo, turnos, etapas, saldo] = await Promise.all([
+      const [aguardando, proposta, acordo, turnos, etapas, saldo, comprovante] = await Promise.all([
         codigoAtivo(banco, c.id), propostaAberta(banco, c.id), c.associado_id ? temAcordoAtivo(banco, c.associado_id) : false,
-        banco.query('SELECT count(*)::int AS n FROM turnos WHERE conversa_id=$1', [c.id]), this.s.etapas(), saldoDa(banco, c.id)]);
+        banco.query('SELECT count(*)::int AS n FROM turnos WHERE conversa_id=$1', [c.id]), this.s.etapas(), saldoDa(banco, c.id), ultimoComprovante(banco, c.id)]);
       if (turnos.rows[0].n >= MAX_TURNOS) {
         t = { ...VAZIO, etapa: 'regras', falas: [{ texto: 'Já conversamos bastante e ainda não resolvi. Uma pessoa vai continuar daqui.' }], passar: { motivo: 'reclamacao', resumo: 'Conversa longa sem solução com o assistente.' } };
       } else {
         const situacao = await carregarSituacao(consulta, { associadoId: c.associado_id, nome: c.associado_nome, veiculos: c.veiculos,
-          aguardandoCodigo: aguardando, propostaAberta: !!proposta, acordoAtivo: acordo });
+          aguardandoCodigo: aguardando, propostaAberta: !!proposta, acordoAtivo: acordo, comprovante });
         t = await rodarTurno({ historico: linhas as Historico[], situacao, etapas, acesso: abrirPortao(this.s, c.id), abusos: c.abusos, saldo });
       }
     } catch (e) {

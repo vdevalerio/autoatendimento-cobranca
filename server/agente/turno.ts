@@ -13,7 +13,7 @@ import { anunciouSemFazer, conferir, pediuIdentidade, prometeuAtendente, propost
 import { caber, piorCasoUsd, type Saldo } from './orcamento.ts';
 import { SISTEMA } from './prompt.ts';
 import { lerClasse, pedidoDeClasse } from './classificar.ts';
-import { type Classe, normalizar, porQueSubir, responderPorRegras } from './regras.ts';
+import { type Classe, jaFalouDoComprovante, normalizar, porQueSubir, responderPorRegras } from './regras.ts';
 import { respostaReserva } from './reserva.ts';
 import { descrever, type Situacao } from './situacao.ts';
 
@@ -169,7 +169,8 @@ export async function rodarTurno(p: {
 
   const usarRegras = () => {
     const escolhendo = /Qual deles você quer\?/.test(p.historico.findLast((m) => m.autor === 'assistente')?.texto ?? '');
-    resposta = responderPorRegras(pendentes, doAssociado, situacao, escolhendo);
+    const insistiu = p.historico.some((m) => m.autor === 'assistente' && jaFalouDoComprovante(m.texto));
+    resposta = responderPorRegras(pendentes, doAssociado, insistiu ? { ...situacao, comprovante: undefined } : situacao, escolhendo);
     if (resposta) { etapa = 'regras'; quem = 'regras'; }
     tentativas.push({ etapa: 'regras', ms: 0, motivo: resposta ? undefined : 'não entendeu tudo' });
   };

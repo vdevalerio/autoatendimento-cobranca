@@ -24,7 +24,7 @@ let a: Awaited<ReturnType<typeof subir>>, leitor: Leitor, admin: Awaited<ReturnT
 let texto = '';
 const ligar = () => { a.etapas.comprovante = { ler: async () => ({ texto, por: 'local' }), api: true }; };
 beforeAll(async () => { a = await subir(); ligar(); leitor = new Leitor(a.servicos, 20); leitor.iniciar(); admin = await entrar(a.app, EMAIL_ADMIN, config.senhaAdmin); });
-afterEach(() => { ligar(); a.ia.roteiro = () => ({ texto: 'Certo.' }); a.pedidos.length = 0; });
+afterEach(() => { ligar(); a.etapas.regras = false; a.ia.roteiro = () => ({ texto: 'Certo.' }); a.pedidos.length = 0; });
 afterAll(async () => { await leitor.parar(); await a.derrubar(); });
 
 const novo = () => new Cliente(a.app, a.banco).abrir();
@@ -101,6 +101,14 @@ describe('resultado da conferência', () => {
     await mandar(c, 'segue o comprovante. como funciona o rateio?');
     await c.esperar(/conferem com o boleto/); await c.esperar(/Funciona por rateio/);
   });
+  test('"mandei o comprovante" depois do resultado: repete uma vez, e quem insiste fala com uma pessoa', async () => {
+    const c = await dono(MARCOS); texto = papel(pago('marcos')); a.etapas.regras = true; await mandar(c); await c.esperar(/Os dados conferem/);
+    await c.mandar('mandei o comprovante'); await c.esperar(/Recebi, sim/);
+    expect((await conversa(c)).status).toBe('bot');
+    await c.mandar('já mandei o comprovante');
+    expect(await ate(async () => { const x = await conversa(c); return x.status === 'fila' && x; })).toMatchObject({ motivo: 'comprovante' });
+    expect(a.pedidos).toHaveLength(0);
+  });
   test('acidente na legenda não espera a leitura', async () => {
     const c = await dono(MARCOS); texto = papel(pago('marcos')); await mandar(c, 'bati o carro agora, foi um acidente');
     expect(await ate(async () => { const x = await conversa(c); return x.status === 'fila' && x; })).toMatchObject({ motivo: 'sinistro' });
@@ -117,6 +125,16 @@ describe('identidade', () => {
     await c.identificar(MARCOS); await c.esperar(/conferem com o boleto/);
     expect((await c.falas()).join()).not.toMatch(/O que você precisa hoje/);
   });
+});
+
+test('"já mandei o comprovante" antes da identidade pede o CPF de novo, sem atendente', async () => {
+  const c = await novo(); texto = papel(pago('marcos')); a.etapas.regras = true; await mandar(c); await c.esperar(/mande o CPF/);
+  await c.mandar('já mandei o comprovante');
+  expect(await c.esperar(/Só falta saber quem é você/)).not.toMatch(/189|confere com/);
+  await c.esperar(/Me diga o CPF/);
+  expect((await conversa(c)).status).toBe('bot');
+  await a.banco.query(`UPDATE codigos SET criado_em=criado_em-interval '2 hours'`);
+  await c.identificar(MARCOS); await c.esperar(/conferem com o boleto/);
 });
 
 describe('etapas', () => {

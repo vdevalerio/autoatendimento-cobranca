@@ -1,4 +1,5 @@
 import { passagemGarantida } from '../agente/garantias.ts';
+import type { ComprovanteVisto } from '../agente/situacao.ts';
 import { piorCasoUsd, saldoDa } from '../agente/orcamento.ts';
 import { type Executor, transacao } from '../banco.ts';
 import { abrirCodigo, conferirImagem, conferirResposta, diasUteisEntre, lerComprovante, type Lido, mascarar, soComprovante, valeMandarImagem } from '../dominio/comprovante.ts';
@@ -35,6 +36,17 @@ export async function guardarComprovante(b: Executor, conversaId: string, anexoI
 }
 export const comprovanteEsperando = async (b: Executor, conversaId: string): Promise<boolean> =>
   !!(await b.query(`SELECT 1 FROM comprovantes WHERE conversa_id=$1 AND estado<>'pronto' LIMIT 1`, [conversaId])).rowCount;
+
+/** Vale o arquivo mais novo. Resultado de ontem, agendamento que já venceu ou qualquer outro caso fica sem resposta pronta. */
+export async function ultimoComprovante(b: Executor, conversaId: string): Promise<ComprovanteVisto | undefined> {
+  const k = (await b.query(`SELECT estado, resultado, conferido_em>now()-interval '1 day' AS recente, pago_em::text FROM comprovantes WHERE conversa_id=$1 ORDER BY criado_em DESC LIMIT 1`, [conversaId])).rows[0] as
+    { estado: string; resultado: Resultado | null; recente: boolean | null; pago_em: string | null } | undefined;
+  if (!k) return undefined;
+  if (k.estado === 'conferir') return 'conferindo';
+  if (k.estado !== 'pronto' || !k.recente) return undefined;
+  if (k.resultado === 'agendado') return k.pago_em && k.pago_em >= hojeBrasilia() ? 'agendado' : undefined;
+  return k.resultado === 'confere' || k.resultado === 'ja_consta' ? k.resultado : undefined;
+}
 
 /**
  * Lê o comprovante e compara com o ERP: OCR no servidor, depois o modelo por API, depois um atendente.

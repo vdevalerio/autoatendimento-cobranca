@@ -2,7 +2,7 @@ import type { RespostaIa } from '../ia/tipos.ts';
 import { passagemGarantida } from './garantias.ts';
 import type { Motivo } from './ferramentas.ts';
 import { PUBLICADO, SEM_DESCONTO, type Tema } from './publicado.ts';
-import type { BoletoVisto, Situacao } from './situacao.ts';
+import type { BoletoVisto, ComprovanteVisto, Situacao } from './situacao.ts';
 
 /**
  * Primeira etapa: responde sem IA o que dá para entender com certeza. A certeza vem de um vocabulário
@@ -32,8 +32,18 @@ const NEUTRAS = conjunto(`${CORTESIA} ${LIGACAO} ${PEDIDO} qual quais algum algu
   todos todas hoje ontem agora cedo manha vezes conferir consultar verificar so somente apenas isso melhor prefiro entao`);
 
 interface Lida { palavras: string[]; vezes?: number; entrada?: number }
+/** "O boleto do carro, o da moto eu já paguei": a segunda parte só explica por que ela não quer o outro. Pergunta ("já foi pago?") continua sendo pergunta. */
+const OUTRO_PAGO = /[,;.]?\s*(?:\b(?:e|mas|pois|porque|que)\s+)?\bo d[ao] (carro|moto|motoca) (?:eu )?ja (?:paguei|foi pago|esta pago|ta pago)\b(?!\s*\?)/;
+function semOutroPago(t: string): string {
+  const m = OUTRO_PAGO.exec(t);
+  if (!m) return t;
+  const sobra = t.replace(m[0], ' ');
+  const pedidos = new Set((sobra.match(/\b(carro|moto|motoca)\b/g) ?? []).map((p) => TIPO[p]));
+  return pedidos.size === 1 && !pedidos.has(TIPO[m[1]!]) ? sobra : t;
+}
+
 function ler(mensagens: string[]): Lida | null {
-  let t = normalizar(mensagens.join(' ')).replaceAll('[cpf informado]', ' ');
+  let t = semOutroPago(normalizar(mensagens.join(' ')).replaceAll('[cpf informado]', ' '));
   t = t.replace(/\b(2 ?[ao]?|segunda|seg) via\b/g, ' boleto ');
   // "500 de entrada", "entrada de R$ 1.200". Com centavos ou por cento, sobra número e o pedido sobe.
   const valor = /(?:\bcom )?(?:r\$ ?)?(?<![\d.,])(\d{1,3}(?:\.\d{3})+|\d{2,6}) (?:reais )?de entrada\b|(?:\bcom )?\bentrada de (?:r\$ ?)?(\d{1,3}(?:\.\d{3})+|\d{2,6})(?: reais)?(?![\d,%]|\.\d| ?%| ?por cento)/.exec(t);
@@ -119,6 +129,18 @@ const CHAMA_PESSOA = conjunto(`${CORTESIA} ${LIGACAO} ${PEDIDO} prefiro deixa fa
 /** Diz que mandou o comprovante, mas só em texto: quem confere pagamento é uma pessoa. */
 const MANDOU_COMPROVANTE = /\b(enviei|mandei|encaminhei|anexei) (o |um |meu |os )?comprovantes?\b/;
 
+const SO_MANDOU = conjunto(`${CORTESIA} ${LIGACAO} enviei mandei encaminhei anexei comprovante comprovantes o um meu os ja aqui acabei agora pouco ha do da de pagamento boleto mensalidade foto arquivo pdf conforme combinado viu`);
+/** O arquivo já chegou: repete o resultado sem chamar ninguém. Nenhum destes textos diz que o pagamento está confirmado. */
+export const SOBRE_COMPROVANTE: Record<ComprovanteVisto, string> = {
+  confere: 'Recebi, sim, e os dados do comprovante conferem com o boleto. O banco leva até 2 dias úteis para confirmar. Até lá, não pague este boleto de novo.',
+  ja_consta: 'Recebi, sim. O pagamento deste comprovante já aparece no sistema da associação. Não precisa fazer mais nada.',
+  agendado: 'Recebi, sim. O comprovante é de um agendamento, então o pagamento ainda não aconteceu. Deixe saldo na conta no dia marcado.',
+  conferindo: 'Recebi o arquivo e estou conferindo. O resultado aparece aqui.',
+};
+const ESPERA_IDENTIDADE = 'Recebi o arquivo. Só falta saber quem é você para eu conferir.';
+/** Quem repete a frase depois desta resposta não ficou satisfeito: aí é com uma pessoa. */
+export const jaFalouDoComprovante = (texto: string) => texto === ESPERA_IDENTIDADE || Object.values(SOBRE_COMPROVANTE).includes(texto);
+
 /** `escolhendo`: a última fala do sistema foi "Qual deles você quer?", e a resposta pode ser só "os dois" ou "o da moto". */
 export function responderPorRegras(pendentes: string[], doAssociado: string[], s: Situacao, escolhendo = false): RespostaIa | null {
   const garantida = passagemGarantida(pendentes);
@@ -144,6 +166,9 @@ export function responderPorRegras(pendentes: string[], doAssociado: string[], s
   }
   if (SEM_RESPOSTA.test(tudo) && !DE_ALGUEM.test(tudo) && !temOutroPedido && !DELICADO.test(tudo) && novas.length <= 14) {
     return resposta('', { nome: 'transferir_para_atendente', args: { motivo: 'fora_do_escopo', resumo: 'Perguntou algo que a política publicada não responde (endereço, horário ou telefone). Ler a última mensagem.' } });
+  }
+  if (s.comprovante && MANDOU_COMPROVANTE.test(tudo) && !pendentes.some((t) => t.includes('?')) && novas.every((p) => SO_MANDOU.has(p))) {
+    return s.identidade === 'confirmada' ? resposta(SOBRE_COMPROVANTE[s.comprovante]) : resposta(ESPERA_IDENTIDADE, { nome: 'solicitar_identificacao', args: {} });
   }
   if (MANDOU_COMPROVANTE.test(tudo) && !/\b(nao|nunca|nem|se|quando)\b/.test(tudo) && !temOutroPedido && !DELICADO.test(tudo)) {
     return resposta('', { nome: 'transferir_para_atendente', args: { motivo: 'comprovante', resumo: 'Diz que enviou um comprovante, sem arquivo nesta mensagem. Ler a última mensagem.' } });
