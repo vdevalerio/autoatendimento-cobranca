@@ -73,14 +73,14 @@ export function DocumentacaoPublica() {
   return (
     <div className="pagina-publica">
       <header><Link href="/" className="marca"><Escudo /><span>Documentação do projeto</span></Link><span className="lado"><BotaoTema /><Link className="botao pequeno fantasma" href="/">Entrar</Link></span></header>
-      <main className="pagina larga"><Leitor fonte="/api/documentacao" base="/documentacao" id={id} /></main>
+      <main className="pagina"><Leitor fonte="/api/documentacao" base="/documentacao" id={id} /></main>
     </div>
   );
 }
 export function DocumentacaoInterna({ aoErro }: PropsTela) {
   const id = idDe(useCaminho(), '/painel/documentacao');
   return (
-    <main className="pagina larga">
+    <main className="pagina">
       <header className="cabecalho"><div><p>Documentação interna: só o perfil Administrador abre esta área. A parte aberta a todos está em <Link href="/documentacao">Documentação do projeto</Link>.</p></div></header>
       <Leitor fonte="/api/admin/documentacao" base="/painel/documentacao" id={id} aoErro={aoErro} />
     </main>

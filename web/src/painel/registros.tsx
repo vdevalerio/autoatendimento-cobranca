@@ -37,7 +37,7 @@ export function Registros({ aoErro }: PropsTela) {
   useEffect(() => { document.title = 'Registro de ações'; void carregar(); }, [carregar]);
   const campo = (q: 'de' | 'ate', nome: string) => <label className="filtro">{nome} <input type="date" value={periodo[q]} min={q === 'ate' ? periodo.de : undefined} max={q === 'de' ? periodo.ate : dia()} onChange={(e) => setPeriodo({ ...periodo, [q]: e.target.value })} /></label>;
   return (
-    <main className="pagina larga">
+    <main className="pagina">
       <header className="cabecalho"><div><h1>Registro de ações</h1><p>Quem fez o quê e quando. O conteúdo das mensagens, o CPF e as senhas nunca entram aqui.</p></div>
         <div className="periodo">{campo('de', 'De')}{campo('ate', 'Até')}<button type="button" className="botao fantasma pequeno" onClick={() => void carregar()}>Atualizar</button></div></header>
       {erro && !r && <Falha texto={erro} tentar={carregar} />}

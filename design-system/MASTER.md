@@ -21,7 +21,8 @@ A entrada é uma só, em `/`: um campo aceita CPF ou e-mail. CPF recebe código 
 - **Fonte:** Figtree, servida pelo próprio projeto. Números em coluna usam `tabular-nums` e alinham à direita.
 - **Raios:** `--r-1` para itens pequenos, `--r-2` para controles, `--r-3` para blocos.
 - **Toque:** botão principal com 44 px de altura; o pequeno, 36 px.
-- **Larguras conferidas:** 375, 768, 1024 e 1440 px. Abaixo de 720 px, tabela vira lista e o menu vai para baixo.
+- **Largura toda:** tela não tem largura máxima. Blocos vão em `.lado-a-lado` e campos em `.campos`, que ganham colunas quando sobra espaço; só o texto corrido tem limite.
+- **Larguras conferidas:** 375, 768, 1024, 1440, 1866 e 2560 px. Abaixo de 720 px, tabela vira lista e o menu vai para baixo.
 - **Toda tela tem:** carregando, vazio, erro com "tentar de novo" e sem permissão.
 
 ## Movimento

@@ -61,7 +61,7 @@ export function Perfis({ eu, pode, aoErro }: PropsTela) {
       celula: (x) => (p.permissoes.includes(x) ? <span className="sim"><Icone nome="certo" /><span className="oculto">Sim</span></span> : <span className="nao">Não</span>) })),
   ];
   return (
-    <main className="pagina larga">
+    <main className="pagina">
       <header className="cabecalho"><div><h1>Perfis de acesso</h1><p>Crie quantos precisar. A mudança vale na hora, até para quem já está no painel.</p></div><button type="button" className="botao" onClick={() => setEditando(NOVO)}><Icone nome="mais" />Novo perfil</button></header>
       {erro && !lista && <Falha texto={erro} tentar={carregar} />}
       {!lista ? !erro && <div className="esqueleto" role="status"><span className="oculto">Carregando</span><i /><i /><i /></div> : <>

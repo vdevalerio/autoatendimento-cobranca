@@ -30,7 +30,7 @@ export function Indicadores({ aoErro }: PropsTela) {
   const respostas = m?.etapas.reduce((s, x) => s + x.n, 0) ?? 0;
   const meta = (ok: boolean | null, texto: string) => <dd className={`meta ${ok === null ? '' : ok ? 'ok' : 'fora'}`}>{ok === null ? '' : ok ? 'Dentro da meta. ' : 'Fora da meta. '}{texto}</dd>;
   return (
-    <main className="pagina larga" tabIndex={0}>
+    <main className="pagina" tabIndex={0}>
       <header className="cabecalho"><div><h1>Indicadores</h1><p>Últimos 7 dias.</p></div></header>
       {erro && !m && <Falha texto={erro} tentar={carregar} />}
       {!m ? !erro && <div className="esqueleto" role="status"><span className="oculto">Carregando</span><i /><i /><i /></div> : <>
@@ -46,8 +46,8 @@ export function Indicadores({ aoErro }: PropsTela) {
             <ol className="colunas">{m.porDia.map((d, i) => (
               <li key={d.dia} tabIndex={0} style={{ '--i': i } as CSSProperties}><b>{d.conversas}</b><span className="oculto">conversas, {d.passadas} para a equipe,</span>
                 <span className="dica-grafico" aria-hidden="true"><strong>{dia(d.dia)}</strong><span><i className="so-ia" />Só com o assistente<b>{d.conversas - d.passadas}</b></span><span><i className="com-gente" />Para a equipe<b>{d.passadas}</b></span></span>
-                <span className="coluna" aria-hidden="true"><i className="so-ia" style={{ height: `${((d.conversas - d.passadas) / topo) * 100}%` }} /><i className="com-gente" style={{ height: `${(d.passadas / topo) * 100}%` }} /></span>
-                <span className="menor">{dia(d.dia)}</span></li>))}</ol>
+                <span className="coluna" aria-hidden="true">{d.conversas > d.passadas && <i className="so-ia" style={{ height: `${((d.conversas - d.passadas) / topo) * 100}%` }} />}{d.passadas > 0 && <i className="com-gente" style={{ height: `${(d.passadas / topo) * 100}%` }} />}</span>
+                <span className="menor dia">{dia(d.dia).split(', ').map((x) => <span key={x}>{x} </span>)}</span></li>))}</ol>
             <details className="avancado"><summary>Ver em tabela</summary><Tabela apoio titulo="Conversas por dia" itens={m.porDia} colunas={COL_DIAS} chave={(d) => d.dia} /></details>
           </section>
           <section className="bloco"><h2>Por que passam para a equipe</h2>

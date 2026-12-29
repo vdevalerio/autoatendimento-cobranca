@@ -30,11 +30,11 @@ function Servico({ c, aoErro, recarregar }: { c: CanalTela; aoErro: PropsTela['a
     <form className="bloco" aria-label={c.nome} onSubmit={(e) => { e.preventDefault(); void salvar(); }}>
       <div className="titulo"><div><h2>{c.nome}</h2><p className="menor">{c.descricao}</p></div><span className="etiqueta">{c.ativo ? 'Ligado' : 'Desligado'}</span></div>
       {c.falha && <p className="faixa alerta">Última falha de envio, {data(c.falha.em)} às {hora(c.falha.em)}: {c.falha.erro}</p>}
-      {c.campos.map((f) => (
+      <div className="campos">{c.campos.map((f) => (
         <label key={f.nome} className="campo">{f.rotulo} <span className="menor">{f.ajuda}{f.secreto && f.guardado && ` Já salvo${f.fim ? `, termina em ${f.fim}` : ''}. Preencha só para trocar.`}</span>
           <input type={f.secreto ? 'password' : 'text'} autoComplete="off" value={valores[f.nome] ?? ''} onChange={(e) => setValores({ ...valores, [f.nome]: e.target.value })} />
         </label>
-      ))}
+      ))}</div>
       <div className="campo">Endereço do webhook <span className="menor">{c.preparo}</span>
         <span className="endereco"><code>{endereco}</code><button type="button" className="botao pequeno fantasma" onClick={() => void fazer('copiar', async () => { await navigator.clipboard.writeText(endereco); return 'Endereço copiado.'; })}>Copiar</button></span>
       </div>

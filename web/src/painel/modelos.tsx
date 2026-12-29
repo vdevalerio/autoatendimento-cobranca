@@ -86,7 +86,7 @@ export function Modelos({ aoErro }: PropsTela) {
   return (
     <main className="pagina">
       <header className="cabecalho"><div><h1>Modelos</h1><p>Rodam neste servidor, sem custo por uso. {tamanho(d.livre)} livres em disco.</p></div></header>
-      {TIPOS.map((t) => {
+      <div className="lado-a-lado">{TIPOS.map((t) => {
         const motor = d.motores[t.id], doTipo = d.modelos.filter((m) => m.tipo === t.id && m.estado !== 'recebendo');
         const catalogo = d.catalogo.filter((c) => c.tipo === t.id), outros = doTipo.filter((m) => !catalogo.some((c) => c.url === m.url));
         return (
@@ -100,7 +100,7 @@ export function Modelos({ aoErro }: PropsTela) {
             <ul className="modelos">{catalogo.map((c, i) => linha(doTipo.find((m) => m.url === c.url), c, i + 1, t.medida))}</ul>
           </section>
         );
-      })}
+      })}</div>
       <Adicionar aoErro={aoErro} recarregar={carregar} />
       {apagar && <Modal titulo={`Apagar ${apagar.nome}?`} aoFechar={() => setApagar(null)}>
         <div className="formulario"><p>O arquivo sai do disco{apagar.bytes ? ` e libera ${tamanho(apagar.bytes)}` : ''}. {apagar.url ? 'Dá para baixar de novo depois.' : 'Para usar de novo, será preciso enviar o arquivo outra vez.'}</p>
@@ -154,6 +154,7 @@ function Adicionar({ aoErro, recarregar }: { aoErro: PropsTela['aoErro']; recarr
   return (
     <section className="bloco" aria-labelledby="t-adicionar">
       <div><h2 id="t-adicionar">Adicionar outro modelo</h2><p className="menor">Texto em formato GGUF ou áudio do whisper.cpp (.bin). O tipo é reconhecido sozinho.</p></div>
+      <div className="lado-a-lado">
       <form className="campo" onSubmit={(e) => { e.preventDefault(); void procurar(); }}>
         <label htmlFor="link">Link <span className="menor">Página do modelo no Hugging Face ou endereço https direto do arquivo, de qualquer site.</span></label>
         <span className="com-acao"><input id="link" type="text" inputMode="url" required value={link} placeholder="https://huggingface.co/autor/modelo-GGUF" onChange={(e) => { setLink(e.target.value); setOpcoes(null); }} />
@@ -168,6 +169,7 @@ function Adicionar({ aoErro, recarregar }: { aoErro: PropsTela['aoErro']; recarr
           {envio.feito < envio.total ? <Progresso feito={envio.feito} total={envio.total} nome={envio.nome} /> : <span className="menor" role="status">Conferindo o arquivo…</span>}
           <button type="button" className="botao pequeno fantasma" onClick={() => pedido.current?.abort()}>Cancelar envio</button></div>
           : <div className="linha-acoes"><button type="button" className="botao fantasma" onClick={() => arquivo.current?.click()}>Escolher arquivo</button></div>}
+      </div>
       </div>
       <p className="menor">Baixe só de quem você confia. Um modelo ruim não acessa dados nem dá baixa, mas pode entender errado os pedidos. <Link href="/painel/ia">Ligar e desligar etapas</Link></p>
     </section>

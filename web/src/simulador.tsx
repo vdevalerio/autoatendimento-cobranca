@@ -54,8 +54,9 @@ export function Simulador() {
   };
   const semContato = contato.trim().length < 3;
   return (
-    <main className="pagina solta">
+    <main className="pagina">
       <header className="cabecalho"><div><h1>Simulador de mensagens</h1><p>Faz o papel do celular do associado. Só existe com MODO_DEMO=true.</p></div></header>
+      <div className="lado-a-lado">
       <section className="bloco"><h2>Conversar por {canal.nome}</h2>
         {canais!.length > 1 && <label className="campo">Canal<select value={canal.id} onChange={(e) => { setId(e.target.value); setContato(canais!.find((c) => c.id === e.target.value)!.exemplo); }}>{canais!.map((c) => <option key={c.id} value={c.id}>{c.nome}</option>)}</select></label>}
         {canal.ativo ? <p className="faixa">{canal.nome} está ligado de verdade. Mande a mensagem pelo próprio serviço.</p> : <>
@@ -70,6 +71,7 @@ export function Simulador() {
       </section>
       <section className="bloco"><h2>Códigos de identidade</h2><p className="menor">Vão para o celular do cadastro, não para quem está escrevendo. Quem já escreve dele não recebe código.</p>
         <div className="aparelho" aria-live="polite">{codigos.length ? codigos.map((s) => <article key={s.id}><span className="menor">Para {s.destino}, {hora(s.em)}</span><p>{s.texto}</p></article>) : <p className="menor centro">Nenhum código ainda. Informe um CPF em qualquer conversa.</p>}</div></section>
+      </div>
       <section className="bloco sem-margem"><h2>CPFs fictícios</h2><p className="menor">Do celular do cadastro, o CPF basta. De outro número, a pessoa precisa do código. Escolha um celular para escrever dele.</p><Tabela titulo="CPFs fictícios" itens={PESSOAS as unknown as Pessoa[]} colunas={colunas(canal.ativo ? undefined : (n) => { setContato(n); caixa.current?.scrollIntoView({ block: 'center' }); })} chave={(p) => p[1]} busca={(p) => p.join(' ')} dicaBusca="Nome, CPF, celular ou caso" /></section>
     </main>
   );

@@ -77,10 +77,10 @@ export function Ia({ aoErro }: PropsTela) {
   return (
     <main className="pagina">
       <header className="cabecalho"><div><h1>Inteligência artificial</h1><p>Cada pedido começa pela etapa mais barata e só sobe quando ela não resolve.</p></div></header>
+      <div className="lado-a-lado">
       <EtapasDoAtendimento salvas={etapas} ativos={ativos} aoSalvar={setEtapas} api={atual?.modelo ?? null} openai={atual?.provedor === 'openai'} aoErro={aoErro} />
-      <h2 className="titulo-secao" id="api">Modelo por API</h2>
-      <p className="menor">{atual ? `Em uso: ${atual.modelo}, desde ${new Date(atual.atualizadaEm).toLocaleDateString('pt-BR')}.` : 'Nenhum configurado. Sem ele, o que as etapas anteriores não resolverem é decidido por palavras-chave ou vai para um atendente.'}</p>
       <form className="bloco" onSubmit={(e) => { e.preventDefault(); void salvar(); }}>
+        <div><h2 id="api">Modelo por API</h2><p className="menor">{atual ? `Em uso: ${atual.modelo}, desde ${new Date(atual.atualizadaEm).toLocaleDateString('pt-BR')}.` : 'Nenhum configurado. Sem ele, o que as etapas anteriores não resolverem é decidido por palavras-chave ou vai para um atendente.'}</p></div>
         <fieldset className="escolhas"><legend>Provedor</legend>
           {servicos.map((x) => <label key={x.id} className="escolha"><input type="radio" name="provedor" checked={servico?.id === x.id} onChange={() => trocar(x)} />{x.nome}</label>)}
           <label className="escolha"><input type="radio" name="provedor" checked={!servico} onChange={() => trocar(null)} />Outro endereço</label>
@@ -100,6 +100,7 @@ export function Ia({ aoErro }: PropsTela) {
         {difere && <div className="faixa com-saida"><p>Preço publicado para este modelo: {usd(publicado.entrada)} de entrada e {usd(publicado.saida)} de saída.</p><button type="button" className="botao pequeno fantasma" onClick={() => setF({ ...f, precoEntrada: escrito(publicado.entrada), precoSaida: escrito(publicado.saida) })}>Usar este preço</button></div>}
         <div className="linha-acoes"><button className="botao" disabled={!!ocupado}>{ocupado === 'salvar' ? 'Salvando…' : 'Salvar'}</button><button type="button" className="botao fantasma" disabled={!!ocupado} onClick={testar}>{ocupado === 'testar' ? 'Testando…' : 'Testar conexão'}</button></div>
       </form>
+      </div>
       {escolhendo && <EscolherModelo servico={servico?.nome ?? 'outro endereço'} catalogo={catalogo} emUso={f.modelo} aoEscolher={escolher} aoFechar={() => setEscolhendo(false)} />}
     </main>
   );
@@ -148,7 +149,7 @@ function EtapasDoAtendimento({ salvas, ativos, aoSalvar, api: modeloApi, openai,
           <label className="chave"><input type="checkbox" role="switch" checked={e.localAtivo} onChange={(x) => mudar({ localAtivo: x.target.checked })} /><span>Modelo local<span className="menor">Roda no seu servidor, sem custo por uso. {modeloApi ? 'Só vale quando a ação escolhida combina com o pedido.' : 'Sem modelo por API, ele dá a última palavra antes do atendente.'}</span></span></label>
           {e.localAtivo && <><OndeRoda nome={ativos.texto} url={e.localUrl} modelo={e.localModelo} aoMudar={(localUrl, localModelo) => mudar({ localUrl, localModelo })} /><button type="button" className="botao fantasma" disabled={!!ocupado} onClick={() => void agir('testar')}>{ocupado === 'testar' ? 'Testando, pode levar um minuto…' : 'Testar modelo local'}</button></>}
         </li>
-        <li className={modeloApi ? '' : 'desligada'}><div><strong>Modelo por API</strong><span className="menor">{modeloApi ? `${modeloApi}. Cobrado por uso, só para o que sobrou.` : <>Falta configurar. <a href="#api">Preencher abaixo</a></>}</span></div></li>
+        <li className={modeloApi ? '' : 'desligada'}><div><strong>Modelo por API</strong><span className="menor">{modeloApi ? `${modeloApi}. Cobrado por uso, só para o que sobrou.` : <>Falta configurar. <a href="#api">Preencher os dados</a></>}</span></div></li>
         <li><div><strong>Atendente</strong><span className="menor">Recebe a conversa com um resumo quando nenhuma etapa resolve, ou na hora em casos como batida e roubo.</span></div></li>
       </ol>
       <h2>Áudio</h2>

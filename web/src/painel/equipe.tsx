@@ -43,7 +43,7 @@ export function Equipe({ eu, pode, aoErro }: PropsTela) {
   const souEu = u?.id === eu.id;
 
   return (
-    <main className="pagina larga">
+    <main className="pagina">
       <header className="cabecalho"><div><h1>Equipe</h1><p>Cada pessoa entra com o próprio e-mail. O perfil define o que ela vê e faz.</p></div><button type="button" className="botao" onClick={() => abrir('novo')}><Icone nome="mais" />Adicionar pessoa</button></header>
       {erro && !lista && <Falha texto={erro} tentar={carregar} />}
       {!lista ? !erro && <div className="esqueleto" role="status"><span className="oculto">Carregando</span><i /><i /><i /></div> : (
